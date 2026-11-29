@@ -14,7 +14,7 @@
 (function (root) {
   'use strict';
   var WHEN = { '명중': 'h', '빗나감': 'm', '효과': 'e', '치명타': 'c', '상시': 'p' }, WHEN_KO = { h: '명중', m: '빗나감', e: '효과', c: '치명타', p: '상시' };
-  var CND = { '근접': 'm', '원거리': 'r', '전투우위': 'ca', '대상혈흔': 'tb', '대상넘어짐': 'tp' }, CND_KO = { m: '근접', r: '원거리', ca: '전투우위', tb: '대상혈흔', tp: '대상넘어짐' }, CND_L = { m: '근접', r: '원거리', ca: '전투 우위일 때', tb: '혈흔 대상에게', tp: '넘어진 대상에게' };
+  var CND = { '근접': 'm', '원거리': 'r', '전투우위': 'ca', '대상혈흔': 'tb', '대상넘어짐': 'tp', '돌격': 'chg', '기회공격': 'oa', '행동점수': 'apa' }, CND_KO = { m: '근접', r: '원거리', ca: '전투우위', tb: '대상혈흔', tp: '대상넘어짐', chg: '돌격', oa: '기회공격', apa: '행동점수' }, CND_L = { m: '근접', r: '원거리', ca: '전투 우위일 때', tb: '혈흔 대상에게', tp: '넘어진 대상에게', chg: '돌격일 때', oa: '기회 공격일 때', apa: '행동 점수로 얻은 행동일 때' };
   /* 맵툴 상태 이름 = Lib:4E fx_add 의 목록 */
   var ST = [['실명', 'Blinded'], ['멍함', 'Dazed'], ['실청', 'Deafened'], ['지배됨', 'Dominated'], ['붙잡힘', 'Grabbed'], ['고정', 'Immobilized'], ['마크', 'Mark'], ['석화', 'PETRIFIED'], ['넘어짐', 'Prone'], ['구속', 'Restrained'], ['감속', 'Slowed'], ['기절', 'Stunned'], ['기습당함', 'Surprised'], ['무의식', 'Unconscious'], ['약화', 'Weakened'], ['전투불리', 'Disadvantage']];
   var ST_ALIAS = { '멍해짐': '멍함', '눈멈': '실명', '귀먹음': '실청', '지배': '지배됨', '잡힘': '붙잡힘', '이동불가': '고정', '표식': '마크', '엎어짐': '넘어짐', '속박': '구속', '둔화': '감속', '놀람': '기습당함', '기습': '기습당함', '전투 불리': '전투불리', '전투우위허용': '전투불리' };
@@ -86,7 +86,7 @@
       else if (o.k === 'note') out.push(Object.assign(b, { k: 'note', t: o.t }));
       else if (o.k === 'st') o.s.forEach(function (n) { out.push(D(Object.assign({}, b, { k: 'fx', lab: n === '전투불리' ? '전투 불리' : n, st: ST_KEY[n], og: 0, ogt: '' }))); });
       else if (o.k === 'etc') out.push(D(Object.assign(b, { k: 'fx', lab: o.t, st: '', og: 0, ogt: '' })));
-      else if (o.k === 'give') out.push(D(Object.assign(b, { k: 'fx', lab: o.n, st: '', og: 0, ogt: '', slot: o.slot || sdef(o.n).slot || '', fl: sdef(o.n).fl || '' })));
+      else if (o.k === 'give') out.push(D(Object.assign(b, { k: 'fx', lab: o.n, st: '', og: 0, ogt: '', slot: o.slot || sdef(o.n).slot || '', fl: sdef(o.n).fl || '', x: sdef(o.n).x || '' })));
       else if (o.k === 'sv') out.push(Object.assign(b, { k: 'sv', b: o.b || 0 }));
       else if (o.k === 'mod') { var md = { hit: 0, dmg: 0, AC: 0, Fort: 0, Reflex: 0, Will: 0, ahit: 0, admg: 0 }, lab = []; o.m.forEach(function (x) { var k = MODK[x[0]]; if (k === 'all') ['AC', 'Fort', 'Reflex', 'Will'].forEach(function (q) { md[q] += x[1]; }); else md[k] += x[1]; lab.push(MODL[k] + ' ' + (x[1] >= 0 ? '+' : '') + x[1]); }); if (o.c) md.c = o.c; if (o.w === 'p') { out.push({ w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: o.c || '', lab: (o.c ? CND_L[o.c] + ' ' : '') + lab.join(' · ') }); return; } out.push(D(Object.assign(b, { k: 'fx', lab: (o.c ? CND_L[o.c] + ' ' : '') + lab.join(' · '), st: '', og: 0, ogt: '', mod: md }))); }
       else if (o.k === 'og') out.push(D(Object.assign(b, { k: 'fx', lab: '', st: '', og: o.n, ogt: o.ty || '' })));
@@ -136,6 +136,6 @@
     if (isAtk) { out = out.concat(suggestField(sp['Hit'], 'h', true)); if (/half damage/i.test(String(sp['Miss'] || ''))) out.push('빗나감: 반감'); out = out.concat(suggestField(String(sp['Miss'] || '').replace(/half damage( per attack)?(, and)?/i, ''), 'm', true)); }
     out = out.concat(suggestField(sp['Effect'], 'e', isAtk)); if (sp['Power'] && !sp['Power Usage']) out = out.concat(suggestField(String(sp['Power']).replace(/^[^.]*\.\s*(?:(?:Minor|Standard|Move|Free|No|Immediate \w+) Action\.\s*)?/i, ''), 'e', false)); return out; }
 
-  root.D4EFx = { defs: function () { return SDEF; }, setDefs: function (o) { SDEF = {}; Object.keys(o || {}).forEach(function (k) { SDEF[k] = o[k]; }); }, usePersonal: function (list) { PDEF = {}; (list || []).forEach(function (x) { if (x && x.n) PDEF[x.n] = { slot: x.slot || '', d: x.d || '내다음턴끝', fl: x.fl || '' }; }); }, stateList: function () { return ST.map(function (x) { return { n: x[0], key: x[1] }; }); }, parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
+  root.D4EFx = { defs: function () { return SDEF; }, setDefs: function (o) { SDEF = {}; Object.keys(o || {}).forEach(function (k) { SDEF[k] = o[k]; }); }, usePersonal: function (list) { PDEF = {}; (list || []).forEach(function (x) { if (x && x.n) PDEF[x.n] = { slot: x.slot || '', d: x.d || '내다음턴끝', fl: x.fl || '', x: x.x || '' }; }); }, stateList: function () { return ST.map(function (x) { return { n: x[0], key: x[1] }; }); }, parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
   if (typeof module !== 'undefined') module.exports = root.D4EFx;
 })(typeof window !== 'undefined' ? window : globalThis);
