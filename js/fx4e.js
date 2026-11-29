@@ -13,7 +13,8 @@
  * 글을 읽는 곳은 여기 한 곳. 내보낼 때 compile() 이 맵툴이 실행할 JSON 으로 풀어 준다. */
 (function (root) {
   'use strict';
-  var WHEN = { '명중': 'h', '빗나감': 'm', '효과': 'e', '치명타': 'c', '상시': 'p' }, WHEN_KO = { h: '명중', m: '빗나감', e: '효과', c: '치명타', p: '상시' };
+  var WHEN = { '명중': 'h', '빗나감': 'm', '효과': 'e', '치명타': 'c', '상시': 'p', '반죽음': 'b', '우선권': 'i' }, WHEN_KO = { h: '명중', m: '빗나감', e: '효과', c: '치명타', p: '상시', b: '반죽음', i: '우선권' };
+  function cko(c) { return /^has:/.test(c) ? '걸림:' + c.slice(4) : CND_KO[c]; } function cl(c) { return /^has:/.test(c) ? '「' + c.slice(4) + '」 중' : CND_L[c]; }
   var CND = { '근접': 'm', '원거리': 'r', '전투우위': 'ca', '대상혈흔': 'tb', '대상넘어짐': 'tp', '돌격': 'chg', '기회공격': 'oa', '행동점수': 'apa' }, CND_KO = { m: '근접', r: '원거리', ca: '전투우위', tb: '대상혈흔', tp: '대상넘어짐', chg: '돌격', oa: '기회공격', apa: '행동점수' }, CND_L = { m: '근접', r: '원거리', ca: '전투 우위일 때', tb: '혈흔 대상에게', tp: '넘어진 대상에게', chg: '돌격일 때', oa: '기회 공격일 때', apa: '행동 점수로 얻은 행동일 때' };
   /* 맵툴 상태 이름 = Lib:4E fx_add 의 목록 */
   var ST = [['실명', 'Blinded'], ['멍함', 'Dazed'], ['실청', 'Deafened'], ['지배됨', 'Dominated'], ['붙잡힘', 'Grabbed'], ['고정', 'Immobilized'], ['마크', 'Mark'], ['석화', 'PETRIFIED'], ['넘어짐', 'Prone'], ['구속', 'Restrained'], ['감속', 'Slowed'], ['기절', 'Stunned'], ['기습당함', 'Surprised'], ['무의식', 'Unconscious'], ['약화', 'Weakened'], ['전투불리', 'Disadvantage']];
@@ -43,13 +44,16 @@
 
   function parseLine(raw, isAtk) {
     var line = String(raw).trim(); if (!line || line.charAt(0) === '#') return null;
-    var w = isAtk === false ? 'e' : 'h', m = /^(명중|빗나감|효과|치명타|상시)\s*[:：]\s*/.exec(line); if (m) { w = WHEN[m[1]]; line = line.slice(m[0].length); }
+    var w = isAtk === false ? 'e' : 'h', m = /^(명중|빗나감|효과|치명타|상시|반죽음|우선권)\s*[:：]\s*/.exec(line); if (m) { w = WHEN[m[1]]; line = line.slice(m[0].length); }
+    /* 걸림:이름 — 내게 그 이름의 상태가 걸려 있을 때만 (이름에 띄어쓰기가 있어도 됨) */
+    var hasC = '', hm = /\s걸림\s*[:：]\s*(.+)$/.exec(line); if (hm) { var ht = hm[1].split(/\s+/), back = []; while (ht.length > 1) { var hl = ht[ht.length - 1]; if (DUR[DUR_ALIAS[hl] || hl] || TO[hl]) back.unshift(ht.pop()); else break; } hasC = 'has:' + ht.join(' '); line = line.slice(0, hm.index) + (back.length ? ' ' + back.join(' ') : ''); }
     var tk = line.split(/\s+/), head = tk.shift(), op = { w: w, k: '', to: 't' }, err = function (t) { return { err: t, raw: raw }; };
     if (head === '메모') { op.k = 'note'; op.t = tk.join(' '); return op.t ? op : err('메모 뒤에 글이 없어요'); }
     /* 뒤에서부터 대상 · 지속 낱말을 떼어 낸다 */
-    var dur = null, to = null, cnd = ''; for (var guard = 0; guard < 3 && tk.length; guard++) { var last = tk[tk.length - 1], d = DUR_ALIAS[last] || last; if (DUR[d] && !dur) { dur = d; tk.pop(); } else if (TO[last] && !to) { to = TO[last]; tk.pop(); } else if (head === '보정' && CND[last] && !cnd) { cnd = CND[last]; tk.pop(); } else break; }
+    if (hasC && (head !== '보정' || w !== 'p')) return err('걸림: 조건은 「상시: 보정 …」 줄에만 써요');
+    var dur = null, to = null, cnd = hasC; for (var guard = 0; guard < 3 && tk.length; guard++) { var last = tk[tk.length - 1], d = DUR_ALIAS[last] || last; if (DUR[d] && !dur) { dur = d; tk.pop(); } else if (TO[last] && !to) { to = TO[last]; tk.pop(); } else if (head === '보정' && CND[last] && !cnd) { cnd = CND[last]; tk.pop(); } else break; }
     if (head === '부여') { var slot = ''; tk = tk.filter(function (x) { var sm = /^칸[:：](.+)$/.exec(x); if (sm) { slot = sm[1]; return false; } return true; }); if (!tk.length) return err('부여 뒤에 상태 이름이 없어요');
-      op.k = 'give'; op.n = tk.join(' '); op.slot = slot; op.to = to || 't'; op.d = dur || sdef(op.n).d || '내다음턴끝'; return op; }
+      op.k = 'give'; op.n = tk.join(' '); op.slot = slot; op.to = to || ((w === 'b' || w === 'i') ? 's' : 't'); op.d = dur || sdef(op.n).d || '내다음턴끝'; return op; }
     if (head === '기타') { if (!tk.length) return err('기타 뒤에 글이 없어요'); op.k = 'etc'; op.t = tk.join(' '); op.to = to || 't'; op.d = dur || '내다음턴끝'; return op; }
     if (head === '내성굴림') { var sb = tk.join(''); if (sb && !/^[+\-]\d+$/.test(sb)) return err('내성굴림 뒤에는 +2 같은 보정만 와요'); op.k = 'sv'; op.b = sb ? parseInt(sb, 10) : 0; op.to = to || 's'; return op; }
     if (head === '보정') { var pm = parseMods(tk.join('')); if (pm.bad || !pm.list.length) return err('보정을 못 읽었어요' + (pm.bad ? ': ' + pm.bad : '') + ' (명중 피해 AC 인내 반사 의지 모든방어 내명중 내피해 뒤에 +2 같은 수)'); op.k = 'mod'; op.m = pm.list; if (cnd) op.c = cnd; op.to = to || 't'; op.d = dur || '내다음턴끝'; return op; }
@@ -71,7 +75,7 @@
     else if (o.k === 'give') t = '부여 ' + o.n + (o.slot ? ' 칸:' + o.slot : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== (sdef(o.n).d || '내다음턴끝') ? ' ' + o.d : '');
     else if (o.k === 'etc') t = '기타 ' + o.t + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
     else if (o.k === 'sv') t = '내성굴림' + (o.b ? ' ' + (o.b > 0 ? '+' : '') + o.b : '') + (o.to === 't' ? ' 대상' : '');
-    else if (o.k === 'mod') t = '보정 ' + o.m.map(function (x) { return x[0] + (x[1] >= 0 ? '+' : '') + x[1]; }).join(',') + (o.c ? ' ' + CND_KO[o.c] : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
+    else if (o.k === 'mod') t = '보정 ' + o.m.map(function (x) { return x[0] + (x[1] >= 0 ? '+' : '') + x[1]; }).join(',') + (o.c ? ' ' + cko(o.c) : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
     else if (o.k === 'og') t = '지속피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내성' ? ' ' + o.d : '');
     else if (o.k === 'thp') t = '임시HP ' + o.v + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'heal') t = '회복 ' + (o.sg ? '서지' + (o.v ? '+' + o.v : '') : o.v) + (o.to === 't' ? ' 대상' : '');
@@ -88,7 +92,7 @@
       else if (o.k === 'etc') out.push(D(Object.assign(b, { k: 'fx', lab: o.t, st: '', og: 0, ogt: '' })));
       else if (o.k === 'give') out.push(D(Object.assign(b, { k: 'fx', lab: o.n, st: '', og: 0, ogt: '', slot: o.slot || sdef(o.n).slot || '', fl: sdef(o.n).fl || '', x: sdef(o.n).x || '' })));
       else if (o.k === 'sv') out.push(Object.assign(b, { k: 'sv', b: o.b || 0 }));
-      else if (o.k === 'mod') { var md = { hit: 0, dmg: 0, AC: 0, Fort: 0, Reflex: 0, Will: 0, ahit: 0, admg: 0 }, lab = []; o.m.forEach(function (x) { var k = MODK[x[0]]; if (k === 'all') ['AC', 'Fort', 'Reflex', 'Will'].forEach(function (q) { md[q] += x[1]; }); else md[k] += x[1]; lab.push(MODL[k] + ' ' + (x[1] >= 0 ? '+' : '') + x[1]); }); if (o.c) md.c = o.c; if (o.w === 'p') { out.push({ w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: o.c || '', lab: (o.c ? CND_L[o.c] + ' ' : '') + lab.join(' · ') }); return; } out.push(D(Object.assign(b, { k: 'fx', lab: (o.c ? CND_L[o.c] + ' ' : '') + lab.join(' · '), st: '', og: 0, ogt: '', mod: md }))); }
+      else if (o.k === 'mod') { var md = { hit: 0, dmg: 0, AC: 0, Fort: 0, Reflex: 0, Will: 0, ahit: 0, admg: 0 }, lab = []; o.m.forEach(function (x) { var k = MODK[x[0]]; if (k === 'all') ['AC', 'Fort', 'Reflex', 'Will'].forEach(function (q) { md[q] += x[1]; }); else md[k] += x[1]; lab.push(MODL[k] + ' ' + (x[1] >= 0 ? '+' : '') + x[1]); }); if (o.c) md.c = o.c; if (o.w === 'p') { out.push({ w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: o.c || '', lab: (o.c ? cl(o.c) + ' ' : '') + lab.join(' · ') }); return; } out.push(D(Object.assign(b, { k: 'fx', lab: (o.c ? cl(o.c) + ' ' : '') + lab.join(' · '), st: '', og: 0, ogt: '', mod: md }))); }
       else if (o.k === 'og') out.push(D(Object.assign(b, { k: 'fx', lab: '', st: '', og: o.n, ogt: o.ty || '' })));
       else if (o.k === 'thp') out.push(Object.assign(b, { k: 'thp', v: calc(o.v, ctx) }));
       else if (o.k === 'heal') out.push(Object.assign(b, { k: 'heal', v: o.v ? calc(o.v, ctx) : '0', sg: o.sg ? 1 : 0 }));
