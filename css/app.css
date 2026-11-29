@@ -565,11 +565,26 @@ body.noscroll{overflow:hidden}
 .sdm .sda{background:color-mix(in srgb,#2f6f8f 14%,transparent);color:#255a75}
 .pst{border-left-color:#b0483a}
 
-/* 캐릭터 홈브류 한 덩어리 (2026-11-29) */
-.hxp{border:1px solid var(--line);border-left:5px solid #8a5b9f;border-radius:12px;background:var(--card);padding:4px 12px 10px;display:flex;flex-direction:column}
-.hxp-i,.hxp-o{padding:10px 0;border-bottom:1px dashed color-mix(in srgb,#8a5b9f 30%,transparent)}.hxp>:last-child{border-bottom:0}
-.hxp-n{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}.hxp-n>b{font-size:15.5px;color:#6d3f85}.hxp-n .hint{flex:1;min-width:140px}.hxp-n .mini{margin-left:auto}
-.hxp-t{font-size:14px;line-height:1.65}
-.hxp-pk{color:#6d3f85}
-.hxp-note{margin-top:8px;padding:6px 9px;border-radius:8px;font-size:12.5px;line-height:1.55;color:var(--sub);background:color-mix(in srgb,#8a5b9f 6%,transparent)}.hxp-note b{color:#6d3f85;margin-right:4px}
-.hxp .hxform{margin:8px 0}
+/* 캐릭터 홈브류 한 덩어리 (2026-11-29) — 고유 능력답게 따로 꾸밈: 보랏빛 띠 + 금빛 테, 선택지 카드는 크게 */
+.hxp{--hv:#5b3473;--hv2:#8a5b9f;--hg:#c9a24a;position:relative;border-radius:16px;overflow:hidden;border:1px solid color-mix(in srgb,var(--hg) 55%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--hv2) 7%,var(--card)),var(--card) 60%);box-shadow:0 6px 22px -12px color-mix(in srgb,var(--hv) 70%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--hg) 18%,transparent)}
+.hxp-hd{display:flex;align-items:center;gap:10px;padding:12px 18px;color:#f6ecd2;font-weight:800;font-size:15px;letter-spacing:.06em;background:radial-gradient(120% 160% at 0% 0%,#8a5b9f 0%,#5b3473 45%,#2f1a3e 100%);border-bottom:1px solid var(--hg)}
+.hxp-hd i{font-style:normal;color:var(--hg);font-size:18px;text-shadow:0 0 10px color-mix(in srgb,var(--hg) 70%,transparent)}.hxp-hd small{margin-left:auto;font-weight:500;font-size:12px;letter-spacing:0;color:#e3d3f0;opacity:.85}
+.hxp-bd{padding:6px 18px 16px;display:flex;flex-direction:column}
+.hxp-i,.hxp-o{padding:14px 0;border-bottom:1px solid color-mix(in srgb,var(--hg) 25%,transparent)}.hxp-bd>:last-child{border-bottom:0}
+.hxp-n{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}.hxp-n>b{font-size:18px;color:var(--hv);letter-spacing:.02em}.hxp-n>b::before{content:'◆ ';color:var(--hg);font-size:13px}
+.hxp-n .hint{flex:1;min-width:160px;font-size:13px}.hxp-n .mini{margin-left:auto}
+.hxp-t{font-size:15px;line-height:1.75;padding-left:2px}
+.hxp-pk{color:var(--hv)}
+.hxp .hxo-g{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.hxp .hxo{padding:14px 16px 14px;border-radius:14px;border:1px solid var(--line);border-top:5px solid color-mix(in srgb,var(--hv2) 45%,var(--line));opacity:.8;background:var(--card)}
+.hxp .hxo.can:hover{opacity:1;transform:translateY(-2px);box-shadow:0 8px 20px -12px color-mix(in srgb,var(--hv) 60%,transparent)}
+.hxp .hxo.on{opacity:1;border-color:var(--hg);border-top-color:var(--hg);background:linear-gradient(180deg,color-mix(in srgb,var(--hg) 14%,var(--card)),color-mix(in srgb,var(--hv2) 8%,var(--card)));box-shadow:0 0 0 2px color-mix(in srgb,var(--hg) 55%,transparent),0 10px 24px -14px color-mix(in srgb,var(--hv) 80%,transparent)}
+.hxp .hxo-t{gap:8px;margin-bottom:4px}.hxp .hxo-t b{font-size:17px}.hxp .hxo-t i{min-width:24px;height:24px;font-size:13px;line-height:24px;background:var(--hv)}.hxp .hxo.on .hxo-t i{background:var(--hg);color:#2f1a3e}
+.hxp .hxo-b{background:var(--hg);color:#2f1a3e;font-weight:800}
+.hxp .hxo-f{font-size:13.5px;margin:6px 0 8px;padding-left:10px;border-left:2px solid color-mix(in srgb,var(--hg) 60%,transparent)}
+.hxp .hxo-x{font-size:14.5px;line-height:1.7}
+.hxp .hxo-fx{font-size:12.5px}
+.hxp-note{margin-top:12px;padding:8px 12px;border-radius:10px;font-size:13px;line-height:1.6;color:var(--sub);background:color-mix(in srgb,var(--hv2) 7%,transparent);border:1px dashed color-mix(in srgb,var(--hg) 40%,transparent)}.hxp-note b{color:var(--hv);margin-right:6px}
+.hxp .hxform{margin:10px 0}
+@media (prefers-color-scheme:dark){.hxp{--hv:#cfa7e6}.hxp .hxo-t i{color:#2f1a3e}.hxp .hxo-fx{color:#d9bdf0;background:color-mix(in srgb,#8a5b9f 22%,transparent)}}
+@media (max-width:600px){.hxp-hd{padding:10px 12px}.hxp-bd{padding:4px 12px 12px}.hxp-n>b{font-size:16.5px}.hxp-t{font-size:14.5px}}
