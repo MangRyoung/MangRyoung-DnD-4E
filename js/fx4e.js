@@ -14,8 +14,13 @@
 (function (root) {
   'use strict';
   var WHEN = { '명중': 'h', '빗나감': 'm', '효과': 'e', '치명타': 'c', '상시': 'p', '반죽음': 'b', '우선권': 'i' }, WHEN_KO = { h: '명중', m: '빗나감', e: '효과', c: '치명타', p: '상시', b: '반죽음', i: '우선권' };
-  function cko(c) { return /^has:/.test(c) ? '걸림:' + c.slice(4) : CND_KO[c]; } function cl(c) { return /^has:/.test(c) ? '「' + c.slice(4) + '」 중' : CND_L[c]; }
-  var CND = { '근접': 'm', '원거리': 'r', '전투우위': 'ca', '대상혈흔': 'tb', '대상넘어짐': 'tp', '돌격': 'chg', '기회공격': 'oa', '행동점수': 'apa' }, CND_KO = { m: '근접', r: '원거리', ca: '전투우위', tb: '대상혈흔', tp: '대상넘어짐', chg: '돌격', oa: '기회공격', apa: '행동점수' }, CND_L = { m: '근접', r: '원거리', ca: '전투 우위일 때', tb: '혈흔 대상에게', tp: '넘어진 대상에게', chg: '돌격일 때', oa: '기회 공격일 때', apa: '행동 점수로 얻은 행동일 때' };
+  function cko(c) { return /^has:/.test(c) ? '걸림:' + c.slice(4) : String(c).split('+').map(function (x) { return CND_KO[x]; }).join('+'); } function cl(c) { return /^has:/.test(c) ? '「' + c.slice(4) + '」 중' : String(c).split('+').map(function (x) { return CND_L[x]; }).join(' + '); }
+  /* 조건 낱말 하나 또는 + 로 묶은 것(모두 맞아야) → 'sb+tb+kl' */
+  function cndOf(t) { var ps = String(t).split('+'); if (!ps.every(function (x) { return CND[x]; })) return ''; return ps.map(function (x) { return CND[x]; }).join('+'); }
+  /* 시트 수치 (홈브류 선택지 · 패시브): 수치 AC+1,반사+1 방패 */
+  var STATK = { 'AC': ['AC'], '인내': ['Fortitude Defense'], '반사': ['Reflex Defense'], '의지': ['Will Defense'], '모든방어': ['AC', 'Fortitude Defense', 'Reflex Defense', 'Will Defense'], '이동': ['Speed'], '이동력': ['Speed'], '속도': ['Speed'], '우선권': ['Initiative'] }, STATT = { '방패': 'Shield', '아이템': 'Item', '강화': 'Enhancement', '숙련': 'Proficiency', '종족': 'Racial', '재주': 'Feat', '힘': 'Power' };
+  function parseStat(tk) { var ty = ''; if (tk.length > 1 && STATT[tk[tk.length - 1]]) ty = STATT[tk.pop()]; var out = [], bad = ''; tk.join('').split(/[,，]/).filter(Boolean).forEach(function (p) { var m = /^(.+?)([+\-]\d+)$/.exec(p); if (!m || !STATK[m[1]]) { bad = bad || p; return; } STATK[m[1]].forEach(function (st) { out.push({ stat: st, value: parseInt(m[2], 10), type: ty }); }); }); return { list: out, bad: bad }; }
+  var CND = { '근접': 'm', '원거리': 'r', '전투우위': 'ca', '대상혈흔': 'tb', '대상넘어짐': 'tp', '돌격': 'chg', '기회공격': 'oa', '행동점수': 'apa', '자신혈흔': 'sb', '지난라운드처치': 'kl', '맹세대상': 'ot' }, CND_KO = { m: '근접', r: '원거리', ca: '전투우위', tb: '대상혈흔', tp: '대상넘어짐', chg: '돌격', oa: '기회공격', apa: '행동점수' , sb: '자신혈흔', kl: '지난라운드처치', ot: '맹세대상' }, CND_L = { m: '근접', r: '원거리', ca: '전투 우위일 때', tb: '혈흔 대상에게', tp: '넘어진 대상에게', chg: '돌격일 때', oa: '기회 공격일 때', apa: '행동 점수로 얻은 행동일 때' , sb: '내가 반죽음', kl: '지난 라운드 처치', ot: '맹세 대상' };
   /* 맵툴 상태 이름 = Lib:4E fx_add 의 목록 */
   var ST = [['실명', 'Blinded'], ['멍함', 'Dazed'], ['실청', 'Deafened'], ['지배됨', 'Dominated'], ['붙잡힘', 'Grabbed'], ['고정', 'Immobilized'], ['마크', 'Mark'], ['석화', 'PETRIFIED'], ['넘어짐', 'Prone'], ['구속', 'Restrained'], ['감속', 'Slowed'], ['기절', 'Stunned'], ['기습당함', 'Surprised'], ['무의식', 'Unconscious'], ['약화', 'Weakened'], ['전투불리', 'Disadvantage']];
   var ST_ALIAS = { '멍해짐': '멍함', '눈멈': '실명', '귀먹음': '실청', '지배': '지배됨', '잡힘': '붙잡힘', '이동불가': '고정', '표식': '마크', '엎어짐': '넘어짐', '속박': '구속', '둔화': '감속', '놀람': '기습당함', '기습': '기습당함', '전투 불리': '전투불리', '전투우위허용': '전투불리' };
@@ -49,9 +54,13 @@
     var hasC = '', hm = /\s걸림\s*[:：]\s*(.+)$/.exec(line); if (hm) { var ht = hm[1].split(/\s+/), back = []; while (ht.length > 1) { var hl = ht[ht.length - 1]; if (DUR[DUR_ALIAS[hl] || hl] || TO[hl]) back.unshift(ht.pop()); else break; } hasC = 'has:' + ht.join(' '); line = line.slice(0, hm.index) + (back.length ? ' ' + back.join(' ') : ''); }
     var tk = line.split(/\s+/), head = tk.shift(), op = { w: w, k: '', to: 't' }, err = function (t) { return { err: t, raw: raw }; };
     if (head === '메모') { op.k = 'note'; op.t = tk.join(' '); return op.t ? op : err('메모 뒤에 글이 없어요'); }
+    /* 시트에만 쓰는 줄 (맵툴로 안 감): 수치 = 시트 수치 더하기, 얻기 = 파워 · 숙련 같은 요소를 얻음, 무기 = 고를 때 주 무기를 바꿀지 물음 */
+    if (head === '수치') { var ps2 = parseStat(tk.slice()); if (ps2.bad || !ps2.list.length) return err('수치를 못 읽었어요' + (ps2.bad ? ': ' + ps2.bad : '') + ' (AC 인내 반사 의지 모든방어 이동 우선권 뒤에 +1, 맨 뒤에 종류: 방패 · 아이템 · 강화 …)'); op.w = 'p'; op.k = 'stat'; op.a = ps2.list; op.raw = '수치 ' + tk.join(' '); return op; }
+    if (head === '얻기') { if (!tk.length) return err('얻기 뒤에 요소 이름이나 id 가 없어요'); op.w = 'p'; op.k = 'grant'; op.id = tk.join(' '); op.raw = '얻기 ' + op.id; return op; }
+    if (head === '무기') { if (!tk.length) return err('무기 뒤에 무기 이름(영어 원문)이나 id 가 없어요'); op.w = 'p'; op.k = 'gear'; op.id = tk[0].replace(/_/g, ' '); op.n = tk.slice(1).join(' '); op.raw = '무기 ' + tk.join(' '); return op; }
     /* 뒤에서부터 대상 · 지속 낱말을 떼어 낸다 */
     if (hasC && (head !== '보정' || w !== 'p')) return err('걸림: 조건은 「상시: 보정 …」 줄에만 써요');
-    var dur = null, to = null, cnd = hasC; for (var guard = 0; guard < 3 && tk.length; guard++) { var last = tk[tk.length - 1], d = DUR_ALIAS[last] || last; if (DUR[d] && !dur) { dur = d; tk.pop(); } else if (TO[last] && !to) { to = TO[last]; tk.pop(); } else if (head === '보정' && CND[last] && !cnd) { cnd = CND[last]; tk.pop(); } else break; }
+    var dur = null, to = null, cnd = hasC; for (var guard = 0; guard < 3 && tk.length; guard++) { var last = tk[tk.length - 1], d = DUR_ALIAS[last] || last; if (DUR[d] && !dur) { dur = d; tk.pop(); } else if (TO[last] && !to) { to = TO[last]; tk.pop(); } else if (head === '보정' && cndOf(last) && !cnd) { cnd = cndOf(last); tk.pop(); } else break; }
     if (head === '부여') { var slot = ''; tk = tk.filter(function (x) { var sm = /^칸[:：](.+)$/.exec(x); if (sm) { slot = sm[1]; return false; } return true; }); if (!tk.length) return err('부여 뒤에 상태 이름이 없어요');
       op.k = 'give'; op.n = tk.join(' '); op.slot = slot; op.to = to || ((w === 'b' || w === 'i') ? 's' : 't'); op.d = dur || sdef(op.n).d || '내다음턴끝'; return op; }
     if (head === '기타') { if (!tk.length) return err('기타 뒤에 글이 없어요'); op.k = 'etc'; op.t = tk.join(' '); op.to = to || 't'; op.d = dur || '내다음턴끝'; return op; }
@@ -69,7 +78,7 @@
     return err('모르는 동작: ' + head);
   }
   function parse(text, isAtk) { var ops = [], errs = []; String(text || '').split(/\n/).forEach(function (l, i) { var o = parseLine(l, isAtk); if (!o) return; if (o.err) errs.push({ line: i + 1, msg: o.err, raw: l }); else ops.push(o); }); return { ops: ops, errs: errs }; }
-  function strOp(o, isAtk) { var def = isAtk === false ? 'e' : 'h', pre = o.k === 'half' ? '빗나감: ' : (o.w === def ? '' : WHEN_KO[o.w] + ': '), t = '';
+  function strOp(o, isAtk) { if (o.raw && (o.k === 'stat' || o.k === 'grant' || o.k === 'gear')) return o.raw; var def = isAtk === false ? 'e' : 'h', pre = o.k === 'half' ? '빗나감: ' : (o.w === def ? '' : WHEN_KO[o.w] + ': '), t = '';
     if (o.k === 'note') return pre + '메모 ' + o.t; if (o.k === 'half') return pre + '반감';
     if (o.k === 'st') { if (o.d === '_man' && o.s.length === 1 && o.s[0] === '넘어짐') return pre + '넘어뜨리기' + (o.to === 's' ? ' 자신' : ''); t = '상태 ' + o.s.join(',') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : ''); }
     else if (o.k === 'give') t = '부여 ' + o.n + (o.slot ? ' 칸:' + o.slot : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== (sdef(o.n).d || '내다음턴끝') ? ' ' + o.d : '');
@@ -140,6 +149,8 @@
     if (isAtk) { out = out.concat(suggestField(sp['Hit'], 'h', true)); if (/half damage/i.test(String(sp['Miss'] || ''))) out.push('빗나감: 반감'); out = out.concat(suggestField(String(sp['Miss'] || '').replace(/half damage( per attack)?(, and)?/i, ''), 'm', true)); }
     out = out.concat(suggestField(sp['Effect'], 'e', isAtk)); if (sp['Power'] && !sp['Power Usage']) out = out.concat(suggestField(String(sp['Power']).replace(/^[^.]*\.\s*(?:(?:Minor|Standard|Move|Free|No|Immediate \w+) Action\.\s*)?/i, ''), 'e', false)); return out; }
 
-  root.D4EFx = { defs: function () { return SDEF; }, setDefs: function (o) { SDEF = {}; Object.keys(o || {}).forEach(function (k) { SDEF[k] = o[k]; }); }, usePersonal: function (list) { PDEF = {}; (list || []).forEach(function (x) { if (x && x.n) PDEF[x.n] = { slot: x.slot || '', d: x.d || '내다음턴끝', fl: x.fl || '', x: x.x || '' }; }); }, stateList: function () { return ST.map(function (x) { return { n: x[0], key: x[1] }; }); }, parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
+  /* 홈브류 글 여러 줄에서 시트에 쓰는 것만 뽑음 → {adds:[{stat,value,type}], grants:[id], gear:[{id,n}]} */
+  function extras(texts) { var r = { adds: [], grants: [], gear: [] }; (texts || []).forEach(function (t) { if (!t) return; parse(t, false).ops.forEach(function (o) { if (o.k === 'stat') r.adds = r.adds.concat(o.a); else if (o.k === 'grant') r.grants.push(o.id); else if (o.k === 'gear') r.gear.push({ id: o.id, n: o.n }); }); }); return r; }
+  root.D4EFx = { extras: extras, defs: function () { return SDEF; }, setDefs: function (o) { SDEF = {}; Object.keys(o || {}).forEach(function (k) { SDEF[k] = o[k]; }); }, usePersonal: function (list) { PDEF = {}; (list || []).forEach(function (x) { if (x && x.n) PDEF[x.n] = { slot: x.slot || '', d: x.d || '내다음턴끝', fl: x.fl || '', x: x.x || '' }; }); }, stateList: function () { return ST.map(function (x) { return { n: x[0], key: x[1] }; }); }, parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
   if (typeof module !== 'undefined') module.exports = root.D4EFx;
 })(typeof window !== 'undefined' ? window : globalThis);

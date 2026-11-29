@@ -170,6 +170,10 @@
     /* 세팅이 모든 캐릭터에게 주는 것(내재 보너스 · 기술 특화 등) */
     (ch.grants || []).forEach(function (id) { if (db.byId[id]) apply(db.byId[id], 'setting'); });
     (ch.hb || []).forEach(function (id) { if (db.byId[id]) apply(db.byId[id], 'homebrew'); });
+    /* 캐릭터 홈브류(ch.hbx)의 구문 가운데 시트 쪽 줄 — 「얻기」 요소 · 「수치」 보너스. 선택지는 고른 것만 (2026-11-29) */
+    if (root.D4EFx && root.D4EFx.extras && (ch.hbx || []).length) { var hxt = []; (ch.hbx || []).forEach(function (x) { var fx = ch.fx || {}; hxt.push(fx['p:h:' + x.id]); if (x.pick && (x.opts || []).some(function (o) { return o.id === x.pick; })) hxt.push(fx['p:h:' + x.id + ':' + x.pick]); });
+      var hxe = root.D4EFx.extras(hxt); hxe.grants.forEach(function (id) { var ge = db.get(id); if (ge) apply(ge, 'homebrew'); else st.warnings.push('홈브류 얻기 대상 없음: ' + id); });
+      hxe.adds.forEach(function (a) { st.adds.push({ stat: a.stat, value: a.value, type: a.type || '', src: '홈브류' }); }); }
 
     st.swapOut.forEach(function (id) { delete st.owned[id]; });
 
