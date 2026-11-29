@@ -606,16 +606,22 @@
     /* 홈브류 특성: PC 마다 다르므로 시트에서 바로 적는다(ch.hbx). GM 이 만든 공용 홈브류(ch.hb)도 같은 칸에 섞여 나온다 */
     var mine = ch === cur, shared = (ch.hb || []).map(function (id) { return db.byId[id]; }).filter(Boolean), items = [];
     shared.forEach(function (e) { var inf = hbInfo(e); items.push({ id: e.id, n: (tview(e) && TR(e) && TR(e).n) || e.n, cat: inf.cat, step: inf.step, short: (e.sp && e.sp['Short Description']) || '', html: cardHtml(e), shared: 1 }); });
-    (ch.hbx || []).forEach(function (x) { items.push({ id: x.id, n: x.n, cat: x.cat || '', step: x.step || '', short: '', html: '<div class="hx-body">' + esc(x.text || '').replace(/\n/g, '<br>') + '</div>', own: 1 }); });
+    /* 선택지(2026-11-29 망령): 홈브류 하나에 선택지 여럿(x.opts), 고른 것(x.pick). 카드를 눌러 고르고 바꾼다. 고른 선택지는 패시브 줄로 따로 나가서 자동화 구문을 붙일 수 있다 */
+    (ch.hbx || []).forEach(function (x) { var po = hxOpt(x), ol = x.opts || [];
+      var oh = ol.length ? '<div class="hxo-h">선택지 <span class="hint">' + (po ? '고른 것: ' + esc(po.n) : '아직 고르지 않았어요') + (mine ? ' · 카드를 눌러 고르거나 바꿔요' : '') + '</span></div><div class="hxo-g">' + ol.map(function (o, oi) { var on = po === o, fxv = (ch.fx || {})['p:h:' + x.id + ':' + o.id] || '';
+        return '<div class="hxo' + (on ? ' on' : '') + (mine ? ' can' : '') + '"' + (mine ? ' data-hxpick="' + esc(x.id) + '|' + esc(o.id) + '" title="' + (on ? '눌러서 고르기를 풀어요' : '눌러서 이 선택지로') + '"' : '') + '><div class="hxo-t"><i>' + (oi + 1) + '</i><b>' + esc(o.n) + '</b>' + (on ? '<span class="badge hxo-b">선택</span>' : '') + '</div>' + (o.flav ? '<p class="hxo-f">' + esc(o.flav) + '</p>' : '') + '<div class="hxo-x">' + esc(o.text || '').replace(/\n/g, '<br>') + '</div>' + (fxv ? '<div class="hxo-fx" title="자동화 구문">' + esc(fxv).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '';
+      items.push({ id: x.id, n: x.n + (po ? ' — ' + po.n : ''), cat: x.cat || '', step: x.step || '', short: '', html: '<div class="hx-body">' + esc(x.text || '').replace(/\n/g, '<br>') + oh + '</div>', own: 1, opt: ol.length ? 1 : 0 }); });
     var cats = {}, order = []; items.forEach(function (it) { var c = it.cat || '그 밖'; if (!cats[c]) { cats[c] = []; order.push(c); } cats[c].push(it); });
     order.sort(function (a, b) { var x = HB_ORDER.indexOf(a), y = HB_ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || (a < b ? -1 : 1); });
     var hxForm = function (x) { x = x || { id: '', n: '', cat: '', step: '', text: '' };
       return '<div class="hxform" data-hxid="' + esc(x.id) + '"><div class="hx-r"><input type="text" data-hx="n" placeholder="이름" value="' + esc(x.n) + '"><input type="text" data-hx="step" placeholder="단계" value="' + esc(x.step) + '" title="예: 1, 2, 1-2"></div>' +
         '<div class="hx-r kwbox">' + HB_ORDER.map(function (c) { return '<button type="button" class="opt' + (x.cat === c ? ' on' : '') + '" data-hxcat="' + c + '">' + c + '</button>'; }).join('') + '<input type="text" data-hx="cat" placeholder="분류" value="' + esc(x.cat) + '"></div>' +
-        '<textarea data-hx="text" placeholder="내용 (효과를 그대로 적어요)">' + esc(x.text) + '</textarea><div class="hx-r"><button class="mini" data-hxsave="1">저장</button>' + (x.id ? '<button class="mini ghost" data-hxdel="' + esc(x.id) + '">지우기</button>' : '') + '<button class="mini ghost" data-hxcancel="1">그만두기</button></div></div>'; };
+        '<textarea data-hx="text" placeholder="내용 (효과를 그대로 적어요)">' + esc(x.text) + '</textarea>' +
+        '<div class="hxo-h">선택지 <span class="hint">여럿 중 하나를 고르는 능력이면 여기에. 선택지마다 자동화 구문을 붙일 수 있어요</span></div><div class="hxo-ed">' + (x.opts || []).map(function (o) { return hxOptRow(o, (cur.fx || {})['p:h:' + x.id + ':' + o.id] || ''); }).join('') + '</div><div class="hx-r"><button type="button" class="mini ghost" data-hxoadd="1">+ 선택지</button></div>' +
+        '<div class="hx-r"><button class="mini" data-hxsave="1">저장</button>' + (x.id ? '<button class="mini ghost" data-hxdel="' + esc(x.id) + '">지우기</button>' : '') + '<button class="mini ghost" data-hxcancel="1">그만두기</button></div></div>'; };
     var hb = order.map(function (c) { return (order.length > 1 || c !== '그 밖' ? '<div class="hbcat">' + esc(c) + '</div>' : '') + cats[c].sort(function (a, b) { return a.step.localeCompare(b.step, 'ko', { numeric: true }) || (a.n < b.n ? -1 : 1); }).map(function (it) {
       if (mine && it.own && hbEditing === it.id) return hxForm((ch.hbx || []).filter(function (x) { return x.id === it.id; })[0]);
-      return '<details class="ft cfd hbd"><summary>' + (it.step ? '<i class="hbs">' + esc(it.step) + '</i>' : '') + esc(it.n) + (it.shared ? ' <span class="badge hbb">공용</span>' : '') + (it.short ? ' <span class="hint">' + esc(it.short) + '</span>' : '') +
+      return '<details class="ft cfd hbd"' + (it.opt ? ' open' : '') + '><summary>' + (it.step ? '<i class="hbs">' + esc(it.step) + '</i>' : '') + esc(it.n) + (it.shared ? ' <span class="badge hbb">공용</span>' : '') + (it.short ? ' <span class="hint">' + esc(it.short) + '</span>' : '') +
         (mine ? '<span class="hb-a">' + (it.own ? '<button class="mini ghost" data-hxedit="' + esc(it.id) + '">고치기</button>' : '<button class="mini ghost" data-hbdel="' + esc(it.id) + '" title="이 캐릭터에서 빼기">×</button>') + '</span>' : '') + '</summary>' + it.html + '</details>'; }).join(''); }).join('');
     var hasShared = mine && D4EHouse.custom(db).length > 0;
     var hbSec = (hb || mine) ? sec('hb', '홈브류 특성 <span class="hint">' + items.length + '</span>', (hb || (mine && hbEditing !== 'new' ? '<p class="hint">이 캐릭터만의 능력을 여기에 적어요.</p>' : '')) +
@@ -795,9 +801,13 @@
     cur.sum = summary(cur, res);
     saveChars(); renderSelects();
     $('sheet').innerHTML = sheetHtml(cur, res); wireSheet($('sheet'), res);
-    $('featBox').innerHTML = extraHtml(cur, res); $('featBox').onclick = function (ev) { var hx = ev.target.closest('[data-hxadd],[data-hxedit],[data-hxsave],[data-hxdel],[data-hxcancel],[data-hxcat]');
+    $('featBox').innerHTML = extraHtml(cur, res); $('featBox').onclick = function (ev) { var hx = ev.target.closest('[data-hxadd],[data-hxedit],[data-hxsave],[data-hxdel],[data-hxcancel],[data-hxcat],[data-hxpick],[data-hxoadd],[data-hxodel]');
+      if (hx && hx.hasAttribute('data-hxpick') && ev.target.closest('a,button,summary')) hx = null;
       if (hx) { ev.preventDefault(); var redraw = function () { $('featBox').innerHTML = extraHtml(cur, res); var d0 = $('featBox').querySelector('[data-sec=hb]'); if (d0) d0.open = true; };
         if (hx.hasAttribute('data-hxcat')) { var fm = hx.closest('.hxform'), ci = fm.querySelector('[data-hx=cat]'), on = hx.classList.contains('on'); fm.querySelectorAll('[data-hxcat]').forEach(function (b) { b.classList.remove('on'); }); ci.value = on ? '' : hx.getAttribute('data-hxcat'); hx.classList.toggle('on', !on); return; }
+        if (hx.hasAttribute('data-hxoadd')) { var edb = hx.closest('.hxform').querySelector('.hxo-ed'); edb.insertAdjacentHTML('beforeend', hxOptRow({ id: 'o' + Date.now().toString(36), n: '', flav: '', text: '' }, '')); var li = edb.lastElementChild.querySelector('[data-ho=n]'); if (li) li.focus(); return; }
+        if (hx.hasAttribute('data-hxodel')) { var rw = hx.closest('.hxo-row'); if (rw) rw.remove(); return; }
+        if (hx.hasAttribute('data-hxpick')) { var pk = hx.getAttribute('data-hxpick').split('|'), px = (cur.hbx || []).filter(function (x) { return x.id === pk[0]; })[0]; if (!px) return; px.pick = px.pick === pk[1] ? '' : pk[1]; saveChars(); redraw(); var od = $('featBox').querySelectorAll('.hbd'); od.forEach(function (d) { if (d.querySelector('[data-hxpick^="' + pk[0] + '|"]')) d.open = true; }); renderSelects(); return; }
         if (hx.hasAttribute('data-hxadd')) { hbEditing = 'new'; redraw(); var ni = $('featBox').querySelector('.hxform [data-hx=n]'); if (ni) ni.focus(); return; }
         if (hx.hasAttribute('data-hxedit')) { hbEditing = hx.getAttribute('data-hxedit'); redraw(); return; }
         if (hx.hasAttribute('data-hxcancel')) { hbEditing = ''; redraw(); return; }
@@ -805,7 +815,11 @@
         if (hx.hasAttribute('data-hxdel')) { var did = hx.getAttribute('data-hxdel'); if (!confirm('이 홈브류 특성을 지울까요?')) return; cur.hbx = cur.hbx.filter(function (x) { return x.id !== did; }); }
         else { var f2 = hx.closest('.hxform'), g = function (k) { return f2.querySelector('[data-hx=' + k + ']').value.trim(); }, nmv = g('n'); if (!nmv) { toast('이름을 적어 주세요', true); return; }
           var xid = f2.getAttribute('data-hxid'), ex = cur.hbx.filter(function (x) { return x.id === xid; })[0]; if (!ex) { ex = { id: 'hx' + Date.now().toString(36) }; cur.hbx.push(ex); }
-          ex.n = nmv; ex.cat = g('cat'); ex.step = g('step'); ex.text = f2.querySelector('[data-hx=text]').value.trim(); }
+          ex.n = nmv; ex.cat = g('cat'); ex.step = g('step'); ex.text = f2.querySelector('[data-hx=text]').value.trim();
+          var oldO = (ex.opts || []).map(function (o) { return o.id; }), newO = []; cur.fx = cur.fx || {};
+          f2.querySelectorAll('.hxo-row').forEach(function (rw) { var q = function (k) { return rw.querySelector('[data-ho=' + k + ']').value.trim(); }, on = q('n'); if (!on) return; var oid = rw.getAttribute('data-oid'); newO.push({ id: oid, n: on, flav: q('flav'), text: q('text') }); var fv = q('fx'), fk = 'p:h:' + ex.id + ':' + oid; if (fv) cur.fx[fk] = fv; else delete cur.fx[fk]; });
+          oldO.forEach(function (oid) { if (!newO.some(function (o) { return o.id === oid; })) delete cur.fx['p:h:' + ex.id + ':' + oid]; });
+          if (newO.length) ex.opts = newO; else { delete ex.opts; delete ex.pick; } if (ex.pick && !newO.some(function (o) { return o.id === ex.pick; })) ex.pick = ''; }
         hbEditing = ''; saveChars(); redraw(); renderSelects(); return; }
       var t = ev.target.closest('[data-hbadd],[data-hbnew],[data-hbedit],[data-hbdel]');
       if (t) { ev.preventDefault(); if (t.hasAttribute('data-hbadd')) { buildTab = 'hb'; localStorage.setItem('d4e_btab', buildTab); var bp = document.querySelector('[data-sec=b_pick]'); if (bp) bp.open = true; renderSelects(); $('selects').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
@@ -935,7 +949,7 @@
     if (buildTab === 'hb') { var hbx = document.createElement('div'); hbx.className = 'hbpick'; var gmNow = isGM();
       var own = (cur.hbx || []).slice().sort(function (a, b) { var x = HB_ORDER.indexOf(a.cat), y = HB_ORDER.indexOf(b.cat); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || String(a.step || '').localeCompare(String(b.step || ''), 'ko', { numeric: true }); });
       hbx.innerHTML = '<div class="hbcat">이 캐릭터의 홈브류 <span class="hint">' + own.length + '</span></div>' + (own.length ? '<div class="hbgrid">' + own.map(function (x) {
-          return '<div class="hbt on" data-hxgo="' + esc(x.id) + '"><div class="hbt-h"><b>' + (x.step ? '<i class="hbs">' + esc(x.step) + '</i>' : '') + esc(x.n) + '</b>' + (x.cat ? '<span class="badge hbb">' + esc(x.cat) + '</span>' : '') + '</div><small>' + esc(String(x.text || '').slice(0, 120)) + '</small><div class="hbt-a"><span>눌러서 고치기</span></div></div>'; }).join('') + '</div>' : '<p class="hint">아직 없어요.</p>') +
+          return '<div class="hbt on" data-hxgo="' + esc(x.id) + '"><div class="hbt-h"><b>' + (x.step ? '<i class="hbs">' + esc(x.step) + '</i>' : '') + esc(x.n) + '</b>' + (x.cat ? '<span class="badge hbb">' + esc(x.cat) + '</span>' : '') + '</div><small>' + esc(String(x.text || '').slice(0, 120)) + '</small>' + ((x.opts || []).length ? '<small class="hbt-o">선택지 ' + x.opts.length + '개 · ' + (hxOpt(x) ? '고른 것: ' + esc(hxOpt(x).n) : '아직 고르지 않음') + '</small>' : '') + '<div class="hbt-a"><span>눌러서 고치기</span></div></div>'; }).join('') + '</div>' : '<p class="hint">아직 없어요.</p>') +
         '<div class="hb-bar"><button class="mini" data-hxgo="new">+ 추가</button></div>' +
         (hbAll.length || gmNow ? '<div class="hbcat" style="margin-top:14px">공용 홈브류 <span class="hint">GM 이 만든 것 · 눌러서 넣거나 빼요</span></div>' : '') +
         (hbAll.length ? hbGroups(hbAll).map(function (g) { return '<div class="hbcat">' + esc(g[0]) + ' <span class="hint">' + g[1].length + '</span></div><div class="hbgrid">' + g[1].map(function (e) { var on = cur.hb.indexOf(e.id) >= 0, d = (e.sp && (e.sp['Short Description'] || e.sp['Benefit'] || e.sp['Effect'])) || e.body || '', inf = hbInfo(e), other = inf.who.length && !hbFor(e, cur.name);
@@ -1429,7 +1443,7 @@
       var t = T[e.id], sp = e.sp || {}, d = (t && (t.body || (t.f && t.f['Short Description']))) || (function (x) { return glossAuto ? gsub(x) : x; })(String(sp['Short Description'] || short(e.body || '')));
       return '<div class="op-f"><b>' + esc(nmOf(e)) + '</b>' + (d ? ' ' + esc(d) : '') + '</div>'; }).join(''); };
     var cfs = featLine('Class Feature'), rts = featLine('Racial Trait');
-    var hbl = (ch.hbx || []).map(function (x) { return '<div class="op-h"><b>' + esc(x.n) + '</b> ' + esc(x.text || '') + '</div>'; }).join('') + (ch.hb || []).map(function (id) { var e = db.byId[id]; return e ? '<div class="op-h"><b>' + esc(nmOf(e)) + '</b> ' + esc((e.sp && e.sp['Short Description']) || '') + '</div>' : ''; }).join('');
+    var hbl = (ch.hbx || []).map(function (x) { var po = hxOpt(x); return '<div class="op-h"><b>' + esc(x.n) + '</b> ' + esc(x.text || '') + '</div>' + (po ? '<div class="op-h"><b>' + esc(x.n + ' — ' + po.n) + '</b> ' + esc(po.text || '') + '</div>' : ''); }).join('') + (ch.hb || []).map(function (id) { var e = db.byId[id]; return e ? '<div class="op-h"><b>' + esc(nmOf(e)) + '</b> ' + esc((e.sp && e.sp['Short Description']) || '') + '</div>' : ''; }).join('');
     return '<div class="op-page"><div class="op-top">' + (ch.port ? '<img src="' + esc(ch.port) + '" alt="">' : '') + '<div class="op-id"><h2>' + esc(ch.name || '이름 없음') + '</h2><p>' + esc([one('Race'), one('Class'), one('Paragon Path'), one('Epic Destiny')].filter(Boolean).join(' · ')) + ' · ' + ch.level + '레벨' + (owner ? ' · ' + esc(owner) : '') + '</p>' + (b.tag ? '<p class="op-tag">' + esc(b.tag) + '</p>' : '') + (lang ? '<p class="op-lang"><b>언어</b> ' + lang + '</p>' : '') +
         '<div class="op-ab">' + E.ABILITIES.map(function (a) { var v = s[lc(a)] || 10; return cell(a.slice(0, 3).toUpperCase(), v + ' <i>' + sg(Math.floor((v - 10) / 2)) + '</i>'); }).join('') + '</div>' +
         '<div class="op-st"><div class="op-hp"><span><small>HP</small><b>' + hp + '</b></span><span class="mid"><small>반죽음</small><b>' + Math.floor(hp / 2) + '</b></span></div><div class="op-sg"><span class="t">원기</span>' + cell('회복량', hsv) + cell('횟수', (s['healing surges'] || 0)) + '</div>' + cell('이동', s['speed'] || 0) + cell('우선권', sg(s['initiative'] || 0)) + '</div>' +
@@ -1457,6 +1471,8 @@
    * 지금 적용 중인 글로 된 효과(재주 · 글로만 된 특성 · 장비 속성 · 홈브류 · 조건부 보정)를 모아 묶음으로 보여 준다.
    * ch.pg = { groups:[{id,n}], at:{key:묶음}, hide:{key:1}, tx:{key:글}, nm:{묶음:이름}, cu:[{id,g,n,text}] } */
   var PAS_DEF = [['feat', '재주'], ['feature', '클래스 · 종족 특성'], ['item', '장비'], ['hb', '홈브류'], ['cond', '조건부 보정']], pasEdit = false;
+  function hxOpt(x) { var o = (x && x.opts) || []; for (var i = 0; i < o.length; i++) if (o[i].id === x.pick) return o[i]; return null; }
+  function hxOptRow(o, fxv) { return '<div class="hxo-row" data-oid="' + esc(o.id) + '"><div class="hx-r"><input type="text" data-ho="n" placeholder="선택지 이름" value="' + esc(o.n || '') + '"><button type="button" class="mini ghost" data-hxodel="1" title="이 선택지 지우기">×</button></div><input type="text" data-ho="flav" placeholder="분위기 글 (없어도 돼요)" value="' + esc(o.flav || '') + '"><textarea data-ho="text" placeholder="이 선택지의 효과">' + esc(o.text || '') + '</textarea><textarea data-ho="fx" class="hxo-fxin" placeholder="자동화 구문 (없어도 돼요) — 예: 상시: 보정 명중+1 전투우위" spellcheck="false">' + esc(fxv || '') + '</textarea></div>'; }
   function passiveList(ch, r) {
     var T = ch.tr || {}, out = [], g = function (x) { return glossAuto ? gsub(String(x || '')) : String(x || ''); }, nmOf = function (e) { return (T[e.id] && T[e.id].n) || e.n; };
     ownedOf(r, 'Feat').forEach(function (e) { var t = T[e.id], d = (t && t.f && t.f['Short Description']) || g((e.sp || {})['Short Description'] || (e.sp || {})['Benefit'] || ''); out.push({ key: 'f:' + e.id, g: 'feat', n: nmOf(e), text: d, el: e.id }); });
@@ -1465,7 +1481,7 @@
       out.push({ key: 'c:' + e.id, g: 'feature', n: nmOf(e), text: (T[e.id] && (T[e.id].body || T[e.id].t)) || g(sp['Short Description'] || e.body), el: e.id }); }); });
     (r.worn || []).forEach(function (e) { if (e.t !== 'Magic Item') return; var sp = e.sp || {}, parts = []; ['Property', 'Critical', 'Special'].forEach(function (k) { if (sp[k]) parts.push((k === 'Property' ? '' : (F_KO[k] || k) + ' ') + ((T[e.id] && T[e.id].f && T[e.id].f[k]) || g(sp[k]))); });
       if (parts.length) out.push({ key: 'i:' + e.id, g: 'item', n: nmOf(e), text: parts.join(' · '), el: e.id }); });
-    (ch.hbx || []).forEach(function (x) { out.push({ key: 'h:' + x.id, g: 'hb', n: x.n, text: x.text || '' }); });
+    (ch.hbx || []).forEach(function (x) { out.push({ key: 'h:' + x.id, g: 'hb', n: x.n, text: x.text || '' }); var po = hxOpt(x); if (po) out.push({ key: 'h:' + x.id + ':' + po.id, g: 'hb', n: x.n + ' — ' + po.n, text: po.text || '' }); });
     (ch.hb || []).forEach(function (id) { var e = db.byId[id]; if (!e || (e.t === 'Power' && e.sp && e.sp['Power Usage'])) return; var sp = e.sp || {}; out.push({ key: 'h:' + id, g: 'hb', n: nmOf(e), text: e.body || sp['Benefit'] || sp['Effect'] || sp['Short Description'] || '', el: id }); });
     Object.keys(r.breakdown).forEach(function (k) { r.breakdown[k].forEach(function (x) { if (!x.cond || !x.v) return; var se = db.byId[x.src];
       out.push({ key: 'k:' + k + ':' + x.src, g: 'cond', n: (x.v > 0 ? '+' : '') + x.v + ' ' + (gloss(k) || k), text: g(x.cond) + (se ? ' (' + se.n + ')' : ''), el: se ? se.id : '' }); }); });
