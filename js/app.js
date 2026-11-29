@@ -107,9 +107,17 @@
     n.name = d.name || ''; n.level = d.level || 1; n.port = d.port || ''; n.tok = d.tok || ''; n.face = d.face || ''; n.stand = d.stand || ''; n.cut = d.cut || ''; n.hidePw = (d.hidePw || []).slice(); n.abilities = Object.assign({}, d.abilities || {}); n.choices = JSON.parse(JSON.stringify(d.choices || {})); n.eq = JSON.parse(JSON.stringify(d.eq || {})); n.equip = (d.equip || []).slice(); n.grants = (d.grants || []).slice();
     n.set = d.set || ''; n.setInit = d.setInit || n.set; if (d.abMode) n.abMode = d.abMode; n.team = d.team || ''; n.tr = JSON.parse(JSON.stringify(d.tr || {})); n.ed = JSON.parse(JSON.stringify(d.ed || {})); n.hb = (d.hb || []).slice(); n.hbx = JSON.parse(JSON.stringify(d.hbx || [])); n.pg = JSON.parse(JSON.stringify(d.pg || {})); n.fx = JSON.parse(JSON.stringify(d.fx || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); n.vers = JSON.parse(JSON.stringify(d.vers || [])); n.owner = d.owner || ''; return n;
   }
+  /* 덮어쓰기 막기 (2026-11-29): 시트를 통째로 올리기 때문에, 내가 창을 열어 둔 사이 GM 이 넣은 홈브류 · 자동화 구문이 내 저장에 지워지던 것.
+   * 올리기 직전에 DB 판을 읽어, 내 마지막 맞춤(sy)보다 새것이면 거기에만 있는 구문(fx 열쇠)과 홈브류 항목(hbx id)을 내 것에 합친다. 같은 열쇠는 내 것이 이긴다. */
+  function mergeRemote(ch, rd) { if (!ch || !rd || (rd.at || 0) <= (ch.sy || 0)) return 0; var n = 0; ch.fx = ch.fx || {}; ch.hbx = ch.hbx || [];
+    Object.keys(rd.fx || {}).forEach(function (k) { if (!(k in ch.fx) && rd.fx[k]) { ch.fx[k] = rd.fx[k]; n++; } });
+    (rd.hbx || []).forEach(function (x) { if (x && x.id && !ch.hbx.some(function (y) { return y.id === x.id; })) { ch.hbx.push(JSON.parse(JSON.stringify(x))); n++; } });
+    return n; }
   async function pushCur() {
-    if (!db || !res || !cur || syncing || !canAuto(cur) || !D4EShare.ready()) return; var ch = cur, doc = docOf(ch, res);
-    try { syncNote('저장 중…'); await D4EShare.put(ch.id, doc); ch.sy = doc.at; if ((ch.mt || 0) > doc.at) ch.mt = doc.at; ch.owner = ME.name; REMOTE[ch.id] = { ownerHash: ME.hash, at: doc.at }; SNAP[ch.id] = sig(ch); saveRaw();
+    if (!db || !res || !cur || syncing || !canAuto(cur) || !D4EShare.ready()) return; var ch = cur, doc, mg = 0;
+    try { syncNote('저장 중…');
+      try { var rr = await D4EShare.get(ch.id); mg = mergeRemote(ch, rr && rr.data); } catch (e0) {}
+      doc = docOf(ch, res); await D4EShare.put(ch.id, doc); if (mg) { toast('다른 사람(GM)이 넣어 둔 홈브류 · 자동화 구문 ' + mg + '개를 합쳤어요'); if (ch === cur) setTimeout(function () { try { rebuild(); } catch (e1) {} }, 0); } ch.sy = doc.at; if ((ch.mt || 0) > doc.at) ch.mt = doc.at; ch.owner = ME.name; REMOTE[ch.id] = { ownerHash: ME.hash, at: doc.at }; SNAP[ch.id] = sig(ch); saveRaw();
       syncNote('저장됨 ' + new Date(doc.at).toLocaleTimeString().replace(/:\d\d$/, '') + (ch.pub ? ' · 팀에 보임' : ' · 내 보관용')); }
     catch (e) { syncNote('저장하지 못했어요 (' + e.message + ')', true); }
   }
@@ -1577,7 +1585,7 @@
       var ex = (await D4EShare.list()).filter(function (r) { return r.id === cur.id; })[0];
       if (ex && ex.data && ex.data.ownerHash && ex.data.ownerHash !== ME.hash && !ME.gm) { status(''); btn.disabled = false; btn.textContent = bt0; alert('이 시트는 「' + (ex.data.owner || '?') + '」 서명으로 올라가 있어요. 주인이나 GM 만 덮어쓸 수 있어요.'); return; }
       var keep = ex && ex.data && ex.data.ownerHash && ex.data.ownerHash !== ME.hash && ME.gm;
-      clearTimeout(upTimer); cur.pub = true; var doc = docOf(cur, res); if (keep) { doc.owner = ex.data.owner; doc.ownerHash = ex.data.ownerHash; } await D4EShare.put(cur.id, doc);
+      clearTimeout(upTimer); cur.pub = true; if (ex && ex.data) mergeRemote(cur, ex.data); var doc = docOf(cur, res); if (keep) { doc.owner = ex.data.owner; doc.ownerHash = ex.data.ownerHash; } await D4EShare.put(cur.id, doc);
       if (!keep) { cur.sy = doc.at; REMOTE[cur.id] = { ownerHash: ME.hash, at: doc.at }; delete cur.foreign; SNAP[cur.id] = sig(cur); saveRaw(); syncNote('저장됨 · 팀에 보임'); }
       var tn = (D4EHouse.teams()[cur.team] || {}).name;
       status('팀 시트에 올렸어요 (' + new Date().toLocaleTimeString() + ')'); toast('「' + (cur.name || '이름 없음') + '」 시트를 ' + (tn ? '「' + tn + '」 팀에' : '팀 없이') + (ex ? ' 다시 올렸어요 (덮어씀)' : ' 올렸어요'));
