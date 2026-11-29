@@ -24,6 +24,12 @@
   var MOVE = { '밀기': 1, '당기기': 1, '미끄러뜨리기': 1, '순간이동': 1, '시프트': 1 };
   var AB = { '근력': 'str', '힘': 'str', '건강': 'con', '체질': 'con', '민첩': 'dex', '지능': 'int', '지혜': 'wis', '매력': 'cha' };
   var TO = { '대상': 't', '자신': 's', '나': 's' };
+  /* 상태변화(이름 붙은 걸어 두는 것) 정의 — `부여 이름` 이 여기서 기본 지속 · 칸 · 꼬리표를 읽는다 (2026-11-29).
+   * slot = 한 번에 하나 칸(같은 칸의 새것이 옛것을 밀어냄) · fl = 맵툴 엔진이 아는 꼬리표(life: HP 가 1 아래로 내려가지 않음) · d = 기본 지속.
+   * 지금은 기본 목록뿐. setDefs 로 덧붙일 수 있게 해 둠(데이터 탭의 상태변화 DB 가 생기면 거기서 채운다). */
+  var SDEF = { '생명선': { fl: 'life', d: '내다음턴끝', desc: 'HP 가 1 아래로 내려가지 않는다' }, '강타': { d: '내다음턴끝', desc: '명중 시 1/2W 추가 피해 + 기절, 명중하면 풀림' }, '망치질': { d: '조우', desc: '건 사람이 인접해 공격하면 풀리며 명중 +1 · 피해 +5' }, '완전무결': { d: '조우', desc: '맹세 대상에게 필중' },
+    '사슬 연장 모드': { slot: '모드', d: '조우' }, '기본 모드': { slot: '모드', d: '조우' } };
+  function sdef(n) { return SDEF[n] || {}; }
   /* 보정: 맵툴 굴림에 실제로 더해지는 수치. 내명중 · 내피해 = 「이 대상에게 내가 칠 때」(대상에게 건다) */
   var MODK = { '명중': 'hit', '피해': 'dmg', 'AC': 'AC', 'ac': 'AC', '인내': 'Fort', '반사': 'Reflex', '의지': 'Will', '모든방어': 'all', '내명중': 'ahit', '내피해': 'admg' };
   var MODL = { hit: '명중', dmg: '피해', AC: 'AC', Fort: '인내', Reflex: '반사', Will: '의지', all: '모든 방어', ahit: '이 대상에게 내 명중', admg: '이 대상에게 내 피해' };
@@ -42,6 +48,8 @@
     if (head === '메모') { op.k = 'note'; op.t = tk.join(' '); return op.t ? op : err('메모 뒤에 글이 없어요'); }
     /* 뒤에서부터 대상 · 지속 낱말을 떼어 낸다 */
     var dur = null, to = null, cnd = ''; for (var guard = 0; guard < 3 && tk.length; guard++) { var last = tk[tk.length - 1], d = DUR_ALIAS[last] || last; if (DUR[d] && !dur) { dur = d; tk.pop(); } else if (TO[last] && !to) { to = TO[last]; tk.pop(); } else if (head === '보정' && CND[last] && !cnd) { cnd = CND[last]; tk.pop(); } else break; }
+    if (head === '부여') { var slot = ''; tk = tk.filter(function (x) { var sm = /^칸[:：](.+)$/.exec(x); if (sm) { slot = sm[1]; return false; } return true; }); if (!tk.length) return err('부여 뒤에 상태 이름이 없어요');
+      op.k = 'give'; op.n = tk.join(' '); op.slot = slot; op.to = to || 't'; op.d = dur || sdef(op.n).d || '내다음턴끝'; return op; }
     if (head === '기타') { if (!tk.length) return err('기타 뒤에 글이 없어요'); op.k = 'etc'; op.t = tk.join(' '); op.to = to || 't'; op.d = dur || '내다음턴끝'; return op; }
     if (head === '내성굴림') { var sb = tk.join(''); if (sb && !/^[+\-]\d+$/.test(sb)) return err('내성굴림 뒤에는 +2 같은 보정만 와요'); op.k = 'sv'; op.b = sb ? parseInt(sb, 10) : 0; op.to = to || 's'; return op; }
     if (head === '보정') { var pm = parseMods(tk.join('')); if (pm.bad || !pm.list.length) return err('보정을 못 읽었어요' + (pm.bad ? ': ' + pm.bad : '') + ' (명중 피해 AC 인내 반사 의지 모든방어 내명중 내피해 뒤에 +2 같은 수)'); op.k = 'mod'; op.m = pm.list; if (cnd) op.c = cnd; op.to = to || 't'; op.d = dur || '내다음턴끝'; return op; }
@@ -60,6 +68,7 @@
   function strOp(o, isAtk) { var def = isAtk === false ? 'e' : 'h', pre = o.k === 'half' ? '빗나감: ' : (o.w === def ? '' : WHEN_KO[o.w] + ': '), t = '';
     if (o.k === 'note') return pre + '메모 ' + o.t; if (o.k === 'half') return pre + '반감';
     if (o.k === 'st') { if (o.d === '_man' && o.s.length === 1 && o.s[0] === '넘어짐') return pre + '넘어뜨리기' + (o.to === 's' ? ' 자신' : ''); t = '상태 ' + o.s.join(',') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : ''); }
+    else if (o.k === 'give') t = '부여 ' + o.n + (o.slot ? ' 칸:' + o.slot : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== (sdef(o.n).d || '내다음턴끝') ? ' ' + o.d : '');
     else if (o.k === 'etc') t = '기타 ' + o.t + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
     else if (o.k === 'sv') t = '내성굴림' + (o.b ? ' ' + (o.b > 0 ? '+' : '') + o.b : '') + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'mod') t = '보정 ' + o.m.map(function (x) { return x[0] + (x[1] >= 0 ? '+' : '') + x[1]; }).join(',') + (o.c ? ' ' + CND_KO[o.c] : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
@@ -77,6 +86,7 @@
       else if (o.k === 'note') out.push(Object.assign(b, { k: 'note', t: o.t }));
       else if (o.k === 'st') o.s.forEach(function (n) { out.push(D(Object.assign({}, b, { k: 'fx', lab: n === '전투불리' ? '전투 불리' : n, st: ST_KEY[n], og: 0, ogt: '' }))); });
       else if (o.k === 'etc') out.push(D(Object.assign(b, { k: 'fx', lab: o.t, st: '', og: 0, ogt: '' })));
+      else if (o.k === 'give') out.push(D(Object.assign(b, { k: 'fx', lab: o.n, st: '', og: 0, ogt: '', slot: o.slot || sdef(o.n).slot || '', fl: sdef(o.n).fl || '' })));
       else if (o.k === 'sv') out.push(Object.assign(b, { k: 'sv', b: o.b || 0 }));
       else if (o.k === 'mod') { var md = { hit: 0, dmg: 0, AC: 0, Fort: 0, Reflex: 0, Will: 0, ahit: 0, admg: 0 }, lab = []; o.m.forEach(function (x) { var k = MODK[x[0]]; if (k === 'all') ['AC', 'Fort', 'Reflex', 'Will'].forEach(function (q) { md[q] += x[1]; }); else md[k] += x[1]; lab.push(MODL[k] + ' ' + (x[1] >= 0 ? '+' : '') + x[1]); }); if (o.c) md.c = o.c; if (o.w === 'p') { out.push({ w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: o.c || '', lab: (o.c ? CND_L[o.c] + ' ' : '') + lab.join(' · ') }); return; } out.push(D(Object.assign(b, { k: 'fx', lab: (o.c ? CND_L[o.c] + ' ' : '') + lab.join(' · '), st: '', og: 0, ogt: '', mod: md }))); }
       else if (o.k === 'og') out.push(D(Object.assign(b, { k: 'fx', lab: '', st: '', og: o.n, ogt: o.ty || '' })));
@@ -126,6 +136,6 @@
     if (isAtk) { out = out.concat(suggestField(sp['Hit'], 'h', true)); if (/half damage/i.test(String(sp['Miss'] || ''))) out.push('빗나감: 반감'); out = out.concat(suggestField(String(sp['Miss'] || '').replace(/half damage( per attack)?(, and)?/i, ''), 'm', true)); }
     out = out.concat(suggestField(sp['Effect'], 'e', isAtk)); if (sp['Power'] && !sp['Power Usage']) out = out.concat(suggestField(String(sp['Power']).replace(/^[^.]*\.\s*(?:(?:Minor|Standard|Move|Free|No|Immediate \w+) Action\.\s*)?/i, ''), 'e', false)); return out; }
 
-  root.D4EFx = { parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
+  root.D4EFx = { defs: function () { return SDEF; }, setDefs: function (o) { Object.keys(o || {}).forEach(function (k) { SDEF[k] = o[k]; }); }, parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
   if (typeof module !== 'undefined') module.exports = root.D4EFx;
 })(typeof window !== 'undefined' ? window : globalThis);
