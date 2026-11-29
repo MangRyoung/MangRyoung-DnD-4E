@@ -1508,7 +1508,7 @@
       if (!(x.opts || []).length) return '<div class="hxp-i"><div class="hxp-n"><b>' + (x.step ? '<i class="hbs">' + esc(x.step) + '</i>' : '') + esc(x.n) + '</b>' + edb(x) + '</div><div class="hxp-t">' + esc(x.text || '').replace(/\n/g, '<br>') + '</div></div>';
       var po = hxOpt(x); return '<div class="hxp-o"><div class="hxp-n"><b>' + esc(x.n) + '</b><span class="hint">' + x.opts.length + '개 중 하나 · ' + (po ? '고른 것: <b class="hxp-pk">' + esc(po.n) + '</b>' : '아직 안 골랐어요') + (mine ? ' · 카드를 눌러 고르거나 풀어요' : '') + '</span>' + edb(x) + '</div>' + hxOptsHtml(ch, x, mine) +
         (x.text ? '<div class="hxp-note"><b>용어</b> ' + esc(x.text).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; };
-    return '<div class="hxp"><div class="hxp-hd"><i>✦</i>' + esc(ch.name || '') + ' 고유 능력<small>' + (fixed.length ? fixed.length + '개' : '') + (opt.length ? (fixed.length ? ' · ' : '') + '고르는 것 ' + opt.length : '') + '</small></div><div class="hxp-bd">' + fixed.map(one).join('') + opt.map(one).join('') + '</div></div>'; }
+    return '<div class="hxp"><div class="hxp-hd"><i>✦</i>' + esc(ch.name || '') + ' 고유 능력<small>' + [fixed.length ? '능력 ' + fixed.length : '', opt.length ? '고르기 ' + opt.length : ''].filter(Boolean).join(' · ') + '</small></div><div class="hxp-bd">' + fixed.map(one).join('') + opt.map(one).join('') + '</div></div>'; }
   function hxOpt(x) { var o = (x && x.opts) || []; for (var i = 0; i < o.length; i++) if (o[i].id === x.pick) return o[i]; return null; }
   /* 카드 요약: 선택지가 있으면 고른 것의 글, 안 골랐으면 선택지 이름들 (본문이 각주뿐일 때 각주가 보이던 것) */
   function hxSum(x) { var ol = x.opts || []; if (!ol.length) return x.text || ''; var po = hxOpt(x); if (po) return po.text || po.n; return ol.map(function (o) { return o.n; }).join(' · ') + ' 가운데 하나'; }
