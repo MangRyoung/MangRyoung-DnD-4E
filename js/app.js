@@ -622,10 +622,7 @@
     var mine = ch === cur, shared = (ch.hb || []).map(function (id) { return db.byId[id]; }).filter(Boolean), items = [];
     shared.forEach(function (e) { var inf = hbInfo(e); items.push({ id: e.id, n: (tview(e) && TR(e) && TR(e).n) || e.n, cat: inf.cat, step: inf.step, short: (e.sp && e.sp['Short Description']) || '', html: cardHtml(e), shared: 1 }); });
     /* 선택지(2026-11-29 망령): 홈브류 하나에 선택지 여럿(x.opts), 고른 것(x.pick). 카드를 눌러 고르고 바꾼다. 고른 선택지는 패시브 줄로 따로 나가서 자동화 구문을 붙일 수 있다 */
-    (ch.hbx || []).forEach(function (x) { var po = hxOpt(x), ol = x.opts || [];
-      var oh = ol.length ? '<div class="hxo-h">선택지 <span class="hint">' + (po ? '고른 것: ' + esc(po.n) : '아직 고르지 않았어요') + (mine ? ' · 카드를 눌러 고르거나 바꿔요' : '') + '</span></div><div class="hxo-g">' + ol.map(function (o, oi) { var on = po === o, fxv = (ch.fx || {})['p:h:' + x.id + ':' + o.id] || '';
-        return '<div class="hxo' + (on ? ' on' : '') + (mine ? ' can' : '') + '"' + (mine ? ' data-hxpick="' + esc(x.id) + '|' + esc(o.id) + '" title="' + (on ? '눌러서 고르기를 풀어요' : '눌러서 이 선택지로') + '"' : '') + '><div class="hxo-t"><i>' + (oi + 1) + '</i><b>' + esc(o.n) + '</b>' + (on ? '<span class="badge hxo-b">선택</span>' : '') + '</div>' + (o.flav ? '<p class="hxo-f">' + esc(o.flav) + '</p>' : '') + '<div class="hxo-x">' + esc(o.text || '').replace(/\n/g, '<br>') + '</div>' + (fxv ? '<div class="hxo-fx" title="자동화 구문">' + esc(fxv).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '';
-      items.push({ id: x.id, n: x.n + (po ? ' — ' + po.n : ''), cat: x.cat || '', step: x.step || '', short: '', html: '<div class="hx-body">' + esc(x.text || '').replace(/\n/g, '<br>') + oh + '</div>', own: 1, opt: ol.length ? 1 : 0 }); });
+    /* 내 홈브류(ch.hbx)는 카드 여럿이 아니라 한 덩어리로(고정 능력 → 운명 선택지 → 용어 풀이) — 2026-11-29 망령 「따로 둘 필요가 있어?」 */
     var cats = {}, order = []; items.forEach(function (it) { var c = it.cat || '그 밖'; if (!cats[c]) { cats[c] = []; order.push(c); } cats[c].push(it); });
     order.sort(function (a, b) { var x = HB_ORDER.indexOf(a), y = HB_ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || (a < b ? -1 : 1); });
     var hxForm = function (x) { x = x || { id: '', n: '', cat: '', step: '', text: '' };
@@ -638,8 +635,9 @@
       if (mine && it.own && hbEditing === it.id) return hxForm((ch.hbx || []).filter(function (x) { return x.id === it.id; })[0]);
       return '<details class="ft cfd hbd"' + (it.opt ? ' open' : '') + '><summary>' + (it.step ? '<i class="hbs">' + esc(it.step) + '</i>' : '') + esc(it.n) + (it.shared ? ' <span class="badge hbb">공용</span>' : '') + (it.short ? ' <span class="hint">' + esc(it.short) + '</span>' : '') +
         (mine ? '<span class="hb-a">' + (it.own ? '<button class="mini ghost" data-hxedit="' + esc(it.id) + '">고치기</button>' : '<button class="mini ghost" data-hbdel="' + esc(it.id) + '" title="이 캐릭터에서 빼기">×</button>') + '</span>' : '') + '</summary>' + it.html + '</details>'; }).join(''); }).join('');
+    var own = hxPanel(ch, mine, 'data-hxedit', hbEditing, hxForm); hb = own + hb; var hbN = items.length + (ch.hbx || []).length;
     var hasShared = mine && D4EHouse.custom(db).length > 0;
-    var hbSec = (hb || mine) ? sec('hb', '홈브류 특성 <span class="hint">' + items.length + '</span>', (hb || (mine && hbEditing !== 'new' ? '<p class="hint">이 캐릭터만의 능력을 여기에 적어요.</p>' : '')) +
+    var hbSec = (hb || mine) ? sec('hb', '홈브류 특성 <span class="hint">' + hbN + '</span>', (hb || (mine && hbEditing !== 'new' ? '<p class="hint">이 캐릭터만의 능력을 여기에 적어요.</p>' : '')) +
       (mine ? (hbEditing === 'new' ? hxForm() : '<div class="hb-bar"><button class="mini" data-hxadd="1">+ 추가</button>' + (hasShared ? '<button class="mini ghost" data-hbadd="1">공용에서 고르기</button>' : '') + '</div>') : '')) : '';
     return (cf ? sec('cf', '클래스 특성 <span class="hint">누르면 내용 · 번역 / 원문 탭</span>', cf) : '') + (rt ? sec('rt', '종족 특성', rt) : '') + hbSec + pstSec(ch, mine) + (function () { var lg = ownedOf(r, 'Language'); return lg.length ? sec('lang', '언어 <span class="hint">' + lg.length + '</span>', '<div class="ltags">' + lg.map(function (e) { return '<span data-el="' + esc(e.id) + '">' + esc(nm(e)) + '</span>'; }).join('') + '</div>') : ''; })() +
       (pf.length ? sec('prof', '숙련 <span class="hint">' + pf.length + '</span>', '<div class="tags">' + pf.map(function (e) { return '<span data-el="' + esc(e.id) + '">' + esc(glossAuto ? gsub(e.n) : e.n) + '</span>'; }).join('') + '</div>', false) : '');
@@ -972,15 +970,15 @@
       box.appendChild(ibx); }
     if (buildTab === 'hb') { var hbx = document.createElement('div'); hbx.className = 'hbpick'; var gmNow = isGM();
       var own = (cur.hbx || []).slice().sort(function (a, b) { var x = HB_ORDER.indexOf(a.cat), y = HB_ORDER.indexOf(b.cat); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || String(a.step || '').localeCompare(String(b.step || ''), 'ko', { numeric: true }); });
-      hbx.innerHTML = '<div class="hbcat">이 캐릭터의 홈브류 <span class="hint">' + own.length + '</span></div>' + (own.length ? '<div class="hbgrid">' + own.map(function (x) {
-          return '<div class="hbt on" data-hxgo="' + esc(x.id) + '"><div class="hbt-h"><b>' + (x.step ? '<i class="hbs">' + esc(x.step) + '</i>' : '') + esc(x.n) + '</b>' + (x.cat ? '<span class="badge hbb">' + esc(x.cat) + '</span>' : '') + '</div><small>' + esc(String(hxSum(x)).slice(0, 120)) + '</small>' + ((x.opts || []).length ? '<small class="hbt-o">선택지 ' + x.opts.length + '개 · ' + (hxOpt(x) ? '고른 것: ' + esc(hxOpt(x).n) : '아직 고르지 않음') + '</small>' : '') + '<div class="hbt-a"><span>눌러서 고치기</span></div></div>'; }).join('') + '</div>' : '<p class="hint">아직 없어요.</p>') +
+      hbx.innerHTML = '<div class="hbcat">이 캐릭터의 홈브류 <span class="hint">' + own.length + '</span></div>' + (own.length ? hxPanel(cur, true, 'data-hxgo') : '<p class="hint">아직 없어요.</p>') +
         '<div class="hb-bar"><button class="mini" data-hxgo="new">+ 추가</button></div>' +
         (hbAll.length || gmNow ? '<div class="hbcat" style="margin-top:14px">공용 홈브류 <span class="hint">GM 이 만든 것 · 눌러서 넣거나 빼요</span></div>' : '') +
         (hbAll.length ? hbGroups(hbAll).map(function (g) { return '<div class="hbcat">' + esc(g[0]) + ' <span class="hint">' + g[1].length + '</span></div><div class="hbgrid">' + g[1].map(function (e) { var on = cur.hb.indexOf(e.id) >= 0, d = (e.sp && (e.sp['Short Description'] || e.sp['Benefit'] || e.sp['Effect'])) || e.body || '', inf = hbInfo(e), other = inf.who.length && !hbFor(e, cur.name);
           return '<div class="hbt' + (on ? ' on' : '') + (other ? ' oth' : '') + '" data-hbt="' + esc(e.id) + '"><div class="hbt-h"><b>' + hbStep(e) + esc(e.n) + '</b><span class="badge hbb">' + esc(typeKo(e.t)) + '</span></div>' + (inf.who.length ? '<div class="hbw">' + esc(inf.who.join(', ')) + ' 전용' + (other ? ' · 이 캐릭터 것이 아니에요' : '') + '</div>' : '') + '<small>' + esc(String(d).slice(0, 140)) + '</small><div class="hbt-a"><span>' + (on ? '✔ 넣었어요' : '눌러서 넣기') + '</span><button class="mini ghost" data-hbsee="' + esc(e.id) + '">내용</button>' + (gmNow ? '<button class="mini ghost" data-hbedit="' + esc(e.id) + '">고치기</button>' : '') + '</div></div>'; }).join('') + '</div>'; }).join('')
           : (gmNow ? '<p class="hint">아직 만든 공용 홈브류가 없어요.</p>' : '')) +
         (gmNow ? '<div class="hb-bar"><button class="mini" data-hbnew="Homebrew Feature">+ 새 홈브류 특성 (GM)</button><button class="mini ghost" data-hbnew="Power">+ 새 홈브류 파워 (GM)</button></div>' : '');
-      hbx.onclick = function (ev) { var go = ev.target.closest('[data-hxgo]');
+      hbx.onclick = function (ev) { var go = ev.target.closest('[data-hxgo]'), hp = ev.target.closest('[data-hxpick]');
+        if (hp && !go) { var pk = hp.getAttribute('data-hxpick').split('|'), px = (cur.hbx || []).filter(function (x) { return x.id === pk[0]; })[0]; if (px) { px.pick = px.pick === pk[1] ? '' : pk[1]; saveChars(); rebuild(); renderSelects(); } return; }
         if (go) { hbEditing = go.getAttribute('data-hxgo'); $('featBox').innerHTML = extraHtml(cur, res); var hs = $('featBox').querySelector('[data-sec=hb]'); if (hs) { hs.open = true; hs.scrollIntoView({ behavior: 'smooth', block: 'center' }); var fi = hs.querySelector('.hxform [data-hx=n]'); if (fi) fi.focus({ preventScroll: true }); } return; }
         var see = ev.target.closest('[data-hbsee]'), ed2 = ev.target.closest('[data-hbedit]'), nw = ev.target.closest('[data-hbnew]'), tl = ev.target.closest('[data-hbt]');
         if (see) { openDetail(db.byId[see.getAttribute('data-hbsee')]); return; } if (ed2) { D4EHouse.editEl(ed2.getAttribute('data-hbedit')); return; } if (nw) { D4EHouse.newEl(nw.getAttribute('data-hbnew')); return; }
@@ -1498,6 +1496,19 @@
   /* 개인 상태(2026-11-29 망령: "개인적인 건 개인 시트에 첨부, GM 아니어도 본인이 수정") — 시트의 st 칸. 구문 `부여 이름` 이 여기서 지속 · 칸 · 맵툴 동작을 읽는다 */
   var pstEditing = '';
   function pstSec(ch, mine) { if (!window.D4EStat) return ''; var L = ch.st || []; if (!L.length && !mine) return ''; return sec('pst', '개인 상태 <span class="hint">' + L.length + ' · 이 캐릭터만의 상태(생명선 · 모드 …)</span>', D4EStat.pHtml(L, mine, pstEditing)); }
+  function hxOptsHtml(ch, x, mine) { var po = hxOpt(x), ol = x.opts || []; if (!ol.length) return '';
+    return '<div class="hxo-g">' + ol.map(function (o, oi) { var on = po === o, fxv = (ch.fx || {})['p:h:' + x.id + ':' + o.id] || '';
+      return '<div class="hxo' + (on ? ' on' : '') + (mine ? ' can' : '') + '"' + (mine ? ' data-hxpick="' + esc(x.id) + '|' + esc(o.id) + '" title="' + (on ? '눌러서 고르기를 풀어요' : '눌러서 이 선택지로') + '"' : '') + '><div class="hxo-t"><i>' + (oi + 1) + '</i><b>' + esc(o.n) + '</b>' + (on ? '<span class="badge hxo-b">선택</span>' : '') + '</div>' + (o.flav ? '<p class="hxo-f">' + esc(o.flav) + '</p>' : '') + '<div class="hxo-x">' + esc(o.text || '').replace(/\n/g, '<br>') + '</div>' + (fxv ? '<div class="hxo-fx" title="자동화 구문">' + esc(fxv).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('') + '</div>'; }
+  /* 캐릭터 홈브류 한 덩어리: 고정 능력은 이름 + 글, 선택지 있는 항목(운명)은 그 아래 카드로 바로 고르고, 본문(각주 · 용어 풀이)은 맨 아래 작게.
+     edAttr = 고치기 단추 속성(만들기 칸 data-hxedit, 홈브류 탭 data-hxgo), form = 고치는 중인 항목 자리에 넣을 폼 */
+  function hxPanel(ch, mine, edAttr, editing, form) { var L = ch.hbx || []; if (!L.length) return '';
+    var fixed = L.filter(function (x) { return !(x.opts || []).length; }), opt = L.filter(function (x) { return (x.opts || []).length; });
+    var edb = function (x) { return mine ? '<button class="mini ghost" ' + edAttr + '="' + esc(x.id) + '">고치기</button>' : ''; };
+    var one = function (x) { if (mine && editing === x.id && form) return form(x);
+      if (!(x.opts || []).length) return '<div class="hxp-i"><div class="hxp-n"><b>' + (x.step ? '<i class="hbs">' + esc(x.step) + '</i>' : '') + esc(x.n) + '</b>' + edb(x) + '</div><div class="hxp-t">' + esc(x.text || '').replace(/\n/g, '<br>') + '</div></div>';
+      var po = hxOpt(x); return '<div class="hxp-o"><div class="hxp-n"><b>' + esc(x.n) + '</b><span class="hint">' + x.opts.length + '개 중 하나 · ' + (po ? '고른 것: <b class="hxp-pk">' + esc(po.n) + '</b>' : '아직 안 골랐어요') + (mine ? ' · 카드를 눌러 고르거나 풀어요' : '') + '</span>' + edb(x) + '</div>' + hxOptsHtml(ch, x, mine) +
+        (x.text ? '<div class="hxp-note"><b>용어</b> ' + esc(x.text).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; };
+    return '<div class="hxp">' + fixed.map(one).join('') + opt.map(one).join('') + '</div>'; }
   function hxOpt(x) { var o = (x && x.opts) || []; for (var i = 0; i < o.length; i++) if (o[i].id === x.pick) return o[i]; return null; }
   /* 카드 요약: 선택지가 있으면 고른 것의 글, 안 골랐으면 선택지 이름들 (본문이 각주뿐일 때 각주가 보이던 것) */
   function hxSum(x) { var ol = x.opts || []; if (!ol.length) return x.text || ''; var po = hxOpt(x); if (po) return po.text || po.n; return ol.map(function (o) { return o.n; }).join(' · ') + ' 가운데 하나'; }
