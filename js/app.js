@@ -102,16 +102,17 @@
   function syncNote(t, bad) { var el = document.getElementById('syncState'); if (el) { el.textContent = t || ''; el.className = 'hint syncst' + (bad ? ' bad' : ''); } }
   function canAuto(ch) { if (!ME.hash || !ch || ch.foreign) return false; if (!REMOTE[ch.id] && ch.name === '새 캐릭터' && !Object.keys(ch.choices || {}).length) return false; /* 아직 손대지 않은 빈 시트는 올리지 않는다 */ var rm = REMOTE[ch.id]; return !(rm && rm.ownerHash && rm.ownerHash !== ME.hash); }
   function queueUp() { clearTimeout(upTimer); if (!canAuto(cur)) { syncNote(ME.hash ? (cur && cur.foreign ? '남의 시트예요 · 「팀에 올리기」를 눌러야 반영돼요' : '') : '서명하면 저절로 저장돼서 다른 기기에서도 이어 할 수 있어요'); return; } syncNote('저장 대기 중…'); upTimer = setTimeout(pushCur, 2500); }
-  function docOf(ch, r) { return { name: ch.name, owner: ME.name, ownerHash: ME.hash, team: ch.team || '', set: ch.set || '', port: ch.port || '', tok: ch.tok || '', face: ch.face || '', stand: ch.stand || '', cut: ch.cut || '', hidePw: ch.hidePw || [], fx: ch.fx || {}, level: ch.level, abilities: ch.abilities, choices: ch.choices, eq: ch.eq || {}, equip: ch.equip || [], grants: ch.grants || [], tr: ch.tr || {}, ed: ch.ed || {}, hb: ch.hb || [], hbx: ch.hbx || [], pg: ch.pg || {}, bio: ch.bio || {}, vers: ch.vers || [], abMode: ch.abMode || '', setInit: ch.setInit || '', sum: summary(ch, r), priv: !ch.pub, at: Date.now() }; }
+  function docOf(ch, r) { return { name: ch.name, owner: ME.name, ownerHash: ME.hash, team: ch.team || '', set: ch.set || '', port: ch.port || '', tok: ch.tok || '', face: ch.face || '', stand: ch.stand || '', cut: ch.cut || '', hidePw: ch.hidePw || [], fx: ch.fx || {}, level: ch.level, abilities: ch.abilities, choices: ch.choices, eq: ch.eq || {}, equip: ch.equip || [], grants: ch.grants || [], tr: ch.tr || {}, ed: ch.ed || {}, hb: ch.hb || [], hbx: ch.hbx || [], st: ch.st || [], pg: ch.pg || {}, bio: ch.bio || {}, vers: ch.vers || [], abMode: ch.abMode || '', setInit: ch.setInit || '', sum: summary(ch, r), priv: !ch.pub, at: Date.now() }; }
   function applyDoc(n, d) {
     n.name = d.name || ''; n.level = d.level || 1; n.port = d.port || ''; n.tok = d.tok || ''; n.face = d.face || ''; n.stand = d.stand || ''; n.cut = d.cut || ''; n.hidePw = (d.hidePw || []).slice(); n.abilities = Object.assign({}, d.abilities || {}); n.choices = JSON.parse(JSON.stringify(d.choices || {})); n.eq = JSON.parse(JSON.stringify(d.eq || {})); n.equip = (d.equip || []).slice(); n.grants = (d.grants || []).slice();
-    n.set = d.set || ''; n.setInit = d.setInit || n.set; if (d.abMode) n.abMode = d.abMode; n.team = d.team || ''; n.tr = JSON.parse(JSON.stringify(d.tr || {})); n.ed = JSON.parse(JSON.stringify(d.ed || {})); n.hb = (d.hb || []).slice(); n.hbx = JSON.parse(JSON.stringify(d.hbx || [])); n.pg = JSON.parse(JSON.stringify(d.pg || {})); n.fx = JSON.parse(JSON.stringify(d.fx || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); n.vers = JSON.parse(JSON.stringify(d.vers || [])); n.owner = d.owner || ''; return n;
+    n.set = d.set || ''; n.setInit = d.setInit || n.set; if (d.abMode) n.abMode = d.abMode; n.team = d.team || ''; n.tr = JSON.parse(JSON.stringify(d.tr || {})); n.ed = JSON.parse(JSON.stringify(d.ed || {})); n.hb = (d.hb || []).slice(); n.hbx = JSON.parse(JSON.stringify(d.hbx || [])); n.st = JSON.parse(JSON.stringify(d.st || [])); n.pg = JSON.parse(JSON.stringify(d.pg || {})); n.fx = JSON.parse(JSON.stringify(d.fx || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); n.vers = JSON.parse(JSON.stringify(d.vers || [])); n.owner = d.owner || ''; return n;
   }
   /* 덮어쓰기 막기 (2026-11-29): 시트를 통째로 올리기 때문에, 내가 창을 열어 둔 사이 GM 이 넣은 홈브류 · 자동화 구문이 내 저장에 지워지던 것.
    * 올리기 직전에 DB 판을 읽어, 내 마지막 맞춤(sy)보다 새것이면 거기에만 있는 구문(fx 열쇠)과 홈브류 항목(hbx id)을 내 것에 합친다. 같은 열쇠는 내 것이 이긴다. */
   function mergeRemote(ch, rd) { if (!ch || !rd || (rd.at || 0) <= (ch.sy || 0)) return 0; var n = 0; ch.fx = ch.fx || {}; ch.hbx = ch.hbx || [];
     Object.keys(rd.fx || {}).forEach(function (k) { if (!(k in ch.fx) && rd.fx[k]) { ch.fx[k] = rd.fx[k]; n++; } });
     (rd.hbx || []).forEach(function (x) { if (x && x.id && !ch.hbx.some(function (y) { return y.id === x.id; })) { ch.hbx.push(JSON.parse(JSON.stringify(x))); n++; } });
+    ch.st = ch.st || []; (rd.st || []).forEach(function (x) { if (x && x.id && !ch.st.some(function (y) { return y.id === x.id || y.n === x.n; })) { ch.st.push(JSON.parse(JSON.stringify(x))); n++; } });
     return n; }
   async function pushCur() {
     if (!db || !res || !cur || syncing || !canAuto(cur) || !D4EShare.ready()) return; var ch = cur, doc, mg = 0;
@@ -136,7 +137,7 @@
   }
   /* ---------- 버전: 같은 캐릭터의 여러 판(10레벨 · 12레벨 …)을 시트 안에 보관 ----------
    * 보관하는 것은 레벨 · 능력치 · 고르기 · 장비 · 고친 파워 · 홈브류 · 패시브 · 세팅. 이름 · 포트 · 설정 · 번역 · 팀은 모든 버전이 같이 쓴다. */
-  var VKEYS = ['level', 'abilities', 'abMode', 'choices', 'eq', 'equip', 'grants', 'ed', 'hb', 'hbx', 'pg', 'fx', 'set', 'setInit'];
+  var VKEYS = ['level', 'abilities', 'abMode', 'choices', 'eq', 'equip', 'grants', 'ed', 'hb', 'hbx', 'st', 'pg', 'fx', 'set', 'setInit'];
   function snapOf(ch) { var o = {}; VKEYS.forEach(function (k) { if (ch[k] != null) o[k] = JSON.parse(JSON.stringify(ch[k])); }); return o; }
   /* 같은지 비교: 열쇠 순서(공유 DB 를 거치면 바뀜) · 빈 값 차이는 무시한다 */
   function stab(o) { if (Array.isArray(o)) return o.map(stab); if (o && typeof o === 'object') { var r = {}; Object.keys(o).sort().forEach(function (k) { var v = stab(o[k]); if (v == null || v === '' || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) || (Array.isArray(v) && !v.length)) return; r[k] = v; }); return r; } return o; }
@@ -480,7 +481,7 @@
     'Endurance': ['인내', 'Con', 1], 'Heal': ['치료', 'Wis', 0], 'History': ['역사학', 'Int', 0], 'Insight': ['통찰', 'Wis', 0], 'Intimidate': ['위협', 'Cha', 0], 'Nature': ['자연학', 'Wis', 0], 'Perception': ['지각', 'Wis', 0],
     'Religion': ['종교학', 'Int', 0], 'Stealth': ['은밀', 'Dex', 1], 'Streetwise': ['길거리 지식', 'Cha', 0], 'Thievery': ['도둑기술', 'Dex', 1] };
   var MT_ACT = { 'standard action': '일반', 'move action': '이동', 'minor action': '간략', 'immediate reaction': '즉각 반응', 'immediate interrupt': '즉각 개입', 'opportunity action': '기회 행동', 'free action': '자유 행동', 'no action': '-' };
-  function mtData(ch0, r0) {
+  function mtData(ch0, r0) { if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal((ch0 || cur || {}).st);
     var ch = ch0 || cur, r = r0 || res, st = r.stats, q = ch.eq || {}, ctx = { r: r, ch: ch }, T = ch.tr || {};
     var mod = function (a) { return Math.floor(((st[lc(a)] || 10) - 10) / 2); }, half = st['half-level'] || 0, hp = st['hit points'] || 0, inh = st['inherent attack'] || 0;
     var W = db.byId[q.main], Wm = db.byId[q.mainM], I = db.byId[q.implM] || db.byId[q.impl], O = db.byId[q.off], Om = db.byId[q.offM];
@@ -634,7 +635,7 @@
     var hasShared = mine && D4EHouse.custom(db).length > 0;
     var hbSec = (hb || mine) ? sec('hb', '홈브류 특성 <span class="hint">' + items.length + '</span>', (hb || (mine && hbEditing !== 'new' ? '<p class="hint">이 캐릭터만의 능력을 여기에 적어요.</p>' : '')) +
       (mine ? (hbEditing === 'new' ? hxForm() : '<div class="hb-bar"><button class="mini" data-hxadd="1">+ 추가</button>' + (hasShared ? '<button class="mini ghost" data-hbadd="1">공용에서 고르기</button>' : '') + '</div>') : '')) : '';
-    return (cf ? sec('cf', '클래스 특성 <span class="hint">누르면 내용 · 번역 / 원문 탭</span>', cf) : '') + (rt ? sec('rt', '종족 특성', rt) : '') + hbSec + (function () { var lg = ownedOf(r, 'Language'); return lg.length ? sec('lang', '언어 <span class="hint">' + lg.length + '</span>', '<div class="ltags">' + lg.map(function (e) { return '<span data-el="' + esc(e.id) + '">' + esc(nm(e)) + '</span>'; }).join('') + '</div>') : ''; })() +
+    return (cf ? sec('cf', '클래스 특성 <span class="hint">누르면 내용 · 번역 / 원문 탭</span>', cf) : '') + (rt ? sec('rt', '종족 특성', rt) : '') + hbSec + pstSec(ch, mine) + (function () { var lg = ownedOf(r, 'Language'); return lg.length ? sec('lang', '언어 <span class="hint">' + lg.length + '</span>', '<div class="ltags">' + lg.map(function (e) { return '<span data-el="' + esc(e.id) + '">' + esc(nm(e)) + '</span>'; }).join('') + '</div>') : ''; })() +
       (pf.length ? sec('prof', '숙련 <span class="hint">' + pf.length + '</span>', '<div class="tags">' + pf.map(function (e) { return '<span data-el="' + esc(e.id) + '">' + esc(glossAuto ? gsub(e.n) : e.n) + '</span>'; }).join('') + '</div>', false) : '');
   }
   function sheetHtml(ch, r, who) {
@@ -802,7 +803,7 @@
   }
 
   /* ---------- 만들기 ---------- */
-  function rebuild() {
+  function rebuild() { if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal((cur || {}).st);
     if (!db) { saveChars(); return; } /* 룰 데이터가 아직 안 읽혔을 때(읽는 중에 레벨 등을 바꾼 경우) — 값만 보관하고, 다 읽히면 그때 그린다 */
     cur.tr = shTr(cur.tr); trCtx = { map: cur.tr, edit: true };
     res = E.build(db, cur);
@@ -810,6 +811,15 @@
     saveChars(); renderSelects();
     $('sheet').innerHTML = sheetHtml(cur, res); wireSheet($('sheet'), res);
     $('featBox').innerHTML = extraHtml(cur, res); $('featBox').onclick = function (ev) { var hx = ev.target.closest('[data-hxadd],[data-hxedit],[data-hxsave],[data-hxdel],[data-hxcancel],[data-hxcat],[data-hxpick],[data-hxoadd],[data-hxodel]');
+      var ps = ev.target.closest('[data-pstadd],[data-pstedit],[data-pstsave],[data-pstdel],[data-pstcancel]');
+      if (ps && window.D4EStat) { ev.preventDefault(); var pdraw = function () { $('featBox').innerHTML = extraHtml(cur, res); var d1 = $('featBox').querySelector('[data-sec=pst]'); if (d1) d1.open = true; };
+        if (ps.hasAttribute('data-pstadd')) { pstEditing = 'new'; pdraw(); var pi = $('featBox').querySelector('.pstform [data-ps=n]'); if (pi) pi.focus(); return; }
+        if (ps.hasAttribute('data-pstedit')) { pstEditing = ps.getAttribute('data-pstedit'); pdraw(); return; }
+        if (ps.hasAttribute('data-pstcancel')) { pstEditing = ''; pdraw(); return; }
+        cur.st = cur.st || [];
+        if (ps.hasAttribute('data-pstdel')) { var pd = ps.getAttribute('data-pstdel'); if (!confirm('이 개인 상태를 지울까요?')) return; cur.st = cur.st.filter(function (x) { return x.id !== pd; }); }
+        else { var po2 = D4EStat.pRead(ps.closest('.pstform'), cur.st); if (po2.err) { toast(po2.err, true); return; } var pe = cur.st.filter(function (x) { return x.id === po2.id; })[0]; if (pe) Object.assign(pe, po2); else cur.st.push(po2); }
+        pstEditing = ''; if (window.D4EFx) D4EFx.usePersonal(cur.st); saveChars(); pdraw(); renderSelects(); return; }
       if (hx && hx.hasAttribute('data-hxpick') && ev.target.closest('a,button,summary')) hx = null;
       if (hx) { ev.preventDefault(); var redraw = function () { $('featBox').innerHTML = extraHtml(cur, res); var d0 = $('featBox').querySelector('[data-sec=hb]'); if (d0) d0.open = true; };
         if (hx.hasAttribute('data-hxcat')) { var fm = hx.closest('.hxform'), ci = fm.querySelector('[data-hx=cat]'), on = hx.classList.contains('on'); fm.querySelectorAll('[data-hxcat]').forEach(function (b) { b.classList.remove('on'); }); ci.value = on ? '' : hx.getAttribute('data-hxcat'); hx.classList.toggle('on', !on); return; }
@@ -1479,6 +1489,9 @@
    * 지금 적용 중인 글로 된 효과(재주 · 글로만 된 특성 · 장비 속성 · 홈브류 · 조건부 보정)를 모아 묶음으로 보여 준다.
    * ch.pg = { groups:[{id,n}], at:{key:묶음}, hide:{key:1}, tx:{key:글}, nm:{묶음:이름}, cu:[{id,g,n,text}] } */
   var PAS_DEF = [['feat', '재주'], ['feature', '클래스 · 종족 특성'], ['item', '장비'], ['hb', '홈브류'], ['cond', '조건부 보정']], pasEdit = false;
+  /* 개인 상태(2026-11-29 망령: "개인적인 건 개인 시트에 첨부, GM 아니어도 본인이 수정") — 시트의 st 칸. 구문 `부여 이름` 이 여기서 지속 · 칸 · 맵툴 동작을 읽는다 */
+  var pstEditing = '';
+  function pstSec(ch, mine) { if (!window.D4EStat) return ''; var L = ch.st || []; if (!L.length && !mine) return ''; return sec('pst', '개인 상태 <span class="hint">' + L.length + ' · 이 캐릭터만의 상태(생명선 · 모드 …)</span>', D4EStat.pHtml(L, mine, pstEditing)); }
   function hxOpt(x) { var o = (x && x.opts) || []; for (var i = 0; i < o.length; i++) if (o[i].id === x.pick) return o[i]; return null; }
   function hxOptRow(o, fxv) { return '<div class="hxo-row" data-oid="' + esc(o.id) + '"><div class="hx-r"><input type="text" data-ho="n" placeholder="선택지 이름" value="' + esc(o.n || '') + '"><button type="button" class="mini ghost" data-hxodel="1" title="이 선택지 지우기">×</button></div><input type="text" data-ho="flav" placeholder="분위기 글 (없어도 돼요)" value="' + esc(o.flav || '') + '"><textarea data-ho="text" placeholder="이 선택지의 효과">' + esc(o.text || '') + '</textarea><textarea data-ho="fx" class="hxo-fxin" placeholder="자동화 구문 (없어도 돼요) — 예: 상시: 보정 명중+1 전투우위" spellcheck="false">' + esc(fxv || '') + '</textarea></div>'; }
   function passiveList(ch, r) {
@@ -1620,7 +1633,7 @@
         '<div class="tc-row">' + cell('이동', s.speed || 0) + cell('우선권', sg(s.init || 0)) + (pw ? cell('상시', pw.at, 'at pwc" data-u="at') + cell('조우', pw.enc, 'enc pwc" data-u="enc') + cell('일일', pw.day, 'day pwc" data-u="day') + cell('활용', pw.util, 'util pwc" data-u="util') : cell('파워', (s.powers || []).length)) + '</div><div class="tc-pw" hidden></div></div>';
       var acts = document.createElement('div'); acts.className = 'tc-act'; c.appendChild(acts); var card = c, card0 = function () { return card; }; c = acts;
       var built = function () { if (d.set) D4EHouse.apply(db, d.set);
-        var ch = { id: row.id, name: d.name, port: d.port || '', tok: d.tok || '', face: d.face || '', stand: d.stand || '', cut: d.cut || '', hidePw: d.hidePw || [], fx: d.fx || {}, level: d.level || 1, abilities: d.abilities || {}, choices: d.choices || {}, equip: d.equip || [], grants: d.grants || [], tr: d.tr || {}, ed: d.ed || {}, hb: d.hb || [], hbx: d.hbx || [], pg: d.pg || {}, bio: d.bio || {}, set: d.set || '' }, r = E.build(db, ch); ch.eq = d.eq || {}; return { ch: ch, r: r }; };
+        var ch = { id: row.id, name: d.name, port: d.port || '', tok: d.tok || '', face: d.face || '', stand: d.stand || '', cut: d.cut || '', hidePw: d.hidePw || [], fx: d.fx || {}, level: d.level || 1, abilities: d.abilities || {}, choices: d.choices || {}, equip: d.equip || [], grants: d.grants || [], tr: d.tr || {}, ed: d.ed || {}, hb: d.hb || [], hbx: d.hbx || [], st: d.st || [], pg: d.pg || {}, bio: d.bio || {}, set: d.set || '' }, r = E.build(db, ch); ch.eq = d.eq || {}; return { ch: ch, r: r }; };
       /* 파워 가짓수 칸을 누르면 그 묶음의 파워 이름이 펼쳐지고, 이름을 누르면 파워 카드가 뜬다 */
       var pwBox = card0().querySelector('.tc-pw'), pwOpen = '';
       card0().querySelectorAll('.pwc').forEach(function (el) { el.title = '눌러서 파워 보기'; el.onclick = function () {
@@ -1646,7 +1659,7 @@
           applyDoc(n, d); n.pub = !d.priv; if (d.ownerHash === ME.hash && ME.hash) { delete n.foreign; n.mt = n.sy = d.at || Date.now(); REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 }; } else n.foreign = true; SNAP[n.id] = sig(n); cur = n; saveChars(); tab('edit'); toast(n.foreign ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요' : '만들기 화면으로 가져왔어요. 고치면 저절로 저장돼요'); };
       };
       var b2 = document.createElement('button'); b2.className = 'mini ghost'; b2.textContent = '복제해서 내 것으로';
-      b2.onclick = function () { var n = newChar(); n.name = (d.name || '') + ' (복제)'; n.level = d.level || 1; n.port = d.port || ''; n.abilities = Object.assign(n.abilities, d.abilities || {}); n.choices = JSON.parse(JSON.stringify(d.choices || {})); n.eq = JSON.parse(JSON.stringify(d.eq || {})); n.equip = (d.equip || []).slice(); n.set = d.set || ''; n.setInit = n.set; n.tr = JSON.parse(JSON.stringify(d.tr || {})); n.ed = JSON.parse(JSON.stringify(d.ed || {})); n.hb = (d.hb || []).slice(); n.hbx = JSON.parse(JSON.stringify(d.hbx || [])); n.pg = JSON.parse(JSON.stringify(d.pg || {})); n.fx = JSON.parse(JSON.stringify(d.fx || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); cur = n; saveChars(); tab('edit'); };
+      b2.onclick = function () { var n = newChar(); n.name = (d.name || '') + ' (복제)'; n.level = d.level || 1; n.port = d.port || ''; n.abilities = Object.assign(n.abilities, d.abilities || {}); n.choices = JSON.parse(JSON.stringify(d.choices || {})); n.eq = JSON.parse(JSON.stringify(d.eq || {})); n.equip = (d.equip || []).slice(); n.set = d.set || ''; n.setInit = n.set; n.tr = JSON.parse(JSON.stringify(d.tr || {})); n.ed = JSON.parse(JSON.stringify(d.ed || {})); n.hb = (d.hb || []).slice(); n.hbx = JSON.parse(JSON.stringify(d.hbx || [])); n.st = JSON.parse(JSON.stringify(d.st || [])); n.pg = JSON.parse(JSON.stringify(d.pg || {})); n.fx = JSON.parse(JSON.stringify(d.fx || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); cur = n; saveChars(); tab('edit'); };
       c.appendChild(b1); c.appendChild(document.createTextNode(' ')); c.appendChild(b2);
       if (ME.gm || (d.ownerHash ? d.ownerHash === ME.hash : (chars[row.id] || (d.owner && d.owner === ME.name)))) {
         var b3 = document.createElement('button'); b3.className = 'mini ghost'; b3.textContent = '내리기';
@@ -1826,8 +1839,8 @@
     /* 조우의 일행 배치용(2026-11-24): 팀 시트 목록과, 시트 하나의 맵툴 자료 */
     var teamPcs = async function () { var tv = localStorage.getItem('d4e_team') || '', rows = await D4EShare.list(); return rows.filter(function (r) { var d = r.data || {}; return d.name && d.abilities && (!tv || d.team === tv); }).map(function (r) { return { id: r.id, name: r.data.name, tok: r.data.tok || r.data.port || '' }; }); };
     var mtDataOf = async function (id) { var row = await D4EShare.get(id), d = row && row.data; if (!d || !db) throw new Error('시트를 읽지 못했어요.'); if (d.set) D4EHouse.apply(db, d.set);
-      var ch = { id: id, name: d.name, port: d.port || '', tok: d.tok || '', face: d.face || '', stand: d.stand || '', cut: d.cut || '', hidePw: d.hidePw || [], fx: d.fx || {}, level: d.level || 1, abilities: d.abilities || {}, choices: d.choices || {}, equip: d.equip || [], grants: d.grants || [], tr: shTr(d.tr || {}), ed: d.ed || {}, hb: d.hb || [], hbx: d.hbx || [], pg: d.pg || {}, bio: d.bio || {}, set: d.set || '' }, r = E.build(db, ch); ch.eq = d.eq || {};
-      var out = mtData(ch, r); if (cur && cur.set !== d.set) D4EHouse.apply(db, cur.set || ''); return out; };
+      var ch = { id: id, name: d.name, port: d.port || '', tok: d.tok || '', face: d.face || '', stand: d.stand || '', cut: d.cut || '', hidePw: d.hidePw || [], fx: d.fx || {}, level: d.level || 1, abilities: d.abilities || {}, choices: d.choices || {}, equip: d.equip || [], grants: d.grants || [], tr: shTr(d.tr || {}), ed: d.ed || {}, hb: d.hb || [], hbx: d.hbx || [], st: d.st || [], pg: d.pg || {}, bio: d.bio || {}, set: d.set || '' }, r = E.build(db, ch); ch.eq = d.eq || {};
+      var out = mtData(ch, r); if (cur && cur.set !== d.set) D4EHouse.apply(db, cur.set || ''); if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal((cur || {}).st); return out; };
     window.D4EApp = { teamPcs: teamPcs, mtDataOf: mtDataOf, onePage: function () { if (db && cur && res) openOnePage(cur, res, ME.name); }, mtData: mtData, hasChar: function () { return !!(db && cur && res); }, charNames: function () { return Object.keys(chars).map(function (k) { return chars[k].name; }).filter(Boolean); }, gsub: gsub, vocab: function (key, n) {
         var V = vocabCache[key]; if (!V) { var c = {}; (db.byType['Power'] || []).forEach(function (p) { var v = (p.sp || {})[key]; if (!v) return; (key === 'Keywords' ? String(v).split(',') : [String(v)]).forEach(function (x) { x = x.trim(); if (x && x.length < 60) c[x] = (c[x] || 0) + 1; }); });
           V = vocabCache[key] = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }); }

@@ -24,12 +24,12 @@
   var MOVE = { '밀기': 1, '당기기': 1, '미끄러뜨리기': 1, '순간이동': 1, '시프트': 1 };
   var AB = { '근력': 'str', '힘': 'str', '건강': 'con', '체질': 'con', '민첩': 'dex', '지능': 'int', '지혜': 'wis', '매력': 'cha' };
   var TO = { '대상': 't', '자신': 's', '나': 's' };
-  /* 상태변화(이름 붙은 걸어 두는 것) 정의 — `부여 이름` 이 여기서 기본 지속 · 칸 · 꼬리표를 읽는다 (2026-11-29).
-   * slot = 한 번에 하나 칸(같은 칸의 새것이 옛것을 밀어냄) · fl = 맵툴 엔진이 아는 꼬리표(life: HP 가 1 아래로 내려가지 않음) · d = 기본 지속.
-   * 지금은 기본 목록뿐. setDefs 로 덧붙일 수 있게 해 둠(데이터 탭의 상태변화 DB 가 생기면 거기서 채운다). */
-  var SDEF = { '생명선': { fl: 'life', d: '내다음턴끝', desc: 'HP 가 1 아래로 내려가지 않는다' }, '강타': { d: '내다음턴끝', desc: '명중 시 1/2W 추가 피해 + 기절, 명중하면 풀림' }, '망치질': { d: '조우', desc: '건 사람이 인접해 공격하면 풀리며 명중 +1 · 피해 +5' }, '완전무결': { d: '조우', desc: '맹세 대상에게 필중' },
-    '사슬 연장 모드': { slot: '모드', d: '조우' }, '기본 모드': { slot: '모드', d: '조우' } };
-  function sdef(n) { return SDEF[n] || {}; }
+  /* 이름 붙은 상태 — `부여 이름` 이 기본 지속 · 칸 · 꼬리표를 여기서 읽는다 (2026-11-29).
+   * PDEF = 지금 다루는 캐릭터의 「개인 상태」(시트에 붙어 있고 주인이 고친다 — 생명선 · 강타 · 모드 같은 것). usePersonal 로 갈아 끼운다.
+   * SDEF = 룰 쪽에서 덧붙인 상태(데이터 탭 상태변화 DB 에서 GM 이 추가한 것). 개인 상태가 같은 이름이면 그쪽이 이긴다.
+   * slot = 한 번에 하나 칸 · d = 기본 지속 · fl = 맵툴 엔진이 아는 동작(life 생명선 · smash 강타 · hammer 망치질 · sure 필중 · oath 맹세 표적). */
+  var SDEF = {}, PDEF = {};
+  function sdef(n) { return PDEF[n] || SDEF[n] || {}; }
   /* 보정: 맵툴 굴림에 실제로 더해지는 수치. 내명중 · 내피해 = 「이 대상에게 내가 칠 때」(대상에게 건다) */
   var MODK = { '명중': 'hit', '피해': 'dmg', 'AC': 'AC', 'ac': 'AC', '인내': 'Fort', '반사': 'Reflex', '의지': 'Will', '모든방어': 'all', '내명중': 'ahit', '내피해': 'admg' };
   var MODL = { hit: '명중', dmg: '피해', AC: 'AC', Fort: '인내', Reflex: '반사', Will: '의지', all: '모든 방어', ahit: '이 대상에게 내 명중', admg: '이 대상에게 내 피해' };
@@ -136,6 +136,6 @@
     if (isAtk) { out = out.concat(suggestField(sp['Hit'], 'h', true)); if (/half damage/i.test(String(sp['Miss'] || ''))) out.push('빗나감: 반감'); out = out.concat(suggestField(String(sp['Miss'] || '').replace(/half damage( per attack)?(, and)?/i, ''), 'm', true)); }
     out = out.concat(suggestField(sp['Effect'], 'e', isAtk)); if (sp['Power'] && !sp['Power Usage']) out = out.concat(suggestField(String(sp['Power']).replace(/^[^.]*\.\s*(?:(?:Minor|Standard|Move|Free|No|Immediate \w+) Action\.\s*)?/i, ''), 'e', false)); return out; }
 
-  root.D4EFx = { defs: function () { return SDEF; }, setDefs: function (o) { Object.keys(o || {}).forEach(function (k) { SDEF[k] = o[k]; }); }, parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
+  root.D4EFx = { defs: function () { return SDEF; }, setDefs: function (o) { SDEF = {}; Object.keys(o || {}).forEach(function (k) { SDEF[k] = o[k]; }); }, usePersonal: function (list) { PDEF = {}; (list || []).forEach(function (x) { if (x && x.n) PDEF[x.n] = { slot: x.slot || '', d: x.d || '내다음턴끝', fl: x.fl || '' }; }); }, stateList: function () { return ST.map(function (x) { return { n: x[0], key: x[1] }; }); }, parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
   if (typeof module !== 'undefined') module.exports = root.D4EFx;
 })(typeof window !== 'undefined' ? window : globalThis);
