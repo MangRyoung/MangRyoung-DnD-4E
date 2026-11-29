@@ -131,6 +131,12 @@
         if (!loc) { loc = chars[row.id] = applyDoc({ id: row.id }, d); loc.mt = loc.sy = at; loc.pub = !d.priv; SNAP[row.id] = sig(loc); got++; }
         else if (at > (loc.mt || 0) && at > (loc.sy || 0)) { applyDoc(loc, d); loc.mt = loc.sy = at; loc.pub = !d.priv; delete loc.foreign; SNAP[row.id] = sig(loc); got++; if (loc === cur) changedCur = true; }
         else if (loc.pub == null) loc.pub = !d.priv; });
+      /* 남의 시트를 가져와 둔 것(foreign): 팀 판이 새로우면 따라간다. 내가 고치지 않았으면 통째로, 고쳤으면 팀에만 있는 홈브류 · 구문 · 개인 상태만 합친다 (2026-11-29) */
+      var fl = Object.keys(chars).filter(function (k) { return chars[k] && chars[k].foreign; });
+      if (fl.length) { var all = await D4EShare.list(); all.forEach(function (row) { var loc = chars[row.id], d = row.data || {}, at = d.at || 0; if (!loc || !loc.foreign || at <= (loc.fat || 0)) return;
+          var edited = loc.fat ? (loc.mt || 0) !== (loc.fmt || 0) : true;
+          if (!edited) { applyDoc(loc, d); loc.fat = at; loc.fmt = loc.mt || 0; SNAP[row.id] = sig(loc); got++; if (loc === cur) changedCur = true; }
+          else { var sy0 = loc.sy; loc.sy = 0; var mg = mergeRemote(loc, d); loc.sy = sy0; loc.fat = at; SNAP[row.id] = sig(loc); if (mg) { got++; if (loc === cur) changedCur = true; } } }); }
       saveRaw(); if (got) { if (db && !$('tab-edit').hidden) renderEdit(); toast('다른 기기에서 저장한 시트 ' + got + '개를 가져왔어요'); }
       syncing = false; if (cur && canAuto(cur) && (cur.mt || 0) > (cur.sy || 0)) queueUp(); else if (cur && canAuto(cur) && cur.sy) syncNote('저장됨 · ' + (cur.pub ? '팀에 보임' : '내 보관용')); else queueUp();
     } catch (e) { syncing = false; syncNote('내 시트를 맞추지 못했어요 (' + e.message + ')', true); }
@@ -967,7 +973,7 @@
     if (buildTab === 'hb') { var hbx = document.createElement('div'); hbx.className = 'hbpick'; var gmNow = isGM();
       var own = (cur.hbx || []).slice().sort(function (a, b) { var x = HB_ORDER.indexOf(a.cat), y = HB_ORDER.indexOf(b.cat); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || String(a.step || '').localeCompare(String(b.step || ''), 'ko', { numeric: true }); });
       hbx.innerHTML = '<div class="hbcat">이 캐릭터의 홈브류 <span class="hint">' + own.length + '</span></div>' + (own.length ? '<div class="hbgrid">' + own.map(function (x) {
-          return '<div class="hbt on" data-hxgo="' + esc(x.id) + '"><div class="hbt-h"><b>' + (x.step ? '<i class="hbs">' + esc(x.step) + '</i>' : '') + esc(x.n) + '</b>' + (x.cat ? '<span class="badge hbb">' + esc(x.cat) + '</span>' : '') + '</div><small>' + esc(String(x.text || '').slice(0, 120)) + '</small>' + ((x.opts || []).length ? '<small class="hbt-o">선택지 ' + x.opts.length + '개 · ' + (hxOpt(x) ? '고른 것: ' + esc(hxOpt(x).n) : '아직 고르지 않음') + '</small>' : '') + '<div class="hbt-a"><span>눌러서 고치기</span></div></div>'; }).join('') + '</div>' : '<p class="hint">아직 없어요.</p>') +
+          return '<div class="hbt on" data-hxgo="' + esc(x.id) + '"><div class="hbt-h"><b>' + (x.step ? '<i class="hbs">' + esc(x.step) + '</i>' : '') + esc(x.n) + '</b>' + (x.cat ? '<span class="badge hbb">' + esc(x.cat) + '</span>' : '') + '</div><small>' + esc(String(hxSum(x)).slice(0, 120)) + '</small>' + ((x.opts || []).length ? '<small class="hbt-o">선택지 ' + x.opts.length + '개 · ' + (hxOpt(x) ? '고른 것: ' + esc(hxOpt(x).n) : '아직 고르지 않음') + '</small>' : '') + '<div class="hbt-a"><span>눌러서 고치기</span></div></div>'; }).join('') + '</div>' : '<p class="hint">아직 없어요.</p>') +
         '<div class="hb-bar"><button class="mini" data-hxgo="new">+ 추가</button></div>' +
         (hbAll.length || gmNow ? '<div class="hbcat" style="margin-top:14px">공용 홈브류 <span class="hint">GM 이 만든 것 · 눌러서 넣거나 빼요</span></div>' : '') +
         (hbAll.length ? hbGroups(hbAll).map(function (g) { return '<div class="hbcat">' + esc(g[0]) + ' <span class="hint">' + g[1].length + '</span></div><div class="hbgrid">' + g[1].map(function (e) { var on = cur.hb.indexOf(e.id) >= 0, d = (e.sp && (e.sp['Short Description'] || e.sp['Benefit'] || e.sp['Effect'])) || e.body || '', inf = hbInfo(e), other = inf.who.length && !hbFor(e, cur.name);
@@ -1493,6 +1499,8 @@
   var pstEditing = '';
   function pstSec(ch, mine) { if (!window.D4EStat) return ''; var L = ch.st || []; if (!L.length && !mine) return ''; return sec('pst', '개인 상태 <span class="hint">' + L.length + ' · 이 캐릭터만의 상태(생명선 · 모드 …)</span>', D4EStat.pHtml(L, mine, pstEditing)); }
   function hxOpt(x) { var o = (x && x.opts) || []; for (var i = 0; i < o.length; i++) if (o[i].id === x.pick) return o[i]; return null; }
+  /* 카드 요약: 선택지가 있으면 고른 것의 글, 안 골랐으면 선택지 이름들 (본문이 각주뿐일 때 각주가 보이던 것) */
+  function hxSum(x) { var ol = x.opts || []; if (!ol.length) return x.text || ''; var po = hxOpt(x); if (po) return po.text || po.n; return ol.map(function (o) { return o.n; }).join(' · ') + ' 가운데 하나'; }
   function hxOptRow(o, fxv) { return '<div class="hxo-row" data-oid="' + esc(o.id) + '"><div class="hx-r"><input type="text" data-ho="n" placeholder="선택지 이름" value="' + esc(o.n || '') + '"><button type="button" class="mini ghost" data-hxodel="1" title="이 선택지 지우기">×</button></div><input type="text" data-ho="flav" placeholder="분위기 글 (없어도 돼요)" value="' + esc(o.flav || '') + '"><textarea data-ho="text" placeholder="이 선택지의 효과">' + esc(o.text || '') + '</textarea><textarea data-ho="fx" class="hxo-fxin" placeholder="자동화 구문 (없어도 돼요) — 예: 상시: 보정 명중+1 전투우위" spellcheck="false">' + esc(fxv || '') + '</textarea></div>'; }
   function passiveList(ch, r) {
     var T = ch.tr || {}, out = [], g = function (x) { return glossAuto ? gsub(String(x || '')) : String(x || ''); }, nmOf = function (e) { return (T[e.id] && T[e.id].n) || e.n; };
@@ -1656,7 +1664,7 @@
         var eb = ts.querySelector('[data-ts=edit]'); if (eb) eb.onclick = function (ev) { ev.stopPropagation();
           var loc = chars[row.id]; if (loc && !confirm('내 브라우저에 이 캐릭터가 이미 있어요.\n확인 = 팀에 올라온 판으로 덮어쓰고 고치기\n취소 = 내 브라우저의 판을 그대로 열기')) { cur = loc; saveChars(); tab('edit'); return; }
           var n = loc || newChar(); if (!loc) { delete chars[n.id]; n.id = row.id; chars[n.id] = n; }
-          applyDoc(n, d); n.pub = !d.priv; if (d.ownerHash === ME.hash && ME.hash) { delete n.foreign; n.mt = n.sy = d.at || Date.now(); REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 }; } else n.foreign = true; SNAP[n.id] = sig(n); cur = n; saveChars(); tab('edit'); toast(n.foreign ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요' : '만들기 화면으로 가져왔어요. 고치면 저절로 저장돼요'); };
+          applyDoc(n, d); n.pub = !d.priv; if (d.ownerHash === ME.hash && ME.hash) { delete n.foreign; n.mt = n.sy = d.at || Date.now(); REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 }; } else { n.foreign = true; n.fat = d.at || 0; n.fmt = n.mt || 0; } SNAP[n.id] = sig(n); cur = n; saveChars(); tab('edit'); toast(n.foreign ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요' : '만들기 화면으로 가져왔어요. 고치면 저절로 저장돼요'); };
       };
       var b2 = document.createElement('button'); b2.className = 'mini ghost'; b2.textContent = '복제해서 내 것으로';
       b2.onclick = function () { var n = newChar(); n.name = (d.name || '') + ' (복제)'; n.level = d.level || 1; n.port = d.port || ''; n.abilities = Object.assign(n.abilities, d.abilities || {}); n.choices = JSON.parse(JSON.stringify(d.choices || {})); n.eq = JSON.parse(JSON.stringify(d.eq || {})); n.equip = (d.equip || []).slice(); n.set = d.set || ''; n.setInit = n.set; n.tr = JSON.parse(JSON.stringify(d.tr || {})); n.ed = JSON.parse(JSON.stringify(d.ed || {})); n.hb = (d.hb || []).slice(); n.hbx = JSON.parse(JSON.stringify(d.hbx || [])); n.st = JSON.parse(JSON.stringify(d.st || [])); n.pg = JSON.parse(JSON.stringify(d.pg || {})); n.fx = JSON.parse(JSON.stringify(d.fx || {})); n.bio = JSON.parse(JSON.stringify(d.bio || {})); cur = n; saveChars(); tab('edit'); };
