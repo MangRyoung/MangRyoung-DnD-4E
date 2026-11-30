@@ -93,7 +93,22 @@
    * DB 문서의 priv:true 는 「내 보관용」 — 팀 시트 탭에는 안 보인다. */
   var SNAP = {}, REMOTE = {}, upTimer = 0, syncing = false;
   var sig = function (ch) { var o = Object.assign({}, ch); delete o.mt; delete o.sy; return JSON.stringify(o); };
-  function loadChars() { try { chars = JSON.parse(localStorage.getItem('d4e_chars') || '{}'); } catch (e) { chars = {}; } Object.keys(chars).forEach(function (k) { SNAP[k] = sig(chars[k]); }); }
+  /* 시트 보관 (2026-11-30 망령 님 「4판 제작기는 저장 공간을 분리하는 게 낫지 않아?」): localStorage 는 mangryoung.github.io 의 모든 도구가 5MB 를 나눠 쓰므로,
+   * 캐릭터는 IndexedDB(d4e / kv / 'chars') 에 둔다 — 같은 주소라도 localStorage 와 칸이 따로이고 훨씬 크다. 처음 한 번 localStorage 의 d4e_chars 를 옮기고 지운다.
+   * IndexedDB 를 못 쓰는 브라우저(일부 사생활 보호 창)는 예전처럼 localStorage. */
+  var KV = (function () { var dbp = null;
+    function open() { if (dbp) return dbp; dbp = new Promise(function (ok, no) { try { var r = indexedDB.open('d4e', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; r.onblocked = function () { no(new Error('blocked')); }; } catch (e) { no(e); } }); return dbp; }
+    function tx(mode, fn) { return open().then(function (d) { return new Promise(function (ok, no) { var t = d.transaction('kv', mode), st = t.objectStore('kv'), out; var rq = fn(st); if (rq) rq.onsuccess = function () { out = rq.result; }; t.oncomplete = function () { ok(out); }; t.onerror = function () { no(t.error); }; t.onabort = function () { no(t.error || new Error('abort')); }; }); }); }
+    return { get: function (k) { return tx('readonly', function (st) { return st.get(k); }); }, set: function (k, v) { return tx('readwrite', function (st) { return st.put(v, k); }); } }; })();
+  var useIdb = false;
+  async function loadChars() {
+    var got = null;
+    try { got = await KV.get('chars'); useIdb = true; } catch (e) { useIdb = false; }
+    if (got && typeof got === 'object') { chars = got; if (localStorage.getItem('d4e_chars') != null) localStorage.removeItem('d4e_chars'); }
+    else { try { chars = JSON.parse(localStorage.getItem('d4e_chars') || '{}'); } catch (e) { chars = {}; }
+      if (useIdb) { try { await KV.set('chars', JSON.parse(JSON.stringify(chars))); localStorage.removeItem('d4e_chars'); } catch (e) { useIdb = false; } } }
+    Object.keys(chars).forEach(function (k) { SNAP[k] = sig(chars[k]); });
+  }
   /* 저장 공간 (2026-11-30): 브라우저 저장 공간은 mangryoung.github.io 의 모든 도구(제작기 · 웹툴 · 세션 노트 · 4판)가 함께 쓴다(크롬 약 5MB).
    * 가득 차면 ① 공유 DB 에 이미 있는 그림(남의 시트, 다 맞춘 내 시트의 포트 · 토큰 · 스탠딩 · 컷신)을 빼고 저장 → 다음에 열 때 DB 에서 다시 채움(_img)
    * ② 그래도 안 되면 무엇이 얼마나 쓰는지 보여 주고, 다시 받으면 되는 캐시만 비울 수 있게 한다. */
@@ -102,7 +117,11 @@
   function hasImg(c) { return IMGK.some(function (f) { return c[f]; }); }
   function restoreImg(loc, d) { if (!loc || !loc._img || !d) return false; IMGK.forEach(function (f) { if (!loc[f] && d[f]) loc[f] = d[f]; }); delete loc._img; SNAP[loc.id] = sig(loc); return true; }
   var fullWarned = 0;
+  var idbQ = Promise.resolve();
   function saveRaw() {
+    if (cur) trySet('d4e_cur', cur.id);
+    if (useIdb) { var snap; try { snap = JSON.parse(JSON.stringify(chars)); } catch (e) { snap = null; }
+      if (snap) { idbQ = idbQ.then(function () { return KV.set('chars', snap); }).catch(function (e) { useIdb = false; toast('시트를 이 브라우저(IndexedDB)에 저장하지 못해 예전 방식으로 저장해요: ' + (e && e.message || e), true); saveRaw(); }); return; } }
     if (!trySet('d4e_chars', JSON.stringify(chars))) {
       var slim = {}; Object.keys(chars).forEach(function (k) { var c = chars[k]; if (c && (c.foreign || (c.sy && (c.mt || 0) <= c.sy)) && hasImg(c)) { var o = Object.assign({}, c); IMGK.forEach(function (f) { o[f] = ''; }); o._img = 1; slim[k] = o; } else slim[k] = c; });
       if (!trySet('d4e_chars', JSON.stringify(slim))) { if (Date.now() - fullWarned > 60000) { fullWarned = Date.now(); storageFull(); } }
@@ -1813,7 +1832,7 @@
     catch (e) { status('하우스룰을 읽지 못했어요'); }
   }
   async function start() {
-    loadChars();
+    await loadChars();
     for (var L = 1; L <= 30; L++) { var o = document.createElement('option'); o.value = L; o.textContent = L; $('chLevel').appendChild(o); }
     var id = localStorage.getItem('d4e_cur'); cur = chars[id] || chars[Object.keys(chars)[0]] || newChar();
     document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { tab(b.getAttribute('data-tab')); }; });
@@ -1896,7 +1915,7 @@
     var mtDataOf = async function (id) { var row = await D4EShare.get(id), d = row && row.data; if (!d || !db) throw new Error('시트를 읽지 못했어요.'); if (d.set) D4EHouse.apply(db, d.set);
       var ch = { id: id, name: d.name, port: d.port || '', tok: d.tok || '', face: d.face || '', stand: d.stand || '', cut: d.cut || '', hidePw: d.hidePw || [], fx: d.fx || {}, level: d.level || 1, abilities: d.abilities || {}, choices: d.choices || {}, equip: d.equip || [], grants: d.grants || [], tr: shTr(d.tr || {}), ed: d.ed || {}, hb: d.hb || [], hbx: d.hbx || [], st: d.st || [], pg: d.pg || {}, bio: d.bio || {}, set: d.set || '' }, r = E.build(db, ch); ch.eq = d.eq || {};
       var out = mtData(ch, r); if (cur && cur.set !== d.set) D4EHouse.apply(db, cur.set || ''); if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal((cur || {}).st); return out; };
-    window.D4EApp = { storage: { save: function () { saveRaw(); }, chars: function () { return chars; }, full: function () { storageFull(); } }, teamPcs: teamPcs, mtDataOf: mtDataOf, onePage: function () { if (db && cur && res) openOnePage(cur, res, ME.name); }, mtData: mtData, hasChar: function () { return !!(db && cur && res); }, charNames: function () { return Object.keys(chars).map(function (k) { return chars[k].name; }).filter(Boolean); }, gsub: gsub, vocab: function (key, n) {
+    window.D4EApp = { storage: { save: function () { saveRaw(); }, chars: function () { return chars; }, full: function () { storageFull(); }, idb: function () { return useIdb; } }, teamPcs: teamPcs, mtDataOf: mtDataOf, onePage: function () { if (db && cur && res) openOnePage(cur, res, ME.name); }, mtData: mtData, hasChar: function () { return !!(db && cur && res); }, charNames: function () { return Object.keys(chars).map(function (k) { return chars[k].name; }).filter(Boolean); }, gsub: gsub, vocab: function (key, n) {
         var V = vocabCache[key]; if (!V) { var c = {}; (db.byType['Power'] || []).forEach(function (p) { var v = (p.sp || {})[key]; if (!v) return; (key === 'Keywords' ? String(v).split(',') : [String(v)]).forEach(function (x) { x = x.trim(); if (x && x.length < 60) c[x] = (c[x] || 0) + 1; }); });
           V = vocabCache[key] = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }); }
         return V.slice(0, n || 30); }, canGM: canGM, isGM: isGM, me: function () { return ME; }, curName: function () { return cur ? cur.name : ''; }, card: function (e) { return fields(e); }, shName: function (id) { var t = SHTR[id]; return (t && t.n) || ''; }, cardIn: function (e) { trCtx = { map: SHTR, edit: !!ME.hash, shared: true }; var kc = calcCtx; calcCtx = null; try { return fields(e); } finally { calcCtx = kc; } }, db: function () { return db; }, esc: esc, nm: nm, typeKo: typeKo, openSearch: openSearch, status: status,
