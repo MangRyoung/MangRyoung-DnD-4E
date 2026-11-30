@@ -94,7 +94,37 @@
   var SNAP = {}, REMOTE = {}, upTimer = 0, syncing = false;
   var sig = function (ch) { var o = Object.assign({}, ch); delete o.mt; delete o.sy; return JSON.stringify(o); };
   function loadChars() { try { chars = JSON.parse(localStorage.getItem('d4e_chars') || '{}'); } catch (e) { chars = {}; } Object.keys(chars).forEach(function (k) { SNAP[k] = sig(chars[k]); }); }
-  function saveRaw() { try { localStorage.setItem('d4e_chars', JSON.stringify(chars)); } catch (e) { toast('이 브라우저의 저장 공간이 가득 찼어요. 안 쓰는 캐릭터를 지워 주세요', true); } if (cur) localStorage.setItem('d4e_cur', cur.id); }
+  /* 저장 공간 (2026-11-30): 브라우저 저장 공간은 mangryoung.github.io 의 모든 도구(제작기 · 웹툴 · 세션 노트 · 4판)가 함께 쓴다(크롬 약 5MB).
+   * 가득 차면 ① 공유 DB 에 이미 있는 그림(남의 시트, 다 맞춘 내 시트의 포트 · 토큰 · 스탠딩 · 컷신)을 빼고 저장 → 다음에 열 때 DB 에서 다시 채움(_img)
+   * ② 그래도 안 되면 무엇이 얼마나 쓰는지 보여 주고, 다시 받으면 되는 캐시만 비울 수 있게 한다. */
+  var IMGK = ['port', 'tok', 'face', 'stand', 'cut'];
+  function trySet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function hasImg(c) { return IMGK.some(function (f) { return c[f]; }); }
+  function restoreImg(loc, d) { if (!loc || !loc._img || !d) return false; IMGK.forEach(function (f) { if (!loc[f] && d[f]) loc[f] = d[f]; }); delete loc._img; SNAP[loc.id] = sig(loc); return true; }
+  var fullWarned = 0;
+  function saveRaw() {
+    if (!trySet('d4e_chars', JSON.stringify(chars))) {
+      var slim = {}; Object.keys(chars).forEach(function (k) { var c = chars[k]; if (c && (c.foreign || (c.sy && (c.mt || 0) <= c.sy)) && hasImg(c)) { var o = Object.assign({}, c); IMGK.forEach(function (f) { o[f] = ''; }); o._img = 1; slim[k] = o; } else slim[k] = c; });
+      if (!trySet('d4e_chars', JSON.stringify(slim))) { if (Date.now() - fullWarned > 60000) { fullWarned = Date.now(); storageFull(); } }
+    }
+    if (cur) trySet('d4e_cur', cur.id);
+  }
+  function storageFull() {
+    var tool = function (k) { return /^claude|^ganyu/.test(k) ? 'Claude 작업 백업' : /^d4e/.test(k) ? '4판 제작기' : /^om_|^mk_/.test(k) ? '웹툴' : /^nt_/.test(k) ? '세션 노트' : /^mkm|^mkdg/.test(k) ? '망켓몬 제작기' : /^mtl/.test(k) ? '로그 정리기' : '그 밖'; };
+    var isCache = function (k) { return /cache/i.test(k); }, isBk = function (k) { return /^claude|^ganyu/.test(k); };
+    var by = {}, tot = 0, cache = 0, bk = 0, keys = []; for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    keys.forEach(function (k) { var n = (k.length + (localStorage.getItem(k) || '').length) * 2; tot += n; by[tool(k)] = (by[tool(k)] || 0) + n; if (isCache(k)) cache += n; if (isBk(k)) bk += n; });
+    var mb = function (n) { return (n / 1048576).toFixed(2) + 'MB'; };
+    var old = document.getElementById('d4eFull'); if (old) old.remove();
+    var w = document.createElement('div'); w.id = 'd4eFull'; w.className = 'd4e-full';
+    w.innerHTML = '<div class="d4e-full-box"><h3>브라우저 저장 공간이 가득 찼어요</h3><p class="hint">mangryoung.github.io 의 도구들이 저장 공간 하나(크롬 약 5MB)를 같이 써요. 서명한 4판 시트는 공유 DB 에도 저장되지만, 지금은 이 브라우저에 저장이 안 되고 있어요. 서명하지 않은 시트는 여기에만 있으니 꼭 비워 주세요.</p>' +
+      '<table>' + Object.keys(by).sort(function (x, y) { return by[y] - by[x]; }).map(function (t) { return '<tr><td>' + t + '</td><td>' + mb(by[t]) + '</td></tr>'; }).join('') + '<tr><td><b>합계</b></td><td><b>' + mb(tot) + '</b></td></tr></table>' +
+      '<div class="d4e-full-bt">' + (cache ? '<button class="mini" data-fz="cache">캐시 비우기 (' + mb(cache) + ') — 다시 받으면 되는 것만</button>' : '') + (bk ? '<button class="mini ghost" data-fz="bk">Claude 작업 백업 지우기 (' + mb(bk) + ')</button>' : '') + '<button class="mini ghost" data-fz="x">닫기</button></div></div>';
+    w.onclick = function (ev) { var b = ev.target.closest('[data-fz]'); if (!b && ev.target !== w) return; var m = b ? b.getAttribute('data-fz') : 'x';
+      if (m === 'cache' || m === 'bk') { if (m === 'bk' && !confirm('예전에 Claude 가 작업하며 이 브라우저에 남긴 되돌리기용 백업이에요. 지울까요?')) return; keys.forEach(function (k) { if (m === 'cache' ? isCache(k) : isBk(k)) localStorage.removeItem(k); }); w.remove(); fullWarned = 0; saveRaw(); toast(m === 'cache' ? '캐시를 비웠어요. 각 도구가 다음에 열릴 때 다시 받아요' : 'Claude 작업 백업을 지웠어요'); return; }
+      w.remove(); };
+    document.body.appendChild(w);
+  }
   function saveChars() {
     if (cur && chars[cur.id] === cur) { var g = sig(cur); if (SNAP[cur.id] !== g) { SNAP[cur.id] = g; cur.mt = Date.now(); queueUp(); } }
     saveRaw();
@@ -117,7 +147,8 @@
   async function pushCur() {
     if (!db || !res || !cur || syncing || !canAuto(cur) || !D4EShare.ready()) return; var ch = cur, doc, mg = 0;
     try { syncNote('저장 중…');
-      try { var rr = await D4EShare.get(ch.id); mg = mergeRemote(ch, rr && rr.data); } catch (e0) {}
+      try { var rr = await D4EShare.get(ch.id); restoreImg(ch, rr && rr.data); mg = mergeRemote(ch, rr && rr.data); } catch (e0) {}
+      if (ch._img) { syncNote('그림을 DB 에서 다시 받는 중이라 잠깐 뒤에 저장해요', true); return; }
       doc = docOf(ch, res); await D4EShare.put(ch.id, doc); if (mg) { toast('다른 사람(GM)이 넣어 둔 홈브류 · 자동화 구문 ' + mg + '개를 합쳤어요'); if (ch === cur) setTimeout(function () { try { rebuild(); } catch (e1) {} }, 0); } ch.sy = doc.at; if ((ch.mt || 0) > doc.at) ch.mt = doc.at; ch.owner = ME.name; REMOTE[ch.id] = { ownerHash: ME.hash, at: doc.at }; SNAP[ch.id] = sig(ch); saveRaw();
       syncNote('저장됨 ' + new Date(doc.at).toLocaleTimeString().replace(/:\d\d$/, '') + (ch.pub ? ' · 팀에 보임' : ' · 내 보관용')); }
     catch (e) { syncNote('저장하지 못했어요 (' + e.message + ')', true); }
@@ -127,13 +158,13 @@
   async function syncDown(force) {
     if (!ME.hash || !D4EShare.ready() || syncing || (!force && Date.now() - lastSync < 20000)) return; syncing = true; lastSync = Date.now();
     try { var rows = await D4EShare.list(undefined, ME.hash), got = 0, changedCur = false;
-      rows.forEach(function (row) { var d = row.data || {}, at = d.at || 0, loc = chars[row.id]; REMOTE[row.id] = { ownerHash: d.ownerHash, at: at };
+      rows.forEach(function (row) { var d = row.data || {}, at = d.at || 0, loc = chars[row.id]; REMOTE[row.id] = { ownerHash: d.ownerHash, at: at }; if (restoreImg(loc, d) && loc === cur) changedCur = true;
         if (!loc) { loc = chars[row.id] = applyDoc({ id: row.id }, d); loc.mt = loc.sy = at; loc.pub = !d.priv; SNAP[row.id] = sig(loc); got++; }
         else if (at > (loc.mt || 0) && at > (loc.sy || 0)) { applyDoc(loc, d); loc.mt = loc.sy = at; loc.pub = !d.priv; delete loc.foreign; SNAP[row.id] = sig(loc); got++; if (loc === cur) changedCur = true; }
         else if (loc.pub == null) loc.pub = !d.priv; });
       /* 남의 시트를 가져와 둔 것(foreign): 팀 판이 새로우면 따라간다. 내가 고치지 않았으면 통째로, 고쳤으면 팀에만 있는 홈브류 · 구문 · 개인 상태만 합친다 (2026-11-29) */
-      var fl = Object.keys(chars).filter(function (k) { return chars[k] && chars[k].foreign; });
-      if (fl.length) { var all = await D4EShare.list(); all.forEach(function (row) { var loc = chars[row.id], d = row.data || {}, at = d.at || 0; if (!loc || !loc.foreign || at <= (loc.fat || 0)) return;
+      var fl = Object.keys(chars).filter(function (k) { return chars[k] && (chars[k].foreign || chars[k]._img); });
+      if (fl.length) { var all = await D4EShare.list(); all.forEach(function (row) { var loc = chars[row.id], d = row.data || {}, at = d.at || 0; if (restoreImg(loc, d) && loc === cur) changedCur = true; if (!loc || !loc.foreign || at <= (loc.fat || 0)) return;
           var edited = loc.fat ? (loc.mt || 0) !== (loc.fmt || 0) : true;
           if (!edited) { applyDoc(loc, d); loc.fat = at; loc.fmt = loc.mt || 0; SNAP[row.id] = sig(loc); got++; if (loc === cur) changedCur = true; }
           else { var sy0 = loc.sy; loc.sy = 0; var mg = mergeRemote(loc, d); loc.sy = sy0; loc.fat = at; SNAP[row.id] = sig(loc); if (mg) { got++; if (loc === cur) changedCur = true; } } }); }
@@ -1622,7 +1653,7 @@
       var ex = (await D4EShare.list()).filter(function (r) { return r.id === cur.id; })[0];
       if (ex && ex.data && ex.data.ownerHash && ex.data.ownerHash !== ME.hash && !ME.gm) { status(''); btn.disabled = false; btn.textContent = bt0; alert('이 시트는 「' + (ex.data.owner || '?') + '」 서명으로 올라가 있어요. 주인이나 GM 만 덮어쓸 수 있어요.'); return; }
       var keep = ex && ex.data && ex.data.ownerHash && ex.data.ownerHash !== ME.hash && ME.gm;
-      clearTimeout(upTimer); cur.pub = true; if (ex && ex.data) mergeRemote(cur, ex.data); var doc = docOf(cur, res); if (keep) { doc.owner = ex.data.owner; doc.ownerHash = ex.data.ownerHash; } await D4EShare.put(cur.id, doc);
+      clearTimeout(upTimer); cur.pub = true; if (ex && ex.data) { restoreImg(cur, ex.data); mergeRemote(cur, ex.data); } if (cur._img) { status(''); btn.disabled = false; btn.textContent = bt0; alert('그림을 아직 DB 에서 다시 받지 못했어요. 잠깐 뒤에 다시 올려 주세요.'); return; } var doc = docOf(cur, res); if (keep) { doc.owner = ex.data.owner; doc.ownerHash = ex.data.ownerHash; } await D4EShare.put(cur.id, doc);
       if (!keep) { cur.sy = doc.at; REMOTE[cur.id] = { ownerHash: ME.hash, at: doc.at }; delete cur.foreign; SNAP[cur.id] = sig(cur); saveRaw(); syncNote('저장됨 · 팀에 보임'); }
       var tn = (D4EHouse.teams()[cur.team] || {}).name;
       status('팀 시트에 올렸어요 (' + new Date().toLocaleTimeString() + ')'); toast('「' + (cur.name || '이름 없음') + '」 시트를 ' + (tn ? '「' + tn + '」 팀에' : '팀 없이') + (ex ? ' 다시 올렸어요 (덮어씀)' : ' 올렸어요'));
@@ -1865,7 +1896,7 @@
     var mtDataOf = async function (id) { var row = await D4EShare.get(id), d = row && row.data; if (!d || !db) throw new Error('시트를 읽지 못했어요.'); if (d.set) D4EHouse.apply(db, d.set);
       var ch = { id: id, name: d.name, port: d.port || '', tok: d.tok || '', face: d.face || '', stand: d.stand || '', cut: d.cut || '', hidePw: d.hidePw || [], fx: d.fx || {}, level: d.level || 1, abilities: d.abilities || {}, choices: d.choices || {}, equip: d.equip || [], grants: d.grants || [], tr: shTr(d.tr || {}), ed: d.ed || {}, hb: d.hb || [], hbx: d.hbx || [], st: d.st || [], pg: d.pg || {}, bio: d.bio || {}, set: d.set || '' }, r = E.build(db, ch); ch.eq = d.eq || {};
       var out = mtData(ch, r); if (cur && cur.set !== d.set) D4EHouse.apply(db, cur.set || ''); if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal((cur || {}).st); return out; };
-    window.D4EApp = { teamPcs: teamPcs, mtDataOf: mtDataOf, onePage: function () { if (db && cur && res) openOnePage(cur, res, ME.name); }, mtData: mtData, hasChar: function () { return !!(db && cur && res); }, charNames: function () { return Object.keys(chars).map(function (k) { return chars[k].name; }).filter(Boolean); }, gsub: gsub, vocab: function (key, n) {
+    window.D4EApp = { storage: { save: function () { saveRaw(); }, chars: function () { return chars; }, full: function () { storageFull(); } }, teamPcs: teamPcs, mtDataOf: mtDataOf, onePage: function () { if (db && cur && res) openOnePage(cur, res, ME.name); }, mtData: mtData, hasChar: function () { return !!(db && cur && res); }, charNames: function () { return Object.keys(chars).map(function (k) { return chars[k].name; }).filter(Boolean); }, gsub: gsub, vocab: function (key, n) {
         var V = vocabCache[key]; if (!V) { var c = {}; (db.byType['Power'] || []).forEach(function (p) { var v = (p.sp || {})[key]; if (!v) return; (key === 'Keywords' ? String(v).split(',') : [String(v)]).forEach(function (x) { x = x.trim(); if (x && x.length < 60) c[x] = (c[x] || 0) + 1; }); });
           V = vocabCache[key] = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }); }
         return V.slice(0, n || 30); }, canGM: canGM, isGM: isGM, me: function () { return ME; }, curName: function () { return cur ? cur.name : ''; }, card: function (e) { return fields(e); }, shName: function (id) { var t = SHTR[id]; return (t && t.n) || ''; }, cardIn: function (e) { trCtx = { map: SHTR, edit: !!ME.hash, shared: true }; var kc = calcCtx; calcCtx = null; try { return fields(e); } finally { calcCtx = kc; } }, db: function () { return db; }, esc: esc, nm: nm, typeKo: typeKo, openSearch: openSearch, status: status,
