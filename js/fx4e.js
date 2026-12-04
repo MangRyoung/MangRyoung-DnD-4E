@@ -57,6 +57,8 @@
     /* 시트에만 쓰는 줄 (맵툴로 안 감): 수치 = 시트 수치 더하기, 얻기 = 파워 · 숙련 같은 요소를 얻음, 무기 = 고를 때 주 무기를 바꿀지 물음 */
     if (head === '수치') { var ps2 = parseStat(tk.slice()); if (ps2.bad || !ps2.list.length) return err('수치를 못 읽었어요' + (ps2.bad ? ': ' + ps2.bad : '') + ' (AC 인내 반사 의지 모든방어 이동 우선권 뒤에 +1, 맨 뒤에 종류: 방패 · 아이템 · 강화 …)'); op.w = 'p'; op.k = 'stat'; op.a = ps2.list; op.raw = '수치 ' + tk.join(' '); return op; }
     if (head === '얻기') { if (!tk.length) return err('얻기 뒤에 요소 이름이나 id 가 없어요'); op.w = 'p'; op.k = 'grant'; op.id = tk.join(' '); op.raw = '얻기 ' + op.id; return op; }
+    /* 변형무기 (2026-12-05 골리아스 플라마지우스): 파이터 공격 파워 · 재주에서 주 무기를 쌍수를 뺀 가장 유리한 형태(모든 무기 그룹 · 한손/두손)로 본다 */
+    if (head === '변형무기') { op.w = 'p'; op.k = 'morph'; op.cls = tk.join(' ') || 'Fighter'; op.raw = '변형무기' + (tk.length ? ' ' + tk.join(' ') : ''); return op; }
     if (head === '무기') { if (!tk.length) return err('무기 뒤에 무기 이름(영어 원문)이나 id 가 없어요'); op.w = 'p'; op.k = 'gear'; op.id = tk[0].replace(/_/g, ' '); op.n = tk.slice(1).join(' '); op.raw = '무기 ' + tk.join(' '); return op; }
     /* 뒤에서부터 대상 · 지속 낱말을 떼어 낸다 */
     if (hasC && (head !== '보정' || w !== 'p')) return err('걸림: 조건은 「상시: 보정 …」 줄에만 써요');
@@ -78,7 +80,7 @@
     return err('모르는 동작: ' + head);
   }
   function parse(text, isAtk) { var ops = [], errs = []; String(text || '').split(/\n/).forEach(function (l, i) { var o = parseLine(l, isAtk); if (!o) return; if (o.err) errs.push({ line: i + 1, msg: o.err, raw: l }); else ops.push(o); }); return { ops: ops, errs: errs }; }
-  function strOp(o, isAtk) { if (o.raw && (o.k === 'stat' || o.k === 'grant' || o.k === 'gear')) return o.raw; var def = isAtk === false ? 'e' : 'h', pre = o.k === 'half' ? '빗나감: ' : (o.w === def ? '' : WHEN_KO[o.w] + ': '), t = '';
+  function strOp(o, isAtk) { if (o.raw && (o.k === 'stat' || o.k === 'grant' || o.k === 'gear' || o.k === 'morph')) return o.raw; var def = isAtk === false ? 'e' : 'h', pre = o.k === 'half' ? '빗나감: ' : (o.w === def ? '' : WHEN_KO[o.w] + ': '), t = '';
     if (o.k === 'note') return pre + '메모 ' + o.t; if (o.k === 'half') return pre + '반감';
     if (o.k === 'st') { if (o.d === '_man' && o.s.length === 1 && o.s[0] === '넘어짐') return pre + '넘어뜨리기' + (o.to === 's' ? ' 자신' : ''); t = '상태 ' + o.s.join(',') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : ''); }
     else if (o.k === 'give') t = '부여 ' + o.n + (o.slot ? ' 칸:' + o.slot : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== (sdef(o.n).d || '내다음턴끝') ? ' ' + o.d : '');
@@ -150,7 +152,7 @@
     out = out.concat(suggestField(sp['Effect'], 'e', isAtk)); if (sp['Power'] && !sp['Power Usage']) out = out.concat(suggestField(String(sp['Power']).replace(/^[^.]*\.\s*(?:(?:Minor|Standard|Move|Free|No|Immediate \w+) Action\.\s*)?/i, ''), 'e', false)); return out; }
 
   /* 홈브류 글 여러 줄에서 시트에 쓰는 것만 뽑음 → {adds:[{stat,value,type}], grants:[id], gear:[{id,n}]} */
-  function extras(texts) { var r = { adds: [], grants: [], gear: [] }; (texts || []).forEach(function (t) { if (!t) return; parse(t, false).ops.forEach(function (o) { if (o.k === 'stat') r.adds = r.adds.concat(o.a); else if (o.k === 'grant') r.grants.push(o.id); else if (o.k === 'gear') r.gear.push({ id: o.id, n: o.n }); }); }); return r; }
+  function extras(texts) { var r = { adds: [], grants: [], gear: [], morph: null }; (texts || []).forEach(function (t) { if (!t) return; parse(t, false).ops.forEach(function (o) { if (o.k === 'stat') r.adds = r.adds.concat(o.a); else if (o.k === 'grant') r.grants.push(o.id); else if (o.k === 'gear') r.gear.push({ id: o.id, n: o.n }); else if (o.k === 'morph') r.morph = { cls: o.cls }; }); }); return r; }
   root.D4EFx = { extras: extras, defs: function () { return SDEF; }, setDefs: function (o) { SDEF = {}; Object.keys(o || {}).forEach(function (k) { SDEF[k] = o[k]; }); }, usePersonal: function (list) { PDEF = {}; (list || []).forEach(function (x) { if (x && x.n) PDEF[x.n] = { slot: x.slot || '', d: x.d || '내다음턴끝', fl: x.fl || '', x: x.x || '' }; }); }, stateList: function () { return ST.map(function (x) { return { n: x[0], key: x[1] }; }); }, parse: parse, str: str, compile: compile, suggest: suggest, calc: calc, states: ST.map(function (x) { return x[0]; }), durs: Object.keys(DUR) };
   if (typeof module !== 'undefined') module.exports = root.D4EFx;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -414,6 +414,9 @@
     var ms = r.mods.filter(function (m) { return m.type === 'Weapon' && m.field && (m.name === W.id || lc(m.name) === lc(W.n)); }); if (!ms.length) return W;
     var sp = Object.assign({}, W.sp || {}); ms.forEach(function (m) { if (m.add) { var cur0 = String(sp[m.field] || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); String(m.add).split(',').forEach(function (x) { x = x.trim(); if (x && cur0.map(lc).indexOf(lc(x)) < 0) cur0.push(x); }); sp[m.field] = cur0.join(', '); } else if (m.value != null) sp[m.field] = m.value; });
     var c = Object.assign({}, W); c.sp = sp; return c; }
+  var weaponGroupsCache = null;
+  function allWeaponGroups() { if (weaponGroupsCache) return weaponGroupsCache; var seen = {}; (db.byType['Weapon'] || []).forEach(function (w) { String((w.sp || {})['Group'] || '').split(',').forEach(function (g) { g = lc(g); if (g) seen[g] = 1; }); }); weaponGroupsCache = Object.keys(seen); return weaponGroupsCache; }
+  function isClassPower(p, cls) { var c = lc(cls || 'Fighter'), sp = p.sp || {}; if (lc(sp['Class']) === c || new RegExp('^' + c + ' ').test(lc(sp['Display']))) return true; return (p.cat || []).some(function (x) { var e = db.byId[x]; return e && e.t === 'Class' && lc(e.n) === c; }); }
   function calcAttack(p, ctx, W, I, enhItem, atkText, hitText) {
     W = effW(W, ctx.r);
     var r = ctx.r, ch = ctx.ch, sp = p.sp || {}, st = r.stats, wsp = (W && W.sp) || {};
@@ -440,6 +443,10 @@
       if (isI) String(wsp['Group'] || '').split(',').forEach(function (g) { g = lc(g); if (g) tags[g + ' implement group'] = 1; }); }
     var addI = function (x) { if (!x) return; tags[lc(x.id)] = 1; var it = lc(x.t === 'Superior Implement' ? ((x.sp || {})['Group'] || x.n) : ((x.sp || {})['Magic Item Type'] || x.n)); tags[it] = 1; tags[it + ' implement'] = 1; tags[lc(x.n)] = 1; if (/ki focus/.test(it)) { tags['ki focus'] = 1; tags['ki focuses implement'] = 1; } };
     addI(I); if (isI && enhItem && enhItem !== I) addI(enhItem);
+    /* 변형 무기(홈브류 구문 「변형무기」, 2026-12-05 골리아스 플라마지우스): 주 무기를 쌍수를 뺀 가장 유리한 형태로 — 모든 무기 그룹 · 한손 · 두손 꼬리표.
+     * 파이터 공격 파워에서는 모든 보정 · 든 무기 조건에, 다른 파워에서는 재주가 주는 보정에만 */
+    var morph = r.morph && W && isW && W.id === (ch.eq || {}).main ? r.morph : null, fighterPw = !!morph && isClassPower(p, morph.cls), tagsM = null;
+    if (morph) { tagsM = Object.assign({}, tags, { 'two-hands': 1, 'one-hand': 1 }); allWeaponGroups().forEach(function (g) { tagsM[g + ' group'] = 1; tagsM[g] = 1; }); }
     /* 노리는 방어 · 기본 공격도 꼬리표로 (예: reflex:attack, melee basic:attack) */
     tags[lc(am[2])] = 1; if (am[2] === 'AC') tags['ac'] = 1; if (/^melee basic attack$/i.test(p.n)) tags['melee basic'] = 1; if (/^ranged basic attack$/i.test(p.n)) tags['ranged basic'] = 1;
     /* 꼬리표가 맞는 수치의 낱줄을 모아, 종류가 같은 보너스는 수치 이름이 달라도 가장 큰 것만 남긴다 */
@@ -448,8 +455,9 @@
       Object.keys(r.breakdown).forEach(function (k) { var i = k.lastIndexOf(':'), ok = plain.indexOf(k) >= 0;
         var suf = i > 0 ? k.slice(i + 1) : '', pm = /^(\w+)\((.+)\)$/.exec(suf); /* "implement:attack(Accurate staff)" 처럼 괄호 안 물품을 쓰고 있을 때만 붙는 보정 */
         if (!ok && i > 0 && (pm ? pm[1] === suffix && tags[lc(pm[2])] : suf === suffix)) ok = k.slice(0, i).split(',').every(function (x) { return tags[lc(x.trim())]; });
-        if (!ok) return;
-        r.breakdown[k].forEach(function (x) { if (!x.v) return; var o = { v: x.v, type: x.type || '', label: srcName(x.src), scope: i > 0 ? k.slice(0, i) : '' }; if (x.cond) { o.cond = x.cond; cond.push(o); } else if (!x.off) rows.push(o); }); });
+        var okM = !ok && tagsM && i > 0 && !pm && suf === suffix && k.slice(0, i).split(',').every(function (x) { return tagsM[lc(x.trim())]; });
+        if (!ok && !okM) return;
+        r.breakdown[k].forEach(function (x) { if (!x.v) return; if (okM && !fighterPw && (db.byId[x.src] || {}).t !== 'Feat') return; var o = { v: x.v, type: x.type || '', label: srcName(x.src) + (okM ? ' · 변형 무기' : ''), scope: i > 0 ? k.slice(0, i) : '' }; if (x.cond) { o.cond = x.cond; cond.push(o); } else if (!x.off) rows.push(o); }); });
       var best = {}; rows.forEach(function (o) { var t = lc(o.type); if (t && o.v > 0) { if (!best[t] || o.v > best[t].v) { if (best[t]) best[t].off = true; best[t] = o; } else o.off = true; } });
       return { rows: rows, cond: cond, sum: rows.reduce(function (a, o) { return a + (o.off ? 0 : o.v); }, 0) };
     };
@@ -477,10 +485,10 @@
     /* 파워의 「Weapon」 칸: "If you're wielding an axe, a heavy blade …, you gain a bonus to the attack roll equal to one-half your Strength modifier" 같은 든 무기에 따른 보정 */
     var wtx = isW && W ? String(sp['Weapon'] || '') : '', wm = /^If you(?:'re| are) wielding (.+?), (?:you gain a bonus to the (attack|damage) rolls? equal to (one-half |half )?your (Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma) modifier|the (?:primary )?attacks? deals? (?:extra )?damage equal to (one-half |half )?your (Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma) modifier|you gain a \+(\d+) bonus to the (attack|damage) rolls?|the (?:primary )?attacks? deals? (\d+)d(\d+) extra damage)/i.exec(wtx);
     if (wm) { var wgrp = lc(wsp['Group'] || ''), wcat = lc(wsp['Weapon Category'] || ''), twoH = /two/i.test(wsp['Hands Required'] || '') || (/versatile/i.test(wsp['Properties'] || '') && !(ch.eq || {}).off);
-      var wok = lc(wm[1]).split(/,\s*(?:or\s+)?|\s+or\s+/).some(function (t) { t = t.replace(/^(an?|your)\s+/, '').trim(); if (!t) return false;
+      var wok = fighterPw || lc(wm[1]).split(/,\s*(?:or\s+)?|\s+or\s+/).some(function (t) { t = t.replace(/^(an?|your)\s+/, '').trim(); if (!t) return false;
         if (/with both hands|two-handed weapon/.test(t)) return twoH; if (/^simple /.test(t)) return /^simple/.test(wcat); if (/^military /.test(t)) return /^military/.test(wcat);
         var t1 = t.replace(/s$/, ''); return wgrp.split(',').some(function (g) { g = g.trim(); return g === t || g === t1; }) || lc(W.n) === t || lc(W.n) === t1; });
-      if (wok) { var wlab = '든 무기 (' + W.n + ') · ' + p.n;
+      if (wok) { var wlab = '든 무기 (' + W.n + (fighterPw ? ' · 변형 무기' : '') + ') · ' + p.n;
         if (wm[2]) { var wv = wm[3] ? Math.floor(mod(wm[4]) / 2) : mod(wm[4]); if (wm[2].toLowerCase() === 'attack') { A.push({ v: wv, label: wlab }); atk += wv; } else Dp.push({ v: wv, label: wlab }); }
         else if (wm[6]) Dp.push({ v: wm[5] ? Math.floor(mod(wm[6]) / 2) : mod(wm[6]), label: wlab });
         else if (wm[7]) { if (wm[8].toLowerCase() === 'attack') { A.push({ v: +wm[7], label: wlab }); atk += +wm[7]; } else Dp.push({ v: +wm[7], label: wlab }); }

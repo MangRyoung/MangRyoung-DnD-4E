@@ -175,7 +175,7 @@
     /* 캐릭터 홈브류(ch.hbx)의 구문 가운데 시트 쪽 줄 — 「얻기」 요소 · 「수치」 보너스. 선택지는 고른 것만 (2026-11-29) */
     if (root.D4EFx && root.D4EFx.extras && (ch.hbx || []).length) { var hxt = []; (ch.hbx || []).forEach(function (x) { var fx = ch.fx || {}; hxt.push(fx['p:h:' + x.id]); if (x.pick && (x.opts || []).some(function (o) { return o.id === x.pick; })) hxt.push(fx['p:h:' + x.id + ':' + x.pick]); });
       var hxe = root.D4EFx.extras(hxt); hxe.grants.forEach(function (id) { var ge = db.get(id); if (ge) apply(ge, 'homebrew'); else st.warnings.push('홈브류 얻기 대상 없음: ' + id); });
-      hxe.adds.forEach(function (a) { st.adds.push({ stat: a.stat, value: a.value, type: a.type || '', src: '홈브류' }); }); }
+      hxe.adds.forEach(function (a) { st.adds.push({ stat: a.stat, value: a.value, type: a.type || '', src: '홈브류' }); }); if (hxe.morph) st.morph = hxe.morph; }
 
     st.swapOut.forEach(function (id) { delete st.owned[id]; });
 
@@ -244,7 +244,7 @@
     Object.keys(byStat).forEach(function (k) { stats[k] = stat(k); });
     ABILITIES.forEach(function (ab) { stats[lc(ab)] = stat(ab); });
     return { stats: stats, breakdown: breakdown, owned: st.owned, order: st.order, selects: st.selects,
-      text: st.text, vars: st.vars, warnings: st.warnings, worn: worn, mods: st.mods, stat: function (n) { return stat(n); } };
+      text: st.text, vars: st.vars, warnings: st.warnings, worn: worn, mods: st.mods, morph: st.morph || null, stat: function (n) { return stat(n); } };
   }
 
   /* 고르기 칸의 후보 목록 */
