@@ -115,6 +115,8 @@
       level: ch.level || 1, prevIds: prevIds, prevNames: prevNames,
       owned: {}, order: [], adds: [], alias: {}, text: {}, selects: [], warnings: [], vars: {}, mods: [], swapOut: []
     };
+    /* $$LEVEL(2026-12-05): 「Skill Power」 · 「Skill Swap」 재주 등 "$$LEVEL,Skill Power" — 지금 레벨 이하 파워. 비워 두면 후보가 0개였음 */
+    st.vars['$$LEVEL'] = String(st.level);
     var choices = ch.choices || {};
 
     function apply(el, via) {
