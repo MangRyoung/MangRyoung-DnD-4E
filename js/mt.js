@@ -31,6 +31,8 @@
   /* ----- 능력 제작(set_ability)이 하는 일을 그대로 옮김 ----- */
   var ACT = { '일반': ['1. 기본 행동', '기본 행동'], '이동': ['2. 이동 행동', '이동 행동'], '간략': ['3. 간략 행동', '간략 행동'], '즉각 반응': ['4. 즉각 행동', '즉시 반응'], '즉각 개입': ['4. 즉각 행동', '즉시 개입'], '기회 행동': ['4. 즉각 행동', '기회 행동'], '자유 행동': ['5. 자유 행동', '자유 행동'], '-': ['6. 행동 없음', '행동 없음'] };
   var USE = { '#407040': ['669966', '상시', '1', 'teal'], '#704040': ['990033', '조우', '2', 'red'], '#404040': ['333333', '일일', '3', 'gray25'] };
+  /* 12-05 망령 「아이템/활용 파워로 묶어」: 장비 파워와 활용 파워는 행동 종류 대신 한 묶음으로 */
+  function pwGroup(p, act) { if (p.group) return p.group; if (p.src === 'item' || p.util) return '7. 아이템 · 활용 파워'; return act[0]; }
   function powerMacro(p) {
     var a = p.args, act = ACT[a.action] || ACT['-'], use = USE[a.usage] || USE['#407040'], range = a.range || '근접 무기';
     var v = { power_table_color: use[0], power_usage: use[1], action_type: act[1], trigger_entry: a.Trigger ? 1 : 0, target_entry: a.Target === '-' ? 0 : 1, effect_entry: a.Effect ? 1 : 0, special_entry: a.Special ? 1 : 0,
@@ -47,7 +49,7 @@
     if (!p.nonatk) tip.push(a.Damage && '피해 주사위: ' + a.Damage, a.Description && '명중시: ' + a.Description, a.Miss && '빗나감: ' + a.Miss);
     tip.push(a.Effect && '효과: ' + a.Effect, a.Special && '특수: ' + a.Special);
     var cmd = T()[p.nonatk ? 'nonatk' : 'attack'].replace(/"\+(\w+)\+"/g, function (m, k) { return v[k] == null ? '' : String(v[k]); });
-    return { label: a.pname, group: p.group || act[0], color: p.group && a.usage === '#407040' ? 'silver' : use[3], font: p.group && a.usage === '#407040' ? 'black' : 'white', sort: use[2], command: cmd, tip: tip.filter(Boolean).join('\n').replace(/<br>/g, '\n').replace(/&#(\d+);/g, function (m, c) { return String.fromCharCode(+c); }) };
+    return { label: a.pname, group: pwGroup(p, act), color: p.group && a.usage === '#407040' ? 'silver' : use[3], font: p.group && a.usage === '#407040' ? 'black' : 'white', sort: use[2], command: cmd, tip: tip.filter(Boolean).join('\n').replace(/<br>/g, '\n').replace(/&#(\d+);/g, function (m, c) { return String.fromCharCode(+c); }) };
   }
   function skillMacro(s) {
     var c = T().skill.replace(/\bDex\b/g, s.abil).replace(/is_skill_trained = \d+/, 'is_skill_trained = ' + s.trained).replace(/trained_bonus = \d+/, 'trained_bonus = ' + (s.trained ? 5 : 0))
@@ -77,7 +79,7 @@
     if (a.pfx) w.pfx = a.pfx;
     if (a.fx && a.fx.length) { w.fx = a.fx; if (a.fx.some(function (x) { return x.k === 'half'; })) w.half = 1; if (!w.vs && a.fx.some(function (x) { return x.to === 't'; })) w.ft = 1; }
     var pas = !!p.group && u[0] === 0, tip = newTip(w);
-    return { data: w, macro: { label: a.pname, group: p.group || act[0], color: pas ? 'silver' : u[2], font: pas ? 'black' : 'white', sort: u[1], command: '[macro("pw_use@Lib:4E"): ' + i + ']', tip: tip } };
+    return { data: w, macro: { label: a.pname, group: pwGroup(p, act), color: pas ? 'silver' : u[2], font: pas ? 'black' : 'white', sort: u[1], command: '[macro("pw_use@Lib:4E"): ' + i + ']', tip: tip } };
   }
   function newPack(d) {
     var pw = [], macros = []; chosen(d).forEach(function (p, i) { var x = newPower(p, i); pw.push(x.data); if (!/^패시브/.test(x.macro.label)) macros.push(x.macro); });

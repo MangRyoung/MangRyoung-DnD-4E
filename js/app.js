@@ -573,20 +573,22 @@
       return { name: m[0], abil: m[1], acp: m[2], trained: tr ? 1 : 0, total: total, misc: total - (mod({ Str: 'Strength', Con: 'Constitution', Dex: 'Dexterity', Int: 'Intelligence', Wis: 'Wisdom', Cha: 'Charisma' }[m[1]]) + half + (tr ? 5 : 0) + (m[2] ? P.ArmorCheckPenalty : 0)), sort: i + 1 }; });
     var powers = [];
     /* 증강 가능한 파워는 증강 버전마다 매크로 하나씩(어미 대신) */
-    var mtList = []; ownedOf(r, 'Power').filter(function (p) { return p.sp && p.sp['Power Usage'] && p.n !== 'Second Wind'; }).forEach(function (p) { var av = augVersions(p); if (av.length) av.forEach(function (c) { mtList.push(c); }); else mtList.push(p); });
+    /* 12-05 망령 「숨김 설정 해둔 파워가 토큰에는 매크로 추출되더라」: 시트에서 숨긴 파워는 맵툴 내보내기에서도 뺀다 */
+    var mtHide = ch.hidePw || [], mtList = []; ownedOf(r, 'Power').filter(function (p) { return p.sp && p.sp['Power Usage'] && p.n !== 'Second Wind' && mtHide.indexOf(p.id) < 0; }).forEach(function (p) { var av = augVersions(p); if (av.length) av.forEach(function (c) { mtList.push(c); }); else mtList.push(p); });
     mtList.forEach(function (p) {
       p = eff(p, ch); var sp = p.sp, u = usageClass(p), t = T[p.id] || {}, ai = attackInfo(p, ctx), m = ai && ai.main;
       var usage = u === 'day' ? '#404040' : u === 'enc' ? '#704040' : (lc(sp['Power Usage']).indexOf('daily') >= 0 ? '#404040' : lc(sp['Power Usage']).indexOf('encounter') >= 0 ? '#704040' : '#407040');
       var a = { group: '', pname: (t.n || p.n).replace(/["';]/g, ''), pkind: safe(sp['Display'] || ''), usage: usage, keyword: safe(t.f && t.f['Keywords'] || (glossAuto ? gsub(sp['Keywords'] || '') : sp['Keywords'] || '')), action: MT_ACT[lc(sp['Action Type'])] || '-',
         range: txt(p, 'Attack Type'), Trigger: txt(p, 'Trigger'), Target: txt(p, 'Target', 'Targets', 'Primary Target') || '-', Effect: txt(p, 'Effect'), Special: [txt(p, 'Special'), txt(p, 'Requirement', 'Requirements') ? '요구 조건: ' + txt(p, 'Requirement', 'Requirements') : '', sp['하우스룰'] ? '하우스룰: ' + safe(sp['하우스룰']) : ''].filter(Boolean).join('<br>'), A_Memo: '', submit: '' };
       var fxT = (ch.fx || {})[p.id] || MK.fx(p.n), fxAll = m ? ((ch.fx || {})['*'] || MK.all) : ''; if ((fxT || fxAll) && window.D4EFx) { var fxC = { str: P.strmod, con: P.conmod, dex: P.dexmod, int: P.intmod, wis: P.wismod, cha: P.chamod, lv: P.Level }, fxO = D4EFx.compile(D4EFx.parse(fxT || '', !!m).ops, fxC).concat(fxAll ? D4EFx.compile(D4EFx.parse(fxAll, true).ops, fxC) : []); if (fxO.length) a.fx = fxO; }
-      if (!m) { powers.push({ nonatk: 1, args: a }); return; }
+      var isUtil = /utility/i.test(sp['Power Type'] || '') ? 1 : 0;
+      if (!m) { powers.push({ nonatk: 1, util: isUtil, args: a }); return; }
       var set = m.isW ? ['Hit', P.hit] : ['Hit2', P.Hit2], first = m.terms[0], rest = m.terms.slice(1), dmgStr = '', adm = [];
       if (first && first.w && first.w <= 9) dmgStr = first.w + (m.isW ? 'W' : 'W2'); else if (first && !first.w && first.n <= 9) dmgStr = first.n + 'd' + first.d; else if (first) rest = m.terms;
       rest.forEach(function (x) { adm.push(x.w ? (x.w * +m.die.split('d')[0]) + 'd' + m.die.split('d')[1] : x.n + 'd' + x.d); }); if (m.dbonus || !adm.length) adm.push(String(m.dbonus));
       a.AHit = set[0]; a.Attack = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will' }[m.vs] || 'AC'; a.Amod = String(m.atk - set[1]); a.Damage = dmgStr; a.Dmod = 'None'; a.ADM = adm.join('+').replace(/\+-/g, '-');
       a.Description = txt(p, 'Hit'); a.Miss = txt(p, 'Miss');
-      powers.push({ nonatk: 0, args: a });
+      powers.push({ nonatk: 0, util: isUtil, args: a });
     });
     /* 장비의 속성 · 파워와 홈브류 특성도 버튼으로: 굴림 없이 내용만 찍는 비공격 틀을 쓴다 */
     var clean = function (x) { return String(x || '').replace(/[\"';]/g, '').trim(); }, blankArgs = function (name, kind, usage, action, range, eff, special, group) {
@@ -741,7 +743,7 @@
       pb += sec('pw_' + g[0], '<span class="pgh ' + g[0] + '"><i></i>' + g[1] + '</span> <span class="hint">' + list.length + '</span>', '<div class="pcards">' + list.map(function (p) { return powerCard(p, false); }).join('') + '</div>');
     });
     h += sec('power', '파워 <span class="hint">' + pws.length + '개 · 이름을 누르면 펼쳐져요</span> <button class="mini ghost" data-pcall="1">모두 펼치기 / 접기</button>' + (ch === cur && basics.length ? ' <button class="mini ghost" data-pwcfg="1" title="기본 공격 · 밀치기 · 붙잡기처럼 누구나 가진 파워를 골라서 숨겨요">설정' + (hidePw.length ? ' · ' + hidePw.length + '개 숨김' : '') + '</button>' : ''),
-      (ch === cur && pwCfgOpen ? '<div class="pwcfg"><b>기본 파워 숨기기</b><span class="hint">체크한 것은 시트와 한 장 요약에서 빠져요 (맵툴 내보내기에는 그대로 나가요)</span><div class="pwcfg-l">' + basics.map(function (p) { return '<label><input type="checkbox" data-pwhide="' + esc(p.id) + '"' + (hidePw.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(nmP(p)) + '</label>'; }).join('') + '</div></div>' : '') + (pb || '<p class="hint">아직 없어요.</p>'));
+      (ch === cur && pwCfgOpen ? '<div class="pwcfg"><b>기본 파워 숨기기</b><span class="hint">체크한 것은 시트와 한 장 요약에서 빠져요 (맵툴 내보내기에서도 빠져요)</span><div class="pwcfg-l">' + basics.map(function (p) { return '<label><input type="checkbox" data-pwhide="' + esc(p.id) + '"' + (hidePw.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(nmP(p)) + '</label>'; }).join('') + '</div></div>' : '') + (pb || '<p class="hint">아직 없어요.</p>'));
     if (ch === cur || (r.worn && r.worn.length)) h += sec('gear', '장비 <span class="hint">' + (r.worn || []).length + (ch === cur ? ' · 줄을 누르면 고르거나 바꿀 수 있어요' : '') + '</span>', gearHtml(ch, r));
     var feats = ownedOf(r, 'Feat'), mine = ch === cur, fsel = {}, fopen = [];
     (r.selects || []).forEach(function (x) { if (x.type !== 'Feat' || x.swap) return; (x.picked || []).forEach(function (id) { fsel[id] = x; }); if ((x.picked || []).length < x.number && !x.optional) fopen.push(x); });
