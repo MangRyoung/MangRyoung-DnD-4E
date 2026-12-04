@@ -594,3 +594,8 @@ body.noscroll{overflow:hidden}
 .d4e-full-box{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:440px;width:100%;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .d4e-full-box h3{margin:0 0 6px;font-size:17px}.d4e-full-box table{width:100%;margin:10px 0;font-size:14px;border-collapse:collapse}.d4e-full-box td{padding:3px 4px;border-bottom:1px solid var(--line)}.d4e-full-box td:last-child{text-align:right}
 .d4e-full-bt{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+
+/* 패시브 「따로 단추」 (2026-12-04) */
+.pas-solo{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:#4070401f;color:#407040;border:1px solid #40704055;vertical-align:1px}.pasl-t .pas-solo-b{flex:none;font-size:11.5px;padding:2px 7px}
+@media(max-width:520px){.pasl-t{flex-wrap:wrap}.pasl-t b,.pasl-t input{min-width:7em}}
+.pasg-h .pas-solo-b{flex:none;font-size:11.5px;padding:2px 7px}@media(max-width:520px){.pasg-h{flex-wrap:wrap}.pasg-h input{min-width:8em}}
