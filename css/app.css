@@ -599,3 +599,6 @@ body.noscroll{overflow:hidden}
 .pas-solo{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:#4070401f;color:#407040;border:1px solid #40704055;vertical-align:1px}.pasl-t .pas-solo-b{flex:none;font-size:11.5px;padding:2px 7px}
 @media(max-width:520px){.pasl-t{flex-wrap:wrap}.pasl-t b,.pasl-t input{min-width:7em}}
 .pasg-h .pas-solo-b{flex:none;font-size:11.5px;padding:2px 7px}@media(max-width:520px){.pasg-h{flex-wrap:wrap}.pasg-h input{min-width:8em}}
+
+/* 패시브 구문 칸 · 보기 칸 단추 (2026-12-05) */
+.pas-fx{margin-top:4px}.pas-fx .hint{display:block;font-size:11.5px;margin-bottom:2px}.pas-fx textarea{width:100%;font-size:12.5px;font-family:inherit}.pas-fxon{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:#4a6fa51f;color:#4a6fa5;border:1px solid #4a6fa555;vertical-align:1px}.pasl .pas-solo-v{margin-left:4px;padding:0 6px;font-size:10.5px;vertical-align:1px;min-width:0}
