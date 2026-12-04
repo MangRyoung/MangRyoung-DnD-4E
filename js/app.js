@@ -827,6 +827,7 @@
       if (t.hasAttribute('data-pasat')) { var k = t.getAttribute('data-pasat'), v = t.value; if (k.indexOf('u:') === 0) { (pg.cu || []).forEach(function (c) { if ('u:' + c.id === k) { if (v === '_hide') c.del = 1; else c.g = v; } }); pg.cu = (pg.cu || []).filter(function (c) { return !c.del; }); }
         else if (v === '_hide') (pg.hide = pg.hide || {})[k] = 1; else (pg.at = pg.at || {})[k] = v; }
       else if (t.hasAttribute('data-pastx')) { var k2 = t.getAttribute('data-pastx'); if (k2.indexOf('u:') === 0) (pg.cu || []).forEach(function (c) { if ('u:' + c.id === k2) c.text = t.value; }); else (pg.tx = pg.tx || {})[k2] = t.value; }
+      else if (t.hasAttribute('data-pastpl')) { if (!t.value) return; var tk2 = 'p:' + t.getAttribute('data-pastpl'), tv = (cur.fx = cur.fx || {})[tk2] || ''; cur.fx[tk2] = (tv ? tv + '\n' : '') + t.value; }
       else if (t.hasAttribute('data-pasfx')) { var fk = 'p:' + t.getAttribute('data-pasfx'), fv = String(t.value || '').replace(/\r/g, '').replace(/\n{2,}/g, '\n').trim(); cur.fx = cur.fx || {}; if (fv) cur.fx[fk] = fv; else delete cur.fx[fk]; }
       else if (t.hasAttribute('data-pascn')) (pg.cu || []).forEach(function (c) { if (c.id === t.getAttribute('data-pascn')) c.n = t.value.trim() || '효과'; });
       else if (t.hasAttribute('data-bio')) { (cur.bio = cur.bio || {})[t.getAttribute('data-bio')] = t.value.trim(); saveChars(); return; }
@@ -842,7 +843,7 @@
       if (ev.target.closest('[data-portdel]')) { if (cur.port) { delete cur.port; rebuild(); } return; }
       if (ev.target.closest('[data-port]')) { $('portFile').click(); return; }
       var mvb = ev.target.closest('[data-pasmv]'); if (mvb) { var mp = mvb.getAttribute('data-pasmv'), mi = mp.lastIndexOf(':'); pasMove(mp.slice(0, 1), mp.slice(2, mi), null, +mp.slice(mi + 1)); return; }
-      var pb = ev.target.closest('[data-pasedit],[data-pasgadd],[data-pasgdel],[data-pasadd],[data-pascdel],[data-pasreset],[data-passhow],[data-passolo],[data-passolog]');
+      var pb = ev.target.closest('[data-pasedit],[data-pasgadd],[data-pasgdel],[data-pasadd],[data-pascdel],[data-pasreset],[data-passhow],[data-passolo],[data-passolog],[data-pasfxadd],[data-fxtab]');
       if (pb) { var pg = cur.pg = cur.pg || {}, A = function (k) { return pb.getAttribute('data-' + k); };
         if (pb.hasAttribute('data-pasedit')) pasEdit = !pasEdit;
         else if (pb.hasAttribute('data-pasgadd')) { var gn = prompt('새 묶음 이름'); if (!gn || !gn.trim()) return; (pg.groups = pg.groups || []).push({ id: 'g' + Date.now().toString(36), n: gn.trim() }); }
@@ -851,6 +852,8 @@
         else if (pb.hasAttribute('data-pascdel')) pg.cu = (pg.cu || []).filter(function (c) { return c.id !== A('pascdel'); });
         else if (pb.hasAttribute('data-pasreset')) delete (pg.tx || {})[A('pasreset')];
         else if (pb.hasAttribute('data-passhow')) delete (pg.hide || {})[A('passhow')];
+        else if (pb.hasAttribute('data-pasfxadd')) { var ak = 'p:' + A('pasfxadd'), av = (cur.fx = cur.fx || {})[ak] || ''; cur.fx[ak] = (av ? av + '\n' : '') + A('line'); }
+        else if (pb.hasAttribute('data-fxtab')) { var ftb = document.querySelector('[data-btab="자동화"]'); if (ftb) { ftb.click(); ftb.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else toast('「고르기」 의 「자동화」 탭에 모든 구문 설명이 있어요'); return; }
         else if (pb.hasAttribute('data-passolog')) { var sg = A('passolog'), sgo = pg.soloG = pg.soloG || {}; if (sgo[sg]) delete sgo[sg]; else sgo[sg] = 1; }
         else if (pb.hasAttribute('data-passolo')) { var sk = A('passolo'), so = pg.solo = pg.solo || {}; if (so[sk]) delete so[sk]; else so[sk] = 1; }
         saveChars(); rebuild(); return; }
@@ -1610,15 +1613,74 @@
     groups = ord(groups, pg.go, function (x) { return x.id; }); groups.forEach(function (x) { x.items = ord(x.items, pg.io, function (it) { return it.key; }); });
     return { groups: groups, hidden: hidden };
   }
-  /* 12-05 망령 「패시브에 자동화 구문 넣기는 왜 없어?」: 묶음 편집에서 효과마다 구문 칸 (자동화 탭의 패시브 칸과 같은 ch.fx['p:열쇠']) */
-  function pasFxBox(ch, it) { var have = (ch.fx || {})['p:' + it.key] || '', pr = window.D4EFx ? D4EFx.parse(have, false) : { errs: [] };
-    return '<div class="pas-fx"><span class="hint">자동화 구문</span><textarea data-pasfx="' + esc(it.key) + '" rows="' + Math.max(1, have.split('\n').length) + '" placeholder="발동 단추: 보정 AC+1,반사+1 자신 · 늘 켜 두기: 상시: 보정 명중+1 전투우위">' + esc(have) + '</textarea>' +
-      (pr.errs.length ? '<div class="fx-err">' + pr.errs.map(function (x) { return x.line + '번째 줄: ' + esc(x.msg); }).join('<br>') + '</div>' : '') + '</div>'; }
+  /* 12-05 망령 「패시브 편집 ui는 좀 잘 해봐 · 자동화 구문 추천기 · 목록도 있어야」: 묶음 편집의 효과 카드.
+   * 위: 이름 · 순서 · 따로 단추 · 묶음 / 가운데: 자동화 구문 칸 + 풀이 + 추천(원문 글에서) + 자주 쓰는 줄 목록 / 아래: 설명 글(접힘) */
+  var PAS_TPL = [
+    ['발동 단추 — 누르면 나에게', [['AC · 반사 +1 (다음 턴 끝)', '보정 AC+1,반사+1 자신'], ['모든 방어 +2 (다음 턴 끝)', '보정 모든방어+2 자신'], ['내 명중 +2 (조우 끝)', '보정 명중+2 자신 조우'], ['내 피해 +2 근접 (조우 끝)', '보정 피해+2 근접 자신 조우'], ['시프트 1칸', '시프트 1 자신'], ['임시 HP 5', '임시HP 5 자신'], ['서지 없이 회복 (서지값)', '회복 서지'], ['내성 굴림 +2', '내성굴림 +2'], ['저항 5 (다음 턴 끝)', '기타 저항 5 자신'], ['메모만 남기기', '메모 효과 설명']]],
+    ['발동 단추 — 누르면 대상에게', [['멍함 (다음 턴 끝)', '상태 멍함'], ['감속 (다음 턴 끝)', '상태 감속'], ['마크 (다음 턴 끝)', '상태 마크'], ['넘어뜨리기', '넘어뜨리기'], ['밀기 1칸', '밀기 1'], ['지속 피해 5', '지속피해 5'], ['대상 명중 -2 (다음 턴 끝)', '보정 명중-2 대상']]],
+    ['늘 켜 두기 — 조건이 맞을 때 굴림에', [['전투 우위면 명중 +1', '상시: 보정 명중+1 전투우위'], ['대상 반죽음이면 피해 +2', '상시: 보정 피해+2 대상혈흔'], ['대상 넘어짐이면 피해 +2', '상시: 보정 피해+2 대상넘어짐'], ['근접이면 피해 +1', '상시: 보정 피해+1 근접'], ['원거리면 명중 +1', '상시: 보정 명중+1 원거리'], ['돌격이면 명중 +1', '상시: 보정 명중+1 돌격'], ['기회 공격이면 명중 +2', '상시: 보정 명중+2 기회공격'], ['행동점으로 얻은 행동이면 명중 +1', '상시: 보정 명중+1 행동점수'], ['내가 반죽음이면 피해 +2', '상시: 보정 피해+2 자신혈흔'], ['맹세 대상이면 피해 +2', '상시: 보정 피해+2 맹세대상']]],
+    ['저절로 걸기', [['처음 반죽음이 될 때 상태 걸기', '반죽음: 부여 상태이름'], ['우선권 굴릴 때 상태 걸기', '우선권: 부여 상태이름']]],
+    ['시트에만 (맵툴로 안 감)', [['시트 수치: AC +1 (방패)', '수치 AC+1 방패'], ['시트 수치: 이동 +1', '수치 이동+1'], ['시트 수치: 우선권 +2', '수치 우선권+2'], ['요소 얻기 (파워 · 숙련 id)', '얻기 ID_'], ['변형 무기 (파이터 · 재주에서 가장 유리한 무기 형태)', '변형무기']]]];
+  var PAS_MOD_KO = { hit: '명중', dmg: '피해', AC: 'AC', Fort: '인내', Reflex: '반사', Will: '의지', all: '모든 방어', ahit: '내 명중', admg: '내 피해' };
+  var PAS_DUR_KO = { '내성': '내성 굴림으로 끝', '내다음턴끝': '내 다음 턴 끝까지', '내다음턴시작': '내 다음 턴 시작까지', '대상다음턴끝': '대상의 다음 턴 끝까지', '대상다음턴시작': '대상의 다음 턴 시작까지', '내턴끝': '이번 내 턴 끝까지', '조우': '조우 끝까지', '_man': '일어날 때까지' };
+  function pasOpKo(o) {
+    var who = o.to === 's' ? '나' : '대상', d = o.d ? ' · ' + (PAS_DUR_KO[o.d] || o.d) : '', sg = function (v) { return (v > 0 ? '+' : '') + v; };
+    var mods = o.k === 'mod' ? o.m.map(function (x) { return (PAS_MOD_KO[MODK_EN(x[0])] || x[0]) + ' ' + sg(x[1]); }).join(', ') : '';
+    if (o.k === 'mod' && o.w === 'p') return (o.c ? D4EFx.condLabel(o.c) + ' → ' : '언제나 → ') + '내 굴림에 ' + mods;
+    if (o.k === 'mod') return who + ' ' + mods + d;
+    if (o.k === 'give') return who + '에게 「' + o.n + '」' + d; if (o.k === 'st') return who + '에게 ' + o.s.join(', ') + d; if (o.k === 'etc') return who + ': ' + o.t + d;
+    if (o.k === 'sv') return '내성 굴림' + (o.b ? ' ' + sg(o.b) : ''); if (o.k === 'thp') return who + ' 임시 HP ' + o.v; if (o.k === 'heal') return who + ' 회복 ' + (o.sg ? '서지값' + (o.v ? ' + ' + o.v : '') : o.v);
+    if (o.k === 'mv') return o.m + ' ' + (o.v || '') + '칸 (' + who + ')'; if (o.k === 'og') return who + ' 지속 피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + d; if (o.k === 'note') return '메모: ' + o.t;
+    if (o.k === 'stat') return '시트 수치 ' + (o.raw || '').replace(/^수치\s*/, ''); if (o.k === 'grant') return '시트에 얻기: ' + o.id; if (o.k === 'gear') return '고를 때 주 무기를 ' + o.id + ' 로'; if (o.k === 'morph') return '변형 무기 (' + o.cls + ')';
+    if (o.k === 'half') return '빗나가도 절반 피해'; return o.raw || o.k;
+  }
+  function MODK_EN(k) { return { '명중': 'hit', '피해': 'dmg', 'AC': 'AC', 'ac': 'AC', '인내': 'Fort', '반사': 'Reflex', '의지': 'Will', '모든방어': 'all', '내명중': 'ahit', '내피해': 'admg' }[k] || k; }
+  var PAS_WHEN_KO = { e: '발동 단추', p: '늘 켜짐', b: '처음 반죽음이 될 때', i: '우선권 굴릴 때', h: '명중', m: '빗나감', c: '치명타' };
+  function pasFxExplain(have) { if (!have || !window.D4EFx) return ''; var pr = D4EFx.parse(have, false);
+    var rows = pr.ops.map(function (o) { return '<li><span class="pase-w w-' + o.w + '">' + (PAS_WHEN_KO[o.w] || o.w) + '</span>' + esc(pasOpKo(o)) + '</li>'; });
+    pr.errs.forEach(function (x) { rows.push('<li class="bad"><span class="pase-w">오류</span>' + x.line + '번째 줄: ' + esc(x.msg) + '</li>'); }); return rows.length ? '<ul class="pase-ex">' + rows.join('') + '</ul>' : ''; }
+  /* 한글 설명 글(팀 번역 · 직접 적은 글)에서 읽는 추천 — 표 한 줄 = [정규식, 줄 만들기]. 영어 원문 추천(D4EFx.suggest)과 합친다 */
+  var PAS_KO_SUG = [
+    [/(?:AC|방어)\s*(?:와|과|·|,)?\s*(?:Ref|반사)\s*\+\s*(\d)/i, function (m) { return '보정 AC+' + m[1] + ',반사+' + m[1] + ' 자신'; }],
+    [/모든\s*방어(?:에)?\s*\+\s*(\d)/, function (m) { return '보정 모든방어+' + m[1] + ' 자신'; }],
+    [/시프트\s*(\d)\s*칸/, function (m) { return '시프트 ' + m[1] + ' 자신'; }],
+    [/임시\s*(?:HP|체력)\s*(\d+)/i, function (m) { return '임시HP ' + m[1] + ' 자신'; }],
+    [/저항\s*(\d+)/, function (m) { return '기타 저항 ' + m[1] + ' 자신'; }],
+    [/전투\s*우위[^.]*?(?:명중|공격 굴림)[^.]*?\+\s*(\d)/, function (m) { return '상시: 보정 명중+' + m[1] + ' 전투우위'; }],
+    [/기회\s*공격[^.]*?(?:명중|공격 굴림)[^.]*?\+\s*(\d)/, function (m) { return '상시: 보정 명중+' + m[1] + ' 기회공격'; }],
+    [/돌격[^.]*?(?:명중|공격 굴림)[^.]*?\+\s*(\d)/, function (m) { return '상시: 보정 명중+' + m[1] + ' 돌격'; }],
+    [/(?:혈흔|반죽음)[^.]*?(?:대상|적)[^.]*?피해[^.]*?\+\s*(\d)/, function (m) { return '상시: 보정 피해+' + m[1] + ' 대상혈흔'; }],
+    [/넘어진[^.]*?(?:대상|적)[^.]*?피해[^.]*?\+\s*(\d)/, function (m) { return '상시: 보정 피해+' + m[1] + ' 대상넘어짐'; }],
+    [/(?:적|대상)[^.]*?전투\s*우위/, function () { return '상태 전투불리'; }],
+    [/넘어뜨/, function () { return '넘어뜨리기'; }],
+    [/밀어\s*(\d)\s*칸|(\d)\s*칸\s*밀/, function (m) { return '밀기 ' + (m[1] || m[2]); }],
+    [/당겨\s*(\d)\s*칸|(\d)\s*칸\s*당기/, function (m) { return '당기기 ' + (m[1] || m[2]); }],
+    [/(?:옮기|미끄러뜨)[^.]*?(\d)\s*칸|(\d)\s*칸[^.]*?(?:옮기|미끄러뜨)/, function (m) { return '미끄러뜨리기 ' + (m[1] || m[2]); }],
+    [/내성\s*굴림[^.]*?\+\s*(\d)/, function (m) { return '내성굴림 +' + m[1]; }]];
+  function pasKoSuggest(text) { var out = []; PAS_KO_SUG.forEach(function (row) { var m = row[0].exec(String(text || '')); if (m) { var l = row[1](m); if (out.indexOf(l) < 0) out.push(l); } }); return out; }
+  function pasSuggest(ch, r, it) { if (!window.D4EFx) return []; var el = it.el ? db.byId[it.el] : null, esp = (el && el.sp) || {}, mkp = markPlan(ch, r).pas(el && el.n);
+    if (mkp) return mkp.split('\n'); var src = it.key.charAt(0) === 'i' ? [esp['Property'], esp['Critical'], esp['Special']].filter(Boolean).join(' ') : (esp['Benefit'] || esp['Short Description'] || (el && el.body) || '');
+    var out = src ? D4EFx.suggest({ Effect: src }, false) : []; pasKoSuggest(it.text).forEach(function (l) { if (out.indexOf(l) < 0) out.push(l); }); return out.filter(function (l) { return !D4EFx.parse(l, false).errs.length; }); }
+  function pasTplSelect(key) { return '<select class="pase-tpl" data-pastpl="' + esc(key) + '"><option value="">+ 자주 쓰는 줄 넣기…</option>' + PAS_TPL.map(function (grp) { return '<optgroup label="' + esc(grp[0]) + '">' + grp[1].map(function (x) { return '<option value="' + esc(x[1]) + '">' + esc(x[0]) + '  —  ' + esc(x[1]) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>'; }
+  function pasEditItem(ch, r, it, g, opts, solo, soloG) {
+    var key = it.key, have = (ch.fx || {})['p:' + key] || '', sug = pasSuggest(ch, r, it).filter(function (l) { return have.split('\n').indexOf(l) < 0; }), kind = { f: '재주', c: '특성', i: '장비', h: '홈브류', k: '조건부 보정', u: '직접 적음' }[key.charAt(0)] || '';
+    var head = '<div class="pase-h"><span class="pas-grip" draggable="true" data-pasdrag="i:' + esc(key) + '" title="끌어서 순서 · 묶음 바꾸기">⠿</span>' + (it.cu ? '<input type="text" class="pase-n" data-pascn="' + esc(it.cu) + '" value="' + esc(it.n) + '" placeholder="이름">' : '<b class="pase-n">' + esc(it.n) + '</b>') + (kind ? '<span class="pase-kind">' + kind + '</span>' : '') +
+      '<span class="pase-tools"><button class="pase-ic" data-pasmv="i:' + esc(key) + ':-1" title="위로">▲</button><button class="pase-ic" data-pasmv="i:' + esc(key) + ':1" title="아래로">▼</button>' +
+      '<button class="pase-solo' + (solo[key] ? ' on' : '') + '" data-passolo="' + esc(key) + '"' + (soloG[g.id] ? ' disabled title="묶음 전체가 「모두 따로 단추」 예요"' : ' title="맵툴 토큰에 이 효과만 자기 버튼으로 따로 내보내기"') + '>' + (solo[key] ? '따로 단추 ✓' : '따로 단추') + '</button>' +
+      '<select class="pase-g" data-pasat="' + esc(key) + '" title="묶음 옮기기 · 숨기기">' + opts(g.id) + '</select>' + (it.cu ? '<button class="pase-ic" data-pascdel="' + esc(it.cu) + '" title="지우기">×</button>' : '') + '</span></div>';
+    var el = it.el ? db.byId[it.el] : null, rr = (el && el.r) || [], sheetOnly = !have && rr.length && rr.some(function (x) { return x[0] === 'statadd'; }) && rr.every(function (x) { return /^(statadd|statalias|textstring|grant)$/.test(x[0]) && !(x[1] || {}).condition; });
+    var fx = '<div class="pase-fx' + (have ? ' on' : '') + '"><div class="pase-fx-h"><b>자동화</b><span class="hint">' + (have ? '' : sheetOnly ? '이 효과의 수치는 시트 · 카드 계산에 이미 들어가 있어요 — 보통 구문이 필요 없어요' : '비어 있어요 — 추천이나 목록에서 고르면 칸에 들어가요') + '</span></div>' +
+      (sug.length ? '<div class="pase-sug"><span class="pase-lab">추천</span>' + sug.map(function (l) { return '<button class="pase-chip" data-pasfxadd="' + esc(key) + '" data-line="' + esc(l) + '" title="원문 글에서 읽은 줄 — 눌러서 넣기">' + esc(l) + '</button>'; }).join('') + '</div>' : '') +
+      '<textarea data-pasfx="' + esc(key) + '" rows="' + Math.max(1, have.split('\n').length) + '" placeholder="한 줄에 하나 · 예) 보정 AC+1,반사+1 자신  /  상시: 보정 명중+1 전투우위">' + esc(have) + '</textarea>' + pasFxExplain(have) +
+      '<div class="pase-row">' + pasTplSelect(key) + '<button class="pase-link" data-fxtab="1" title="모든 구문 · 설명은 「자동화」 탭">구문 설명 보기</button></div></div>';
+    var txt = '<details class="pase-txt"><summary><span class="pase-lab">설명 글</span><span class="pase-pre">' + esc(String(it.text || '').replace(/\n/g, ' ').slice(0, 70)) + (String(it.text || '').length > 70 ? '…' : '') + '</span></summary><textarea data-pastx="' + esc(key) + '" rows="3">' + esc(it.text) + '</textarea>' + (it.orig != null && !it.cu ? '<button class="pase-link" data-pasreset="' + esc(key) + '">원래 글로 되돌리기</button>' : '') + '</details>';
+    return '<div class="pase" data-pasit="' + esc(key) + '">' + head + fx + txt + '</div>';
+  }
   function passiveHtml(ch, r) {
     var mine = ch === cur, ed = mine && pasEdit, P = passiveGroups(ch, r), solo0 = (ch.pg || {}).solo || {}, soloG = (ch.pg || {}).soloG || {}, solo = {}, total = 0, opts = function (cur0) { return P.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === cur0 ? ' selected' : '') + '>' + esc(g.n) + '</option>'; }).join('') + '<option value="_hide">숨기기</option>'; };
     var h = P.groups.map(function (g) { if (!g.items.length && !(ed && g.custom)) return ''; total += g.items.length; g.items.forEach(function (it) { solo[it.key] = soloG[g.id] || solo0[it.key]; });
       return '<div class="pasg"' + (ed ? ' data-pasg="' + esc(g.id) + '"' : '') + '><div class="pasg-h">' + (ed ? '<span class="pas-grip" draggable="true" data-pasdrag="g:' + esc(g.id) + '" title="끌어서 묶음 순서 바꾸기">⠿</span><button class="mini ghost pas-mv" data-pasmv="g:' + esc(g.id) + ':-1" title="위로">▲</button><button class="mini ghost pas-mv" data-pasmv="g:' + esc(g.id) + ':1" title="아래로">▼</button><input type="text" data-pasname="' + esc(g.id) + '" value="' + esc(g.n) + '"><button class="mini' + (soloG[g.id] ? '' : ' ghost') + ' pas-solo-b" data-passolog="' + esc(g.id) + '" title="이 묶음의 효과를 하나하나 자기 버튼으로 따로 내보내기">' + (soloG[g.id] ? '모두 따로 단추 ✓' : '모두 따로 단추') + '</button>' + (g.custom ? '<button class="mini ghost" data-pasgdel="' + esc(g.id) + '" title="이 묶음 없애기">×</button>' : '') : '<b>' + esc(g.n) + '</b> <span class="hint">' + g.items.length + '</span>' + (soloG[g.id] ? ' <small class="pas-solo" title="이 묶음의 효과는 맵툴 토큰에 하나하나 따로 나가요">모두 따로 단추</small>' : '')) + '</div>' +
-        g.items.map(function (it) { return ed ? '<div class="pasl ed" data-pasit="' + esc(it.key) + '"><div class="pasl-t"><span class="pas-grip" draggable="true" data-pasdrag="i:' + esc(it.key) + '" title="끌어서 순서 · 묶음 바꾸기">⠿</span><button class="mini ghost pas-mv" data-pasmv="i:' + esc(it.key) + ':-1" title="위로">▲</button><button class="mini ghost pas-mv" data-pasmv="i:' + esc(it.key) + ':1" title="아래로">▼</button>' + (it.cu ? '<input type="text" data-pascn="' + esc(it.cu) + '" value="' + esc(it.n) + '" placeholder="이름">' : '<b>' + esc(it.n) + '</b>') + '<button class="mini' + (solo[it.key] ? '' : ' ghost') + ' pas-solo-b" data-passolo="' + esc(it.key) + '"' + (soloG[g.id] ? ' disabled title="묶음 전체가 「모두 따로 단추」 예요"' : ' title="맵툴 토큰에 이 효과만 자기 버튼으로 따로 내보내기"') + '>' + (solo[it.key] ? '따로 단추 ✓' : '따로 단추') + '</button><select data-pasat="' + esc(it.key) + '">' + opts(g.id) + '</select>' + (it.cu ? '<button class="mini ghost" data-pascdel="' + esc(it.cu) + '">×</button>' : it.orig != null ? '<button class="mini ghost" data-pasreset="' + esc(it.key) + '" title="원래 글로">되돌리기</button>' : '') + '</div><textarea data-pastx="' + esc(it.key) + '" rows="2">' + esc(it.text) + '</textarea>' + pasFxBox(ch, it) + '</div>'
+        g.items.map(function (it) { return ed ? pasEditItem(ch, r, it, g, opts, solo, soloG)
           : '<div class="pasl"' + (it.el ? ' data-el="' + esc(it.el) + '"' : '') + '><b>' + esc(it.n) + (mine && !soloG[g.id] ? ' <button class="mini' + (solo0[it.key] ? '' : ' ghost') + ' pas-solo-v" data-passolo="' + esc(it.key) + '" title="맵툴 토큰에 이 효과만 자기 버튼으로 따로 내보내기 (눌러서 켜고 끄기)">' + (solo0[it.key] ? '따로 단추 ✓' : '따로 단추') + '</button>' : solo[it.key] ? ' <small class="pas-solo" title="맵툴 토큰에 자기 버튼으로 따로 나가요">따로 단추</small>' : '') + ((ch.fx || {})['p:' + it.key] ? ' <small class="pas-fxon" title="' + esc((ch.fx || {})['p:' + it.key]) + '">구문</small>' : '') + '</b><span>' + esc(it.text).replace(/\n/g, '<br>') + '</span></div>'; }).join('') +
         (ed ? '<button class="mini ghost" data-pasadd="' + esc(g.id) + '">+ 이 묶음에 직접 적기</button>' : '') + '</div>'; }).join('');
     if (ed && P.hidden.length) h += '<div class="pasg hid"><div class="pasg-h"><b>숨긴 것</b> <span class="hint">' + P.hidden.length + '</span></div>' + P.hidden.map(function (it) { return '<div class="pasl ed"><div class="pasl-t"><b>' + esc(it.n) + '</b><button class="mini ghost" data-passhow="' + esc(it.key) + '">다시 보이기</button></div></div>'; }).join('') + '</div>';
