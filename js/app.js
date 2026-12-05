@@ -559,16 +559,18 @@
     var W = db.byId[q.main], Wm = db.byId[q.mainM], I = db.byId[q.implM] || db.byId[q.impl], O = db.byId[q.off], Om = db.byId[q.offM];
     var itemCrit = function (m) { var c = /(\d+d\d+)/.exec((m && m.sp && m.sp['Critical']) || ''); return c ? c[1] : '0'; };
     var has = function (n) { for (var k in r.owned) if (lc(r.owned[k].n) === n) return true; return false; };
+    /* 12-05 망령 「brutal 만들자」: 무기 속성 Brutal N(무기 주사위가 N 이하면 다시 굴림)을 토큰에 싣는다. 수치는 무기 전문(Full Text)의 「Brutal N」 */
+    var brutalOf = function (w) { var m = /Brutal (\d)/.exec(((w && w.sp) || {})['Full Text'] || ''); return m ? +m[1] : 0; };
     var wset = function (w, m) { var wsp = (w && w.sp) || {}, die = /(\d+)d(\d+)/.exec(wsp['Damage'] || '1d4') || [0, 1, 4], enh = Math.max(inh, plusN(m));
       var prof = w && (has(lc(wsp['Weapon Category'])) || has('weapon proficiency (' + lc(w.n) + ')')) ? +(wsp['Proficiency Bonus'] || 0) : 0;
-      return { hit: half + prof + enh, W: die[1] + 'd' + die[2], WMax: +die[1] * +die[2], Dmg: enh, Crit: itemCrit(m) }; };
+      return { hit: half + prof + enh, W: die[1] + 'd' + die[2], WMax: +die[1] * +die[2], Dmg: enh, Crit: itemCrit(m), Brutal: brutalOf(w) }; };
     var s1 = wset(W, Wm), s2 = I ? { hit: half + Math.max(inh, plusN(I)), W: '1d4', WMax: 4, Dmg: Math.max(inh, plusN(I)), Crit: itemCrit(I) } : (O && O.t === 'Weapon' ? wset(O, Om) : { hit: half + inh, W: '1d4', WMax: 4, Dmg: inh, Crit: '0' });
     /* 캠페인 매크로는 Hit 과 Hit2 를 값으로 견주므로, 둘이 같으면 공격 줄이 두 번 찍힌다. 같을 때는 Hit2 를 1 낮추고 그만큼 능력 쪽 보정에 얹는다 */
     if (s2.hit === s1.hit) s2.hit -= 1;
     var P = { Level: ch.level, MaxHP: hp, HP: hp, Temp_HP: 0, AC: st['ac'] || 0, MaxAC: st['ac'] || 0, Fort: st['fortitude defense'] || 0, MaxFort: st['fortitude defense'] || 0, Reflex: st['reflex defense'] || 0, MaxReflex: st['reflex defense'] || 0,
       Will: st['will defense'] || 0, MaxWill: st['will defense'] || 0, DisplayNAD: (st['fortitude defense'] || 0) + '/' + (st['reflex defense'] || 0) + '/' + (st['will defense'] || 0), Mov: st['speed'] || 0, IniBonus: st['initiative'] || 0,
       HealingSurgeValue: Math.floor(hp / 4) + (st['healing surge value'] || 0), HealingSurge: st['healing surges'] || 0, MaxSurge: st['healing surges'] || 0, AP: 1, Save: st['saving throws'] || 0,
-      hit: s1.hit, W: s1.W, WMax: s1.WMax, Dmg: s1.Dmg, CritRoll: s1.Crit, Hit2: s2.hit, W2: s2.W, WMax2: s2.WMax, Dmg2: s2.Dmg, CritRoll2: s2.Crit,
+      hit: s1.hit, W: s1.W, WMax: s1.WMax, Dmg: s1.Dmg, CritRoll: s1.Crit, Brutal: s1.Brutal || 0, Hit2: s2.hit, W2: s2.W, WMax2: s2.WMax, Dmg2: s2.Dmg, CritRoll2: s2.Crit, Brutal2: s2.Brutal || 0,
       PInsight: 10 + (st['insight'] || 0), PPerception: 10 + (st['perception'] || 0), ArmorCheckPenalty: st['armor penalty'] || 0 };
     E.ABILITIES.forEach(function (a) { P[a.slice(0, 3).toUpperCase()] = st[lc(a)] || 10; P[lc(a.slice(0, 3)) + 'mod'] = mod(a); });
     /* 글: 내 번역이 있으면 그것, 없으면 용어 자동 번역(켜져 있을 때), 아니면 원문. 매크로에서 [ ] { } 는 식으로 읽히므로 바꿔 둔다 */
