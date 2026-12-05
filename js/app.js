@@ -415,6 +415,11 @@
     var sp = Object.assign({}, W.sp || {}); ms.forEach(function (m) { if (m.add) { var cur0 = String(sp[m.field] || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); String(m.add).split(',').forEach(function (x) { x = x.trim(); if (x && cur0.map(lc).indexOf(lc(x)) < 0) cur0.push(x); }); sp[m.field] = cur0.join(', '); } else if (m.value != null) sp[m.field] = m.value; });
     var c = Object.assign({}, W); c.sp = sp; return c; }
   var weaponGroupsCache = null;
+  /* 변형 무기가 「가장 유리한 형태」로 칠 때 무기 이름에 붙는 보정(예: Goliath Greatweapon Prowess 의 Greatsword:damage)도 맞도록, 모든 무기 이름 */
+  var weaponNamesCache = null;
+  function allWeaponNames() { if (weaponNamesCache) return weaponNamesCache; weaponNamesCache = (db.byType['Weapon'] || []).map(function (w) { return lc(w.n); }).filter(Boolean); return weaponNamesCache; }
+  /* 재주가 내부 요소(Internal, _SupportsID = 재주)를 거쳐 주는 보정도 재주로 친다 */
+  function isFeatSrc(id) { var e = db.byId[id] || {}; if (e.t === 'Feat') return true; var sup = (e.sp || {})['_SupportsID']; return !!sup && (db.byId[sup] || {}).t === 'Feat'; }
   function allWeaponGroups() { if (weaponGroupsCache) return weaponGroupsCache; var seen = {}; (db.byType['Weapon'] || []).forEach(function (w) { String((w.sp || {})['Group'] || '').split(',').forEach(function (g) { g = lc(g); if (g) seen[g] = 1; }); }); weaponGroupsCache = Object.keys(seen); return weaponGroupsCache; }
   function isClassPower(p, cls) { var c = lc(cls || 'Fighter'), sp = p.sp || {}; if (lc(sp['Class']) === c || new RegExp('^' + c + ' ').test(lc(sp['Display']))) return true; return (p.cat || []).some(function (x) { var e = db.byId[x]; return e && e.t === 'Class' && lc(e.n) === c; }); }
   function calcAttack(p, ctx, W, I, enhItem, atkText, hitText) {
@@ -446,7 +451,7 @@
     /* 변형 무기(홈브류 구문 「변형무기」, 2026-12-05 골리아스 플라마지우스): 주 무기를 쌍수를 뺀 가장 유리한 형태로 — 모든 무기 그룹 · 한손 · 두손 꼬리표.
      * 파이터 공격 파워에서는 모든 보정 · 든 무기 조건에, 다른 파워에서는 재주가 주는 보정에만 */
     var morph = r.morph && W && isW && W.id === (ch.eq || {}).main ? r.morph : null, fighterPw = !!morph && isClassPower(p, morph.cls), tagsM = null;
-    if (morph) { tagsM = Object.assign({}, tags, { 'two-hands': 1, 'one-hand': 1 }); allWeaponGroups().forEach(function (g) { tagsM[g + ' group'] = 1; tagsM[g] = 1; }); }
+    if (morph) { tagsM = Object.assign({}, tags, { 'two-hands': 1, 'one-hand': 1 }); allWeaponGroups().forEach(function (g) { tagsM[g + ' group'] = 1; tagsM[g] = 1; }); allWeaponNames().forEach(function (n) { tagsM[n] = 1; }); }
     /* 노리는 방어 · 기본 공격도 꼬리표로 (예: reflex:attack, melee basic:attack) */
     tags[lc(am[2])] = 1; if (am[2] === 'AC') tags['ac'] = 1; if (/^melee basic attack$/i.test(p.n)) tags['melee basic'] = 1; if (/^ranged basic attack$/i.test(p.n)) tags['ranged basic'] = 1;
     /* 꼬리표가 맞는 수치의 낱줄을 모아, 종류가 같은 보너스는 수치 이름이 달라도 가장 큰 것만 남긴다 */
@@ -457,7 +462,7 @@
         if (!ok && i > 0 && (pm ? pm[1] === suffix && tags[lc(pm[2])] : suf === suffix)) ok = k.slice(0, i).split(',').every(function (x) { return tags[lc(x.trim())]; });
         var okM = !ok && tagsM && i > 0 && !pm && suf === suffix && k.slice(0, i).split(',').every(function (x) { return tagsM[lc(x.trim())]; });
         if (!ok && !okM) return;
-        r.breakdown[k].forEach(function (x) { if (!x.v) return; if (okM && !fighterPw && (db.byId[x.src] || {}).t !== 'Feat') return; var o = { v: x.v, type: x.type || '', label: srcName(x.src) + (okM ? ' · 변형 무기' : ''), scope: i > 0 ? k.slice(0, i) : '' }; if (x.cond) { o.cond = x.cond; cond.push(o); } else if (!x.off) rows.push(o); }); });
+        r.breakdown[k].forEach(function (x) { if (!x.v) return; if (okM && !fighterPw && !isFeatSrc(x.src)) return; if (okM && rows.concat(cond).some(function (q) { return q.sid === x.src && q.v === x.v; })) return; /* 변형 무기로 여러 무기 이름에 같이 맞은 같은 재주 줄은 한 번만 */ var o = { v: x.v, type: x.type || '', label: srcName(x.src) + (okM ? ' · 변형 무기' : ''), scope: i > 0 ? k.slice(0, i) : '', sid: x.src }; if (x.cond) { o.cond = x.cond; cond.push(o); } else if (!x.off) rows.push(o); }); });
       var best = {}; rows.forEach(function (o) { var t = lc(o.type); if (t && o.v > 0) { if (!best[t] || o.v > best[t].v) { if (best[t]) best[t].off = true; best[t] = o; } else o.off = true; } });
       return { rows: rows, cond: cond, sum: rows.reduce(function (a, o) { return a + (o.off ? 0 : o.v); }, 0) };
     };
