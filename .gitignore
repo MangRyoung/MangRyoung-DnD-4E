@@ -2,3 +2,4 @@ data/*
 !data/.gitkeep
 *.xml
 node_modules/
+test/ui/shots/
