@@ -46,7 +46,7 @@
     if (all) { m.saves = r.saves; m.ap = r.ap; if (!m.senses || /^Perception [+\-]\d+$/.test(m.senses) || /^지각 [+\-]\d+$/.test(m.senses)) m.senses = '지각 ' + (r.perc >= 0 ? '+' : '') + r.perc; }
     return m; }
   function atkTpl(m, kind) { var r = math(m.lv, roleOf(m), m.tier), mn = m.tier === 'Minion';
-    if (kind === 'A' || kind === 'C') return { n: kind === 'A' ? '범위 공격' : '근거리 공격', k: kind, act: '표준', use: '조우', kw: '', t: (kind === 'A' ? '범위 폭발 1 (10칸 안)' : '근거리 분사 3') + '; +' + r.atkNAD + ' vs. 반사; ' + dice(mn ? r.dmg : r.dmgLim * 0.75, mn) + ' 피해.' };
+    if (kind === 'A' || kind === 'C') return { n: kind === 'A' ? '범위 공격' : '근거리 공격', k: kind, act: '표준', use: '조우', kw: '', t: (kind === 'A' ? '범위 폭발 1 (10칸 안)' : '근거리 분사 3') + '; +' + r.atkNAD + ' vs. Ref; ' + dice(mn ? r.dmg : r.dmgLim * 0.75, mn) + ' 피해.' };
     if (kind === 'R' || kind === 'r') return { n: '원거리 공격', k: 'r', act: '표준', use: '무제한', kw: '', t: '원거리 10; +' + r.atkAC + ' vs. AC; ' + dice(r.dmg, mn) + ' 피해.' };
     if (kind === 'lim') return { n: '강한 일격', k: 'M', act: '표준', use: '조우', kw: '', t: '+' + r.atkAC + ' vs. AC; ' + dice(mn ? r.dmg : r.dmgLim, mn) + ' 피해.' };
     return { n: '기본 공격', k: 'm', act: '표준', use: '무제한', kw: '', t: '+' + r.atkAC + ' vs. AC; ' + dice(r.dmg, mn) + ' 피해.' }; }
@@ -65,7 +65,7 @@
     /* 사이트 기본 자료집(data/monster-pack.json) + 이 브라우저에 불러온 자료집. 같은 이름이 둘 다 있으면 사이트 것(새 자료 기준, 2026-11-17 망령 님) */
     pack = []; site.forEach(function (m) { seen[key(m)] = 1; pack.push(m); }); localPack.forEach(function (m) { if (!seen[key(m)]) pack.push(m); });
     packFrom = localPack.length && site.length ? 'both' : localPack.length ? 'local' : site.length ? 'site' : '';
-    pack.forEach(function (m, i) { m.id = m.id || 'pk' + i; m._pack = 1; }); koCache = {}; koN = {}; }
+    pack.forEach(function (m, i) { m.id = m.id || 'pk' + i; m._pack = 1; }); koCache = {}; koN = {}; borrowIndex = null; }
   async function readPackFile(f) { var text = /\.gz$/i.test(f.name) ? await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await f.text(); var a = JSON.parse(text); if (!Array.isArray(a)) throw new Error('몬스터 목록 파일이 아니에요.'); return a; }
   var packFrom = '';
   async function loadSitePack() { if (sitePack !== null) return; sitePack = false; try { var r = await fetch(PACK_URL + '?v=' + (document.querySelector('meta[name=d4e-version]') || {}).content, { cache: 'no-cache' }); if (r.ok) { var a = await r.json(); if (Array.isArray(a) && a.length) sitePack = a; } } catch (e) {} }
@@ -111,14 +111,14 @@
       : '<p class="hint">' + (all().length ? '조건에 맞는 몬스터가 없어요.' : '아직 몬스터가 없어요. 「+ 새 몬스터」로 만들거나, 자료집 파일을 불러와 보세요.') + '</p>'; }
   /* 다른 화면(조우 판)에서 몬스터 사본을 고칠 때: ext = { box: 칸 id, cb: 끝났을 때 부를 함수 } — DB에는 쓰지 않는다 */
   var ext = null;
-  function editIn(boxId, m, cb) { if (editing && !ext) { alert('「몬스터 목록」에서 고치던 것이 있어요. 먼저 저장하거나 취소해 주세요.'); return false; } editing = JSON.parse(JSON.stringify(m)); if (!Array.isArray(editing.pw)) editing.pw = []; ext = { box: boxId, cb: cb }; renderView(); return true; }
+  function editIn(boxId, m, cb) { if (editing && !ext) { alert('「몬스터 목록」에서 고치던 것이 있어요. 먼저 저장하거나 취소해 주세요.'); return false; } editing = JSON.parse(JSON.stringify(m)); if (!Array.isArray(editing.pw)) editing.pw = []; foldInit(editing); ext = { box: boxId, cb: cb }; renderView(); return true; }
   function editEnd() { if (ext) { ext = null; editing = null; } }
   function renderView() { if (ext) { var xb = $(ext.box); if (xb && editing) xb.innerHTML = '<p class="hint">이 조우에 올린 사본만 바뀌어요. 같은 몬스터 토큰은 함께 바뀌고, 「몬스터 목록」의 원본은 그대로예요.</p>' + form(editing); return; }
-    var box = $('monView'); if (!box) return;
+    var box = $('monView'); if (!box) return; box.parentNode.classList.toggle('editing', !!editing);
     if (editing) { box.innerHTML = form(editing); return; }
     var m = sel && byId(sel); if (!m) { box.innerHTML = '<p class="hint">왼쪽에서 몬스터를 고르면 스탯 블록이 여기에 나와요.</p>'; return; }
     var en = isEn(m), tabs = en ? '<span class="trtab"><button data-mact="vtr" class="' + (orig[m.id] ? '' : 'on') + '">번역</button><button data-mact="vor" class="' + (orig[m.id] ? 'on' : '') + '">원문</button></span>' : ''; var mv = shown(m);
-    box.innerHTML = '<div class="mbar">' + tabs + '<button data-mact="tok" title="맵툴 토큰 파일(.rptok)로 받아요. 맵 위로 끌어다 놓으면 돼요">맵툴 토큰</button>' + (m._pack ? '<button data-mact="base">이걸 바탕으로 새로 만들기</button>' : '<button data-mact="edit">고치기</button><button class="ghost" data-mact="base">복사해서 새로</button><button class="ghost" data-mact="del">지우기</button>') + '</div>' + block(mv) + '<p class="hint">그림 파일을 이 칸으로 끌어다 놓으면 이 몬스터의 그림이 돼요.</p>' + (en && !orig[m.id] ? '<p class="hint">자동 번역이에요. 규칙으로 못 옮긴 문장은 영어가 섞여 있어요. 「원문」 탭에서 원래 글을 볼 수 있고, 「이걸 바탕으로 새로 만들기」로 손봐서 쓸 수 있어요.</p>' : ''); }
+    box.innerHTML = '<div class="mbar">' + tabs + '<button data-mact="tok" title="맵툴 토큰 파일(.rptok)로 받아요. 맵 위로 끌어다 놓으면 돼요">맵툴 토큰</button>' + (m._pack ? '<button data-mact="base">이걸 바탕으로 새로 만들기</button>' : '<button data-mact="edit">고치기</button><button class="ghost" data-mact="base">복사해서 새로</button><button class="ghost" data-mact="del">지우기</button>') + '</div>' + block(mv) + '<p class="hint">그림 파일을 이 칸으로 끌어다 놓거나, 복사한 그림을 Ctrl+V 로 붙여 넣으면 이 몬스터의 그림이 돼요.</p>' + (en && !orig[m.id] ? '<p class="hint">자동 번역이에요. 규칙으로 못 옮긴 문장은 영어가 섞여 있어요. 「원문」 탭에서 원래 글을 볼 수 있고, 「이걸 바탕으로 새로 만들기」로 손봐서 쓸 수 있어요.</p>' : ''); }
   function inp(k, v, w, ph) { return '<input type="text" data-mf="' + k + '" value="' + esc(v == null ? '' : v) + '"' + (w ? ' style="width:' + w + '"' : '') + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>'; }
   function selc(k, v, opts) { return '<select data-mf="' + k + '">' + opts.map(function (o) { var val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(val) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }).join('') + '</select>'; }
   /* ---------- 파워 편집 칸 ----------
@@ -156,14 +156,15 @@
     var line = head.join('; ') + (tail ? (head.length ? '; ' : '') + tail : ''); if (line && !/[.!?)…]$/.test(line)) line += '.';
     return [x.trigger ? '유발 조건: ' + x.trigger : '', line, x.miss ? '빗나감: ' + x.miss : '', x.effect ? '효과: ' + x.effect : ''].filter(Boolean).join('\n'); }
   function pwSame(a, b) { var n = function (v) { return String(v || '').replace(/\s+/g, ' ').replace(/[.]\s*$/, '').trim(); }; return n(a) === n(b); }
-  function pwStd(m, p) { var r = math(m.lv, roleOf(m), m.tier), mn = m.tier === 'Minion' || m.role === 'Minion', x = p._x; if (!x) return; var lim = useOf(p) !== 'at', area = /^[CcAa]$/.test(p.k || '');
-    x.noatk = false; x.bonus = String(x.vs === 'AC' ? r.atkAC : r.atkNAD); x.dice = dice(mn ? r.dmg : (lim ? r.dmgLim : r.dmg) * (area ? 0.75 : 1), mn); }
+  function pwStd(m, p, mul) { var r = math(m.lv, roleOf(m), m.tier), mn = m.tier === 'Minion' || m.role === 'Minion', x = p._x; if (!x) return; var lim = useOf(p) !== 'at', area = /^[CcAa]$/.test(p.k || '');
+    x.noatk = false; x.bonus = String(x.vs === 'AC' ? r.atkAC : r.atkNAD); x.dice = dice(mn ? r.dmg : (lim ? r.dmgLim : r.dmg) * (area ? 0.75 : 1) * (mul || 1), mn); }
   function opt(list, cur, blank) { var has = list.indexOf(cur) >= 0; return list.map(function (v) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(v || blank || '없음') + '</option>'; }).join('') + (has ? '' : '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>') + '<option value="__">직접 적기…</option>'; }
   function pwCard(m, p, i) { var kind = p.k === 'c' ? 'C' : p.k === 'a' ? 'A' : (p.k || ''), atk = kind && kind !== 'aura', n = (m.pw || []).length;
     if (atk && !p._x && !p._raw) { var sx = pwSplit(p); if (!String(p.t || '').trim() || pwSame(pwJoin(sx), p.t)) p._x = sx; }
     var x = p._x, f = function (k, v, ph, cls, list) { return '<input type="text" data-mf="px.' + k + '" value="' + esc(v == null ? '' : v) + '" placeholder="' + esc(ph || '') + '"' + (cls ? ' class="' + cls + '"' : '') + (list ? ' list="' + list + '"' : '') + '>'; };
-    var h = '<div class="mf-pw u-' + (kind === 'aura' || !kind ? 'tr' : useOf(p)) + '" data-pi="' + i + '"><div class="pw-h">' + selc('pw.k', kind, KINDS) + '<input type="text" class="pw-n" data-mf="pw.n" value="' + esc(p.n) + '" placeholder="이름">' +
-      '<span class="pw-b"><button class="mini ghost" data-mpup="' + i + '" title="위로"' + (i ? '' : ' disabled') + '>↑</button><button class="mini ghost" data-mpdn="' + i + '" title="아래로"' + (i < n - 1 ? '' : ' disabled') + '>↓</button><button class="mini ghost" data-mpcp="' + i + '" title="복사해서 하나 더">복사</button><button class="mini ghost" data-mpdel="' + i + '" title="지우기">×</button></span></div>';
+    var sum = [p.act, p.use].filter(Boolean).join(' · '), body = String(p.t || '').replace(/\s+/g, ' ');
+    var h = '<div class="mf-pw u-' + (kind === 'aura' || !kind ? 'tr' : useOf(p)) + (p._fold ? ' fold' : '') + '" data-pi="' + i + '"><div class="pw-h"><button class="mini ghost pw-fold" data-mpfold="' + i + '" title="' + (p._fold ? '펴기' : '접기') + '">' + (p._fold ? '▸' : '▾') + '</button>' + selc('pw.k', kind, KINDS) + '<input type="text" class="pw-n" data-mf="pw.n" value="' + esc(p.n) + '" placeholder="이름">' +
+      '<span class="pw-b"><button class="mini ghost" data-mpup="' + i + '" title="위로"' + (i ? '' : ' disabled') + '>↑</button><button class="mini ghost" data-mpdn="' + i + '" title="아래로"' + (i < n - 1 ? '' : ' disabled') + '>↓</button><button class="mini ghost" data-mpcp="' + i + '" title="복사해서 하나 더">복사</button><button class="mini ghost" data-mpdel="' + i + '" title="지우기">×</button></span></div><div class="pw-sum" data-mpfold="' + i + '">' + (sum ? '<i>' + esc(sum) + '</i>' : '') + esc(body.length > 120 ? body.slice(0, 120) + '…' : body || '내용 없음') + '</div>';
     if (kind === 'aura') { var an = (/\d+/.exec(p.use || '') || ['1'])[0]; return h + '<div class="pw-r"><label>오라 범위<input type="number" min="1" max="20" class="num" data-mf="pw.aur" value="' + esc(an) + '"></label><label class="grow">키워드<input type="text" data-mf="pw.kw" value="' + esc(p.kw) + '" list="mfKw" placeholder="없으면 비워 두기"></label></div><label class="pw-f">효과<textarea data-mf="pw.t" rows="2" placeholder="오라 안의 적은 …">' + esc(p.t) + '</textarea></label></div>'; }
     h += '<div class="pw-r"><label>행동<select data-mf="pw.actsel">' + opt(ACTS, (window.D4E_MONKO && D4E_MONKO.team ? D4E_MONKO.team(p.act || '') : p.act || ''), '없음') + '</select></label><label>사용<select data-mf="pw.usesel">' + opt(USES.concat(['']), p.use || '', '없음') + '</select></label><label class="grow">키워드<input type="text" data-mf="pw.kw" value="' + esc(p.kw) + '" list="mfKw" placeholder="화염, 무기…"></label></div>';
     if (!atk) return h + '<label class="pw-f">내용<textarea data-mf="pw.t" rows="2" placeholder="특성의 효과">' + esc(p.t) + '</textarea></label></div>';
@@ -174,16 +175,40 @@
       (rg.t === 'txt' ? f('range', x.range, '예: 근거리 폭발 2', 'grow') : (fo && fo[2] >= 1 ? '<input type="number" min="1" max="99" class="num" data-mf="px._ra" value="' + esc(rg.a) + '">' + (lb[0] ? '<i>' + lb[0] + '</i>' : '') : '') + (fo && fo[2] >= 2 ? '<i>' + (rg.t === 'rng2' ? '/' : '·') + '</i><input type="number" min="1" max="99" class="num" data-mf="px._rb" value="' + esc(rg.b) + '"><i>' + (lb[1] || '') + '</i>' : '')) + '</span></label>';
     var tgl = (kind === 'C' || kind === 'A') ? TGA : TG1, tcur = String(x.target || '');
     h += '<label>대상<select data-mf="px._tg" class="wide">' + tgl.map(function (v) { return '<option value="' + esc(v) + '"' + (v === tcur ? ' selected' : '') + '>' + esc(v || (tgl === TGA ? '범위 내 모든 개체 (기본)' : '한 개체 (기본)')) + '</option>'; }).join('') + (tgl.indexOf(tcur) >= 0 ? '' : '<option value="' + esc(tcur) + '" selected>' + esc(tcur) + '</option>') + '<option value="__">직접 적기…</option></select></label></div>';
-    h += '<div class="pw-a"><label>명중<span class="pw-in">+' + f('bonus', x.bonus, '', 'num') + '<i>vs</i><select data-mf="px.vs">' + ['AC', 'Fort', 'Ref', 'Will'].map(function (d) { return '<option' + (d === x.vs ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></span></label><label class="grow">피해<span class="pw-in">' + f('dice', x.dice, '2d8 + 5', 'dice') + f('dtype', x.dtype, '종류 (화염…)', 'dt', 'mfKw') + '<i>피해</i></span></label><button class="mini" data-mpstd="' + i + '" title="레벨 · 역할의 표준 명중과 피해로 채워요">표준</button></div>';
-    h += '<label class="pw-f">명중 시 추가 효과<textarea data-mf="px.hit" rows="1" placeholder="대상은 둔화 상태가 된다 (내성 굴림으로 끝남)">' + esc(x.hit) + '</textarea></label>';
+    h += '<div class="pw-a"><label>명중<span class="pw-in">+' + f('bonus', x.bonus, '', 'num') + '<i>vs</i><select data-mf="px.vs">' + ['AC', 'Fort', 'Ref', 'Will'].map(function (d) { return '<option' + (d === x.vs ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></span></label><label class="grow">피해<span class="pw-in">' + f('dice', x.dice, '2d8 + 5', 'dice') + f('dtype', x.dtype, '종류 (화염…)', 'dt', 'mfKw') + '<i>피해</i></span></label><span class="pw-std" title="레벨 · 역할의 표준 명중과 피해로 채워요. 약 = 피해 ¾, 강 = 피해 1¼"><button class="mini ghost" data-mpstd="' + i + '" data-mul="0.75">약</button><button class="mini" data-mpstd="' + i + '">표준</button><button class="mini ghost" data-mpstd="' + i + '" data-mul="1.25">강</button></span></div>';
+    h += '<label class="pw-f">명중 시 추가 효과<textarea data-mf="px.hit" rows="1" placeholder="아래 칩을 누르거나 직접 적어요">' + esc(x.hit) + '</textarea></label>' + D4EMonPw.chipBar(i, x._dur);
     var more = x.miss || x.effect || x.trigger || p._more;
     h += more ? '<div class="pw-g"><label>빗나감' + f('miss', x.miss, '절반 피해') + '</label><label>효과 (명중과 상관없이)' + f('effect', x.effect, '') + '</label><label class="full">발동 조건' + f('trigger', x.trigger, '적이 인접한 칸을 떠날 때') + '</label></div>' : '';
-    h += '<div class="pw-m">' + (more ? '' : '<button class="mini ghost" data-mpmore="' + i + '">+ 빗나감 · 효과 · 유발 조건</button>') + '<span class="sp"></span><button class="mini ghost" data-mptext="' + i + '" title="칸 대신 글 한 덩어리로 적어요">글로 적기</button></div></div>';
+    h += '<div class="pw-m">' + (more ? '' : '<button class="mini ghost" data-mpmore="' + i + '">+ 빗나감 · 효과 · 유발 조건</button>') + (x.miss ? '' : '<button class="mini ghost" data-mphalf="' + i + '" title="빗나감 칸에 「절반 피해」를 넣어요">빗나가면 절반 피해</button>') + '<span class="sp"></span><button class="mini ghost" data-mptext="' + i + '" title="칸 대신 글 한 덩어리로 적어요">글로 적기</button></div></div>';
     return h; }
+  /* 다른 몬스터의 파워 가져오기 (찾기 표 · 문장은 js/mon_pw.js) */
+  var borrow = { open: false, q: '', fit: true, found: [] };
+  var borrowIndex = null;
+  function borrowFind() {
+    if (!borrowIndex) borrowIndex = all().filter(function (m) { return !m.trap; }).map(function (m) { return { key: (nameKo(m).n + ' ' + m.n).toLowerCase(), raw: m }; });
+    borrow.found = D4EMonPw.search(borrowIndex, borrow.q, 40).map(function (f) { var mon = shown(f.raw); return { mon: mon, p: (mon.pw || [])[f.pi] || f.raw.pw[f.pi] }; });
+    return D4EMonPw.borrowRows(borrow.found);
+  }
+  function borrowBox() {
+    if (!borrow.open) return '<div class="pw-bor"><button class="mini ghost" data-mact="borrow">다른 몬스터의 파워 가져오기…</button></div>';
+    return '<div class="pw-bor on"><div class="pw-borh"><input type="text" id="pwBorrowQ" placeholder="몬스터 이름이나 파워 이름 (예: 놀, 브레스)" value="' + esc(borrow.q) + '"><label class="chk" title="가져온 파워의 명중과 피해를 이 몬스터의 레벨에 맞춰 옮겨요(레벨마다 +1)"><input type="checkbox" id="pwBorrowFit"' + (borrow.fit ? ' checked' : '') + '> 내 레벨에 맞추기</label><button class="mini ghost" data-mact="borrow">닫기</button></div><div id="pwBorrowList" class="pw-borl">' + (borrow.q.trim() ? borrowFind() : '<p class="hint">이름을 적으면 그 몬스터의 파워가 나와요. 누르면 사본이 들어와요.</p>') + '</div></div>';
+  }
+  function borrowTake(i) {
+    var f = borrow.found[i];
+    if (!f || !editing) return;
+    var p = clean({ pw: [f.p] }).pw[0], delta = borrow.fit ? (+editing.lv || 1) - (+f.mon.lv || 1) : 0;
+    p.t = D4EMonPw.rescale(p.t, delta, dice);
+    editing.pw.push(p);
+  }
+  /* 파워가 많은 몬스터는 접어서 연다(한눈에 보이게). 새로 넣는 파워는 펴져 있다 */
+  function foldInit(m) {
+    var many = (m.pw || []).length > 4;
+    (m.pw || []).forEach(function (p) { if (many) p._fold = 1; });
+  }
   function form(m) {
     var r = math(m.lv, roleOf(m), m.tier), lab = function (t, x) { return '<label><small>' + t + '</small>' + x + '</label>'; };
-    var h = '<div class="mform"><div class="mbar"><b>' + (ext ? '조우에 올린 몬스터 고치기' : m.id && !m._pack ? '몬스터 고치기' : '새 몬스터') + '</b><span class="sp"></span><button data-mact="save">저장</button><button class="ghost" data-mact="cancel">취소</button></div>';
-    h += '<div class="mf-img"><div class="mf-imgbox' + (m.img ? '' : ' none') + '" id="monImgBox" title="그림 파일을 여기로 끌어다 놓아도 돼요">' + (m.img ? '<img src="' + esc(m.img) + '" alt="">' : '<span>그림</span>') + '</div><div><button class="mini" data-mact="img">그림 넣기</button> ' + (m.img ? '<button class="mini ghost" data-mact="imgdel">빼기</button>' : '') + '<p class="hint">토큰과 스탯 블록, 조우 판에 쓰여요. 가운데를 정사각형으로 잘라 256px 로 줄여요.</p><input type="file" id="monImgFile" accept="image/*" hidden></div></div>';
+    var h = '<div class="mform"><div class="mbar"><b>' + (ext ? '조우에 올린 몬스터 고치기' : m.id && !m._pack ? '몬스터 고치기' : '새 몬스터') + '</b><span class="sp"></span><button data-mact="save">저장</button><button class="ghost" data-mact="cancel">취소</button></div><div class="mf-cols"><div class="mf-main">';
+    h += '<div class="mf-img"><div class="mf-imgbox' + (m.img ? '' : ' none') + '" id="monImgBox" data-mact="img" title="눌러서 그림 고르기 · 파일을 여기로 끌어다 놓아도 돼요">' + (m.img ? '<img src="' + esc(m.img) + '" alt="">' : '<span>그림</span>') + '</div><div><button class="mini" data-mact="img">그림 넣기</button> <button class="mini ghost" data-mact="imgurl" title="그림 주소(https://…)를 적어 넣어요">주소로 넣기</button> ' + (m.img ? '<button class="mini ghost" data-mact="imgdel">빼기</button>' : '') + '<p class="hint">파일을 끌어다 놓거나, 복사한 그림을 <b>Ctrl+V</b> 로 붙여 넣어도 돼요. 넣을 때 토큰으로 쓸 곳을 맞출 수 있어요.</p><input type="file" id="monImgFile" accept="image/*" hidden></div></div>';
     h += '<div class="mf-g">' + lab('이름', inp('n', m.n, '100%')) + lab('레벨', '<input type="number" min="1" max="35" data-mf="lv" value="' + esc(m.lv) + '" style="width:64px">') +
       lab('역할', selc('role', m.role === 'Minion' ? (m.role2 || 'Skirmisher') : m.role, ROLES.map(function (x) { return [x, ROLE_KO[x] + ' ' + x]; }))) + lab('등급', selc('tier', m.tier, TIERS.map(function (x) { return [x, TIER_KO[x]]; }))) +
       '<label class="chk"><input type="checkbox" data-mf="leader"' + (m.leader ? ' checked' : '') + '> 지휘(Leader)</label></div>';
@@ -194,21 +219,102 @@
     h += '<div class="mf-g">' + lab('면역', inp('immune', m.immune, '100%')) + lab('저항', inp('resist', m.resist, '100%', '불 10')) + lab('취약', inp('vuln', m.vuln, '100%')) + '</div>';
     h += '<div class="mf-g n">' + [['근력', 'str'], ['건강', 'con'], ['민첩', 'dex'], ['지능', 'int'], ['지혜', 'wis'], ['매력', 'cha']].map(function (a) { return lab(a[0], inp(a[1], m[a[1]])); }).join('') + '</div>';
     h += '<div class="mf-g">' + lab('성향', inp('align', m.align, '100%')) + lab('언어', inp('lang', m.lang, '100%')) + lab('기술', inp('skills', m.skills, '100%')) + lab('장비', inp('eq', m.eq, '100%')) + '</div>';
-    h += '<div class="mf-ph"><b>파워 · 특성</b><span class="sp"></span><button class="mini" data-madd="m">+ 기본 공격</button><button class="mini" data-madd="r">+ 원거리</button><button class="mini" data-madd="lim">+ 조우 일격</button><button class="mini" data-madd="C">+ 근거리</button><button class="mini" data-madd="A">+ 범위</button><button class="mini ghost" data-madd="trait">+ 특성</button><button class="mini ghost" data-madd="aura">+ 오라</button></div>';
+    h += '<div class="mf-ph"><b>파워 · 특성</b>' + ((m.pw || []).length > 1 ? '<button class="mini ghost" data-mact="foldall" title="파워 칸을 모두 접거나 펴요">' + (m.pw.every(function (p) { return p._fold; }) ? '모두 펴기' : '모두 접기') + '</button>' : '') + '<span class="sp"></span><button class="mini" data-madd="m">+ 기본 공격</button><button class="mini" data-madd="r">+ 원거리</button><button class="mini" data-madd="lim">+ 조우 일격</button><button class="mini" data-madd="C">+ 근거리</button><button class="mini" data-madd="A">+ 범위</button><button class="mini ghost" data-madd="trait">+ 특성</button><button class="mini ghost" data-madd="aura">+ 오라</button></div>' + D4EMonPw.presetBar() + borrowBox();
     h += (m.pw || []).map(function (p, i) { return pwCard(m, p, i); }).join('') || '<p class="hint">위 단추로 공격이나 특성을 넣어 주세요. 명중과 피해는 표준 수치로 미리 채워져요.</p>';
     h += '<datalist id="mfKw">' + ['무기', '도구', '화염', '냉기', '전기', '천둥', '산성', '독성', '사령', '광휘', '염동', '역장', '공포', '매혹', '환영', '순간이동', '치유', '변신', '질병', '영역', '집중', '주시'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist><datalist id="mfTg">' + ['한 개체', '적 한 명', '한 개체 또는 두 개체', '범위 내 모든 개체', '범위 내 모든 적', '멍해진 개체 하나'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist>';
-    h += lab('메모 (GM만 보는 전술 · 설명)', '<textarea data-mf="note" rows="2">' + esc(m.note || '') + '</textarea>') + '<div class="mf-prev"><small>미리 보기</small>' + block(m) + '</div></div>';
+    h += lab('메모 (GM만 보는 전술 · 설명)', '<textarea data-mf="note" rows="2">' + esc(m.note || '') + '</textarea>') + '</div><div class="mf-prev"><small>미리 보기</small>' + block(m) + '</div></div></div>';
     return h; }
   function readForm() { var m = editing, box = $(ext ? ext.box : 'monView'); if (!m || !box) return;
     box.querySelectorAll('[data-mf]').forEach(function (x) { var k = x.getAttribute('data-mf'); if (k.indexOf('pw.') === 0 || k.indexOf('px.') === 0) { var row = x.closest('[data-pi]'), p = m.pw[+row.getAttribute('data-pi')], kk = k.slice(3); if (!p) return; if (k.charAt(1) === 'x') { if (!p._x) return; if (kk === '_tg') { if (x.value !== '__') p._x.target = x.value; } else p._x[kk] = x.value; } else if (kk === 'actsel') { if (x.value !== '__') p.act = x.value; } else if (kk === 'usesel') { if (x.value !== '__') p.use = x.value; } else if (kk === 'aur') p.use = '오라 ' + Math.max(1, +x.value || 1); else p[kk] = x.value; return; }
       if (k === 'leader') m.leader = x.checked; else if (k === 'lv') m.lv = Math.max(1, Math.min(35, +x.value || 1)); else m[k] = x.value; });
     (m.pw || []).forEach(function (p) { if (p._x) { var X = p._x; if (X._rt && X._rt !== 'txt') { var dv = (rgForm(X._rt) || [])[3] || []; X.range = rgText(X._rt, X._ra || dv[0], X._rb || dv[1]); } if (String(p._x.bonus || '').trim() !== '' || p._x.dice) p._x.noatk = false; p.t = pwJoin(p._x); } });
     if (m.tier === 'Minion') { m.role2 = m.role === 'Minion' ? m.role2 : m.role; } }
-  /* 몬스터 그림: 가운데를 정사각형으로 잘라 256px, 되도록 작게(공유 DB에 들어가므로) */
-  function readImg(file) { return new Promise(function (ok, no) { if (!file || (!/^image\//.test(file.type || '') && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name || ''))) return no(new Error('그림 파일이 아니에요.')); var fr = new FileReader(); fr.onerror = function () { no(new Error('파일을 읽지 못했어요.')); };
-      fr.onload = function () { var im = new Image(); im.onerror = function () { no(new Error('그림을 읽지 못했어요.')); }; im.onload = function () { var sz = Math.min(im.width, im.height), cv = document.createElement('canvas'); cv.width = cv.height = 256; var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
-          x.drawImage(im, (im.width - sz) / 2, im.height > im.width ? 0 : (im.height - sz) / 2, sz, sz, 0, 0, 256, 256); var u = cv.toDataURL('image/webp', 0.86); if (u.indexOf('data:image/webp') !== 0) u = cv.toDataURL('image/jpeg', 0.86); ok(u); }; im.src = fr.result; }; fr.readAsDataURL(file); }); }
-  function setImg(file) { if (!editing) return; readForm(); readImg(file).then(function (u) { editing.img = u; renderView(); }, function (e) { alert(e.message); }); }
+  /* 몬스터 그림: 정사각형 256px, 되도록 작게(공유 DB에 들어가므로).
+   * 12-08 망령 「이미지 넣기도 쉬웠으면」: 자를 곳을 고르는 창(js/imgcrop.js)을 거친다. auto 면 묻지 않고 가운데(세로로 길면 위쪽)를 자른다 — 토큰 파일을 불러올 때 */
+  function loadImg(file) {
+    return new Promise(function (ok, no) {
+      if (!file || (!/^image\//.test(file.type || '') && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name || ''))) return no(new Error('그림 파일이 아니에요.'));
+      var fr = new FileReader();
+      fr.onerror = function () { no(new Error('파일을 읽지 못했어요.')); };
+      fr.onload = function () {
+        var im = new Image();
+        im.onerror = function () { no(new Error('그림을 읽지 못했어요.')); };
+        im.onload = function () { ok(im); };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function cropAuto(im) {
+    var sz = Math.min(im.width, im.height), cv = document.createElement('canvas'), x = cv.getContext('2d');
+    cv.width = cv.height = 256;
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, 256, 256);
+    x.drawImage(im, (im.width - sz) / 2, im.height > im.width ? 0 : (im.height - sz) / 2, sz, sz, 0, 0, 256, 256);
+    var u = cv.toDataURL('image/webp', 0.86);
+    return u.indexOf('data:image/webp') === 0 ? u : cv.toDataURL('image/jpeg', 0.86);
+  }
+  function readImg(file, auto) {
+    return loadImg(file).then(function (im) {
+      if (auto || !window.D4ECrop) return cropAuto(im);
+      return D4ECrop.open(im).then(function (u) {
+        if (u) return u;
+        var e = new Error('');
+        e.cancel = true;
+        throw e;
+      });
+    });
+  }
+  /* 그림 넣기를 그만둔 것(자르기 창 취소)은 알리지 않는다 */
+  function imgFail(e) {
+    if (e && !e.cancel) alert(e.message);
+  }
+  var IMG_BLOCKED = '그 사이트가 그림을 바로 가져가지 못하게 막아 두었어요. 그림을 복사해서 Ctrl+V 로 붙여 넣거나, 저장한 파일을 끌어다 놓아 주세요.';
+  function urlImg(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('x');
+      return r.blob();
+    }).then(function (b) {
+      if (!/^image\//.test(b.type || '')) throw new Error('x');
+      return new File([b], 'drop', { type: b.type });
+    }).catch(function () {
+      throw new Error(IMG_BLOCKED);
+    }).then(function (f) {
+      return readImg(f);
+    });
+  }
+  /* 얻은 그림을 지금 보고 있는 몬스터에 넣는다: 고치는 중이면 그 몬스터, 아니면 목록에서 고른 몬스터(자료집이면 사본을 연다) */
+  async function giveImg(u) {
+    if (editing) { editing.img = u; renderView(); return; }
+    var m = sel && byId(sel);
+    if (!m) { note('그림을 넣을 몬스터를 먼저 골라 주세요.'); return; }
+    if (m._pack) { startBase(m); editing.img = u; renderView(); note('자료집 몬스터는 고칠 수 없어서, 그림을 넣은 사본을 열었어요. 「저장」을 누르면 만든 몬스터로 남아요.'); return; }
+    m.img = u;
+    try { await save(m); renderList(); renderView(); note('「' + m.n + '」에 그림을 넣었어요.'); } catch (e) { alert('저장하지 못했어요: ' + e.message); }
+  }
+  /* Ctrl+V: 복사한 그림(또는 그림 주소)을 붙여 넣는다. 조우 판을 보고 있으면 조우 판이 먼저 받는다 */
+  function clipImg(ev) {
+    var cd = ev.clipboardData, items = Array.prototype.slice.call((cd && cd.items) || []);
+    var it = items.filter(function (x) { return x.kind === 'file' && /^image\//.test(x.type); })[0];
+    if (it) return { file: it.getAsFile() };
+    var typing = /^(INPUT|TEXTAREA)$/.test((ev.target && ev.target.tagName) || ''), txt = cd ? String(cd.getData('text/plain') || '').trim() : '';
+    return !typing && /^https?:\/\/\S+$/i.test(txt) ? { url: txt } : null;
+  }
+  function wirePaste() {
+    document.addEventListener('paste', function (ev) {
+      var root = $('tab-mon');
+      if (!root || root.hidden || !gm() || document.querySelector('.crop-back')) return;
+      var got = clipImg(ev);
+      if (!got) return;
+      var inEnc = !editing && window.D4EEnc && D4EEnc.wantsImg && D4EEnc.wantsImg();
+      if (!editing && !inEnc && !(sel && byId(sel))) return;
+      ev.preventDefault();
+      if (editing) readForm();
+      var p = got.file ? readImg(got.file) : urlImg(got.url);
+      p.then(function (u) { return inEnc ? D4EEnc.giveImg(u) : giveImg(u); }).catch(imgFail);
+    });
+  }
+  function setImg(file) { if (!editing) return; readForm(); readImg(file).then(function (u) { editing.img = u; renderView(); }, imgFail); }
   function render() { var root = $('tab-mon'); if (!root) return; if (window.D4EEnc) D4EEnc.sync();
     if (!gm()) { $('monBody').hidden = true; note('몬스터 탭은 GM 서명으로 들어왔을 때 쓸 수 있어요.'); return; }
     $('monBody').hidden = false; note('');
@@ -217,8 +323,10 @@
   function wire() { var root = $('tab-mon'); if (!root || root._w) return; root._w = 1;
     root.addEventListener('input', function (ev) { var t = ev.target;
       if (t.id === 'monQ') { F.q = t.value; renderList(); } else if (t.id === 'monLo') { F.lo = t.value; renderList(); } else if (t.id === 'monHi') { F.hi = t.value; renderList(); }
+      else if (t.id === 'pwBorrowQ') { borrow.q = t.value; var bl = $('pwBorrowList'); if (bl) bl.innerHTML = borrowFind(); }
       else if (t.closest('.mform') && editing) { readForm(); var pv = root.querySelector('.mf-prev'); if (pv) pv.innerHTML = '<small>미리 보기</small>' + block(editing); } });
     root.addEventListener('change', function (ev) { var t = ev.target;
+      if (t.id === 'pwBorrowFit') { borrow.fit = t.checked; return; }
       if (t.id === 'monRole') { F.role = t.value; renderList(); } else if (t.id === 'monSrc') { F.src = t.value; renderList(); } else if (t.id === 'monKind') { F.kind = t.value; renderList(); }
       else if (t.id === 'monImgFile') { setImg(t.files && t.files[0]); t.value = ''; }
       else if (t.id === 'monTokFile') { var fl = Array.prototype.slice.call(t.files || []); t.value = ''; importFiles(fl); }
@@ -239,22 +347,31 @@
       if (row && !editing) { sel = row.getAttribute('data-mid'); renderList(); renderView(); return; }
       if (row && editing) { if (confirm('고치던 것을 버리고 다른 몬스터를 볼까요?')) { editing = null; sel = row.getAttribute('data-mid'); renderList(); renderView(); } return; }
       if (add && editing) { readForm(); var k = add.getAttribute('data-madd'); editing.pw.push(k === 'trait' ? { n: '', k: '', act: '', use: '', kw: '', t: '' } : k === 'aura' ? { n: '', k: 'aura', act: '', use: '오라 1', kw: '', t: '' } : atkTpl(editing, k)); renderView(); return; }
+      var pre = t.closest('[data-mpre]'), chip = t.closest('[data-mchip]'), bor = t.closest('[data-mborrow]'), fold = t.closest('[data-mpfold]'), half = t.closest('[data-mphalf]');
+      if (pre && editing) { readForm(); var made = D4EMonPw.make(pre.getAttribute('data-mpre'), editing, math(editing.lv, roleOf(editing), editing.tier), dice); if (made) editing.pw.push(made); renderView(); return; }
+      if (chip && editing) { readForm(); var ck = chip.getAttribute('data-mchip').split(':'), cq = editing.pw[+ck[0]]; if (cq && cq._x) { cq._x.hit = D4EMonPw.addHit(cq._x.hit, ck[1], cq._x._dur, editing.lv); cq.t = pwJoin(cq._x); } renderView(); return; }
+      if (half && editing) { readForm(); var hq = editing.pw[+half.getAttribute('data-mphalf')]; if (hq && hq._x) { hq._x.miss = '절반 피해'; hq.t = pwJoin(hq._x); } renderView(); return; }
+      if (bor && editing) { readForm(); borrowTake(+bor.getAttribute('data-mborrow')); renderView(); return; }
+      if (fold && editing && !t.closest('select,input')) { readForm(); var fq = editing.pw[+fold.getAttribute('data-mpfold')]; if (fq) { if (fq._fold) delete fq._fold; else fq._fold = 1; } renderView(); return; }
       var pd = t.closest('[data-mpdel]'), pu = t.closest('[data-mpup]');
       if (pd && editing) { readForm(); editing.pw.splice(+pd.getAttribute('data-mpdel'), 1); renderView(); return; }
       var px = t.closest('[data-mpdn],[data-mpcp],[data-mpstd],[data-mpsplit],[data-mptext],[data-mpmore]');
       if (px && editing) { readForm(); var ds = px.dataset, pi = +(ds.mpdn || ds.mpcp || ds.mpstd || ds.mpsplit || ds.mptext || ds.mpmore), P = editing.pw, q = P[pi]; if (!q) return;
         if ('mpdn' in ds) { if (pi < P.length - 1) { P[pi] = P[pi + 1]; P[pi + 1] = q; } } else if ('mpcp' in ds) { var cp = JSON.parse(JSON.stringify(q)); cp.n = (cp.n || '') + ' 2'; P.splice(pi + 1, 0, cp); }
-        else if ('mpstd' in ds) { pwStd(editing, q); q.t = pwJoin(q._x); } else if ('mpsplit' in ds) { delete q._raw; q._x = pwSplit(q); q.t = pwJoin(q._x); } else if ('mptext' in ds) { delete q._x; q._raw = 1; } else if ('mpmore' in ds) q._more = 1;
+        else if ('mpstd' in ds) { pwStd(editing, q, +ds.mul || 1); q.t = pwJoin(q._x); } else if ('mpsplit' in ds) { delete q._raw; q._x = pwSplit(q); q.t = pwJoin(q._x); } else if ('mptext' in ds) { delete q._x; q._raw = 1; } else if ('mpmore' in ds) q._more = 1;
         renderView(); return; }
       if (pu && editing) { readForm(); var i = +pu.getAttribute('data-mpup'); if (i > 0) { var x = editing.pw[i]; editing.pw[i] = editing.pw[i - 1]; editing.pw[i - 1] = x; } renderView(); return; }
       if (!act) return; var a = act.getAttribute('data-mact'), m = sel && byId(sel);
       if ((a === 'vtr' || a === 'vor') && m) { if (a === 'vor') orig[m.id] = 1; else delete orig[m.id]; renderView(); }
       else if (a === 'tok' && m) { act.disabled = true; try { var mx = shown(m); await saveMonToken(mx); var td = monTokenData(mx); note('「' + m.n + '」 토큰을 받았어요. 공격 버튼 ' + td.attacks + '개, 그 밖 버튼 ' + (td.macros.length - td.attacks * 2) + '개가 들어 있어요.'); } catch (e) { alert('토큰을 만들지 못했어요: ' + e.message); } act.disabled = false; }
-      else if (a === 'edit' && m) { editing = JSON.parse(JSON.stringify(m)); renderView(); }
-      else if (a === 'base' && m) { startBase(m); renderView(); }
+      else if (a === 'edit' && m) { editing = JSON.parse(JSON.stringify(m)); foldInit(editing); renderView(); }
+      else if (a === 'base' && m) { startBase(m); foldInit(editing); renderView(); }
       else if (a === 'del' && m) { if (!confirm('「' + m.n + '」을(를) 지울까요? 되돌릴 수 없어요.')) return; try { await D4EShare.del(m.id, KIND); mine = mine.filter(function (x) { return x.id !== m.id; }); sel = null; renderList(); renderView(); } catch (e) { alert('지우지 못했어요: ' + e.message); } }
+      else if (a === 'borrow' && editing) { readForm(); borrow.open = !borrow.open; borrowIndex = null; renderView(); var bq = $('pwBorrowQ'); if (bq) bq.focus(); }
+      else if (a === 'foldall' && editing) { readForm(); var allFold = editing.pw.every(function (p) { return p._fold; }); editing.pw.forEach(function (p) { if (allFold) delete p._fold; else p._fold = 1; }); renderView(); }
       else if (a === 'fill' && editing) { readForm(); fill(editing, true); renderView(); }
       else if (a === 'img' && editing) { $('monImgFile').click(); }
+      else if (a === 'imgurl' && editing) { var iu = prompt('그림 주소를 적어 주세요 (https://…)', ''); if (iu && iu.trim()) { readForm(); urlImg(iu.trim()).then(giveImg, imgFail); } }
       else if (a === 'imgdel' && editing) { readForm(); delete editing.img; renderView(); }
       else if (a === 'cancel' && ext) { var cb0 = ext.cb; editEnd(); cb0(null); }
       else if (a === 'save' && editing && ext) { readForm(); if (!String(editing.n || '').trim()) { alert('이름을 적어 주세요.'); return; } var res = clean(editing), cb1 = ext.cb; delete res.id; editEnd(); cb1(res); }
@@ -337,7 +454,7 @@
   function dropImg(ev) { var dt = ev.dataTransfer, f = dt && dt.files && Array.prototype.filter.call(dt.files, function (x) { return /^image\//.test(x.type || '') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(x.name || ''); })[0]; if (f) return readImg(f);
     var url = '', html = dt ? dt.getData('text/html') : '', mm = /<img[^>]+src=["']([^"']+)["']/i.exec(html || ''); if (mm) url = mm[1].replace(/&amp;/g, '&'); if (!url && dt) url = (dt.getData('text/uri-list') || '').split(/\r?\n/).filter(function (x) { return x && x.charAt(0) !== '#'; })[0] || '';
     if (!url) return Promise.reject(new Error('그림 파일이 아니에요.'));
-    return fetch(url).then(function (r) { if (!r.ok) throw new Error('x'); return r.blob(); }).then(function (b) { if (!/^image\//.test(b.type || '')) throw new Error('x'); return readImg(new File([b], 'drop', { type: b.type })); }).catch(function () { throw new Error('그 사이트가 그림을 바로 가져가지 못하게 막아 두었어요. 그림을 컴퓨터에 저장한 뒤 그 파일을 끌어다 놓아 주세요.'); }); }
+    return urlImg(url); }
   function startBase(m) { editing = JSON.parse(JSON.stringify(clean(shown(m)))); editing.id = ''; delete editing.q; delete editing.src; delete editing.n_en; editing.ko = 1; editing.base = m.n; if (m.role === 'Minion') { editing.tier = 'Minion'; editing.role = 'Skirmisher'; } }
   /* 맵툴 토큰(.rptok) · 맵(.rpmap) 파일을 「만든 것」 몬스터로 불러와 공유 DB에 저장 */
   async function importFiles(files) { var I = window.D4EMonIn, L = (files || []).filter(function (f) { return I && (I.isTok(f) || I.isMap(f)); }); if (!L.length) return false;
@@ -356,11 +473,8 @@
     root.addEventListener('dragover', function (ev) { var z = zone(ev); if (!z || !dragOk(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; z.classList.add('imgdrop'); });
     root.addEventListener('dragleave', function (ev) { var z = ev.target.closest && (ev.target.closest('.mform') || ev.target.closest('#monView')); if (z && !z.contains(ev.relatedTarget)) z.classList.remove('imgdrop'); });
     root.addEventListener('drop', function (ev) { var z = zone(ev); if (!z || !dragOk(ev)) return; ev.preventDefault(); root.querySelectorAll('.imgdrop').forEach(function (x) { x.classList.remove('imgdrop'); });
-      if (editing) readForm(); var m = !editing && byId(sel);
-      dropImg(ev).then(async function (u) {
-        if (editing) { editing.img = u; renderView(); return; }
-        if (!m) return;
-        if (m._pack) { startBase(m); editing.img = u; renderView(); note('자료집 몬스터는 고칠 수 없어서, 그림을 넣은 사본을 열었어요. 「저장」을 누르면 만든 몬스터로 남아요.'); return; }
-        m.img = u; try { await save(m); renderList(); renderView(); note('「' + m.n + '」에 그림을 넣었어요.'); } catch (e) { alert('저장하지 못했어요: ' + e.message); } }, function (e) { alert(e.message); }); }); }
-  window.D4EMon = { readImg: readImg, importFiles: importFiles, fill: function (m) { return fill(m, false); }, tokenPart: monTokenPart, tplVersion: function () { return (window.D4E_MONT || {}).version || ''; }, dragOk: dragOk, dropImg: dropImg, editIn: editIn, editEnd: editEnd, tokenBlob: monTokenBlob, download: download, fileName: fileName, shown: shown, clean: clean, load: function () { return loaded ? Promise.resolve() : load(); }, gm: gm, XP: XP, ROLE_COL: ROLE_COL, ROLE_KO: ROLE_KO, TIER_KO: TIER_KO, tokenData: monTokenData, tokenXml: monTokenXml, parsePw: parsePw, saveToken: saveMonToken, render: function () { wire(); wireDrop(); render(); }, math: math, dice: dice, block: block, all: all, byId: byId };
+      if (editing) readForm();
+      dropImg(ev).then(giveImg, imgFail); }); }
+  wirePaste();
+  window.D4EMon = { readImg: readImg, imgFail: imgFail, urlImg: urlImg, importFiles: importFiles, fill: function (m) { return fill(m, false); }, tokenPart: monTokenPart, tplVersion: function () { return (window.D4E_MONT || {}).version || ''; }, dragOk: dragOk, dropImg: dropImg, editIn: editIn, editEnd: editEnd, tokenBlob: monTokenBlob, download: download, fileName: fileName, shown: shown, clean: clean, load: function () { return loaded ? Promise.resolve() : load(); }, gm: gm, XP: XP, ROLE_COL: ROLE_COL, ROLE_KO: ROLE_KO, TIER_KO: TIER_KO, tokenData: monTokenData, tokenXml: monTokenXml, parsePw: parsePw, saveToken: saveMonToken, render: function () { wire(); wireDrop(); render(); }, math: math, dice: dice, block: block, all: all, byId: byId };
 })();

@@ -51,7 +51,7 @@
   async function assetAsFile(zip, hash, name) { var f = assetFile(zip, hash); if (!f) return null; var ext = (/\.(\w+)$/.exec(f.name) || [])[1].toLowerCase(), b = await f.async('blob'); return new File([b], (name || 'asset') + '.' + ext, { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) }); }
   /* .rptok → { m, x, y, size } (그림은 m.img 에 넣어 둠) */
   async function tokenFile(file) { var r = await unzip(file), o = token(r.xml); if (!o.m) throw new Error('토큰을 읽지 못했어요.');
-    var im = await assetAsFile(r.zip, o.img, 'tok'); if (im && !o.m.img) { try { o.m.img = await window.D4EMon.readImg(im); } catch (e) {} }
+    var im = await assetAsFile(r.zip, o.img, 'tok'); if (im && !o.m.img) { try { o.m.img = await window.D4EMon.readImg(im, true); } catch (e) {} }
     delete o.m.id; return o; }
   /* .rpmap → { name, cell, ox, oy, mapFile, mons: [몬스터], toks: [{ m: 몬스터 번호, x, y, s }] } — 같은 이름(번호 뗀)의 토큰은 한 몬스터로 묶는다 */
   async function mapFile(file) { var r = await unzip(file), x = r.xml, out = { name: String(file.name || '').replace(/\.rpmap$/i, ''), cell: +tag(/<grid[\s\S]*?<\/grid>/.exec(x) ? /<grid[\s\S]*?<\/grid>/.exec(x)[0] : '', 'size') || 50, ox: 0, oy: 0, mapFile: null, mons: [], toks: [] };
@@ -61,7 +61,7 @@
     if (tm) { var parts = tm[1].match(/<net\.rptools\.maptool\.model\.Token>[\s\S]*?<\/net\.rptools\.maptool\.model\.Token>/g) || [];
       for (var i = 0; i < parts.length; i++) { if (!/<propertyType>Monster<\/propertyType>/.test(parts[i]) || /<tokenType>PC<\/tokenType>/.test(parts[i])) continue; var o = token(parts[i]); if (!o.m) continue;
         var base = o.m.n.replace(/\s+\d+$/, ''), key = base + '|' + o.img + '|' + o.m.lv, mi = byKey[key];
-        if (mi == null) { o.m.n = base; delete o.m.id; var im = await assetAsFile(r.zip, o.img, 'tok'); if (im && !o.m.img) { try { o.m.img = await window.D4EMon.readImg(im); } catch (e) {} } mi = byKey[key] = out.mons.length; out.mons.push(o.m); }
+        if (mi == null) { o.m.n = base; delete o.m.id; var im = await assetAsFile(r.zip, o.img, 'tok'); if (im && !o.m.img) { try { o.m.img = await window.D4EMon.readImg(im, true); } catch (e) {} } mi = byKey[key] = out.mons.length; out.mons.push(o.m); }
         out.toks.push({ m: mi, x: Math.round((o.x - out.ox) / c), y: Math.round((o.y - out.oy) / c), s: o.size }); } }
     /* 맵툴 격자 밀기는 0~칸 크기 사이의 값. 토큰이 음수 자리면 판 안으로 끌어온다 */
     var minx = Math.min.apply(null, out.toks.map(function (t) { return t.x; }).concat([0])), miny = Math.min.apply(null, out.toks.map(function (t) { return t.y; }).concat([0]));

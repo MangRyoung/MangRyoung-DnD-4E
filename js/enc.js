@@ -17,7 +17,8 @@
   function sizeOf(m) { var t = String((m && m.type) || ''); return /Gargantuan|거대형/i.test(t) ? 4 : /Huge|초대형/i.test(t) ? 3 : /Large|대형/i.test(t) ? 2 : 1; }
   function xpOf(m) { return +String(m.xp || '').replace(/[^\d]/g, '') || 0; }
   /* 조우 XP 합계 · 조우 레벨(일행 인원으로 나눈 몫이 표준 몬스터 XP 의 어느 레벨에 닿는지) · 난이도 */
-  function budget() { var XP = M().XP, tot = enc.toks.reduce(function (a, t) { return a + xpOf(enc.mons[t.m] || {}); }, 0), n = Math.max(1, +enc.pn || 4), per = tot / n, lv = 0; for (var i = 1; i <= 30; i++) if (XP[i] <= per) lv = i;
+  function budget() { return budgetOf(enc); }
+  function budgetOf(enc) { var XP = M().XP, tot = enc.toks.reduce(function (a, t) { return a + xpOf(enc.mons[t.m] || {}); }, 0), n = Math.max(1, +enc.pn || 4), per = tot / n, lv = 0; for (var i = 1; i <= 30; i++) if (XP[i] <= per) lv = i;
     var d = lv - (+enc.plv || 1), lab = !tot ? '' : d <= -2 ? '쉬움' : d <= 1 ? '보통' : d <= 3 ? '어려움' : '매우 위험'; return { tot: tot, lv: lv, diff: d, lab: lab, target: (XP[Math.min(30, Math.max(1, +enc.plv || 1))] || 0) * n }; }
   function label(i) { var t = enc.toks[i], m = enc.mons[t.m] || {}, same = enc.toks.filter(function (x) { return x.m === t.m; }); return same.length > 1 ? m.n + ' ' + (same.indexOf(t) + 1) : m.n; }
   function pickDefault() { var l = +enc.plv || 1; pickLo = String(Math.max(1, l - 2)); pickHi = String(l + 4); pickAuto = true; }
@@ -99,7 +100,7 @@
   async function open(id) { var e = list.filter(function (x) { return x.id === id; })[0]; if (!e) return; enc = JSON.parse(JSON.stringify(e)); mapUrl = ''; mapDirty = false; selTok = -1; dirty = false; pickDefault(); render();
     if (enc.hasMap) { try { var r = await D4EShare.get(id, MAPKIND); if (r && r.data && r.data.img && enc && enc.id === id) { mapUrl = r.data.img; drawBoard(); fit(false); } } catch (er) { msg('맵 그림을 읽지 못했어요: ' + er.message); } } }
   async function save() { var me = (window.D4EApp && D4EApp.me()) || {}; if (!enc.id) enc.id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    enc.hasMap = !!mapUrl; enc.by = enc.by || me.name || ''; enc.at = Date.now(); var d = JSON.parse(JSON.stringify(enc));
+    enc.hasMap = !!mapUrl; enc.by = enc.by || me.name || ''; enc.at = Date.now(); try { enc.th = await makeThumb(); } catch (e) { delete enc.th; } var d = JSON.parse(JSON.stringify(enc));
     await D4EShare.put(enc.id, d, KIND); if (mapDirty) { if (mapUrl) await D4EShare.put(enc.id, { img: mapUrl, at: Date.now() }, MAPKIND); else await D4EShare.del(enc.id, MAPKIND).catch(function () {}); mapDirty = false; }
     var i = list.findIndex(function (x) { return x.id === enc.id; }); if (i >= 0) list[i] = d; else list.unshift(d); dirty = false; }
   /* 맵 그림: 긴 변 2000px 까지 줄여 JPEG 로(공유 DB에 넣을 크기) */
@@ -111,9 +112,9 @@
     root.querySelectorAll('[data-mview]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-mview') === view); });
     $('monListWrap').hidden = view !== 'list'; $('encWrap').hidden = view !== 'enc' || !gm; if (view === 'enc' && gm) { if (!loaded) { $('encBody').innerHTML = '<p class="hint">읽는 중이에요.</p>'; Promise.all([load(), M().load()]).then(render); } else render(); } }
   function render() { var box = $('encBody'); if (!box) return; if (monEdit) { monEdit = false; M().editEnd(); closeModal(); }
-    if (!enc) { box.innerHTML = '<div class="mbar"><button id="encNew">+ 새 조우</button><button id="encMapIn" class="ghost" title="맵툴 맵 파일(.rpmap)을 읽어 맵 · 격자 · 놓인 몬스터를 새 조우로 만들어요. 여기에 파일을 끌어다 놓아도 돼요">맵툴 맵 불러오기</button><input type="file" id="encMapInFile" accept=".rpmap" hidden><span class="hint" id="encMsg"></span></div>' + (list.length ? '<div class="enclist">' + list.map(function (e) { var n = (e.toks || []).length; return '<div class="encrow" data-eid="' + esc(e.id) + '"><b>' + esc(e.name || '이름 없음') + '</b><span>일행 ' + (e.pn || 4) + '명 · ' + (e.plv || 1) + '레벨 · 몬스터 ' + n + '마리' + (e.hasMap ? ' · 맵 있음' : '') + (e.by ? ' · ' + esc(e.by) : '') + '</span></div>'; }).join('') + '</div>' : '<p class="hint">아직 저장한 조우가 없어요. 「+ 새 조우」로 시작해 보세요.</p>'); return; }
+    if (!enc) { box.innerHTML = '<div class="mbar"><button id="encNew">+ 새 조우</button><button id="encMapIn" class="ghost" title="맵툴 맵 파일(.rpmap)을 읽어 맵 · 격자 · 놓인 몬스터를 새 조우로 만들어요. 여기에 파일을 끌어다 놓아도 돼요">맵툴 맵 불러오기</button><input type="file" id="encMapInFile" accept=".rpmap" hidden><span class="hint" id="encMsg"></span></div>' + listHtml(); return; }
     var h = '<div class="mbar"><button class="ghost" id="encBack">← 목록</button><input type="text" id="encName" value="' + esc(enc.name) + '" placeholder="조우 이름"><label>일행 <input type="number" id="encPn" min="1" max="10" value="' + esc(enc.pn) + '">명</label><label><input type="number" id="encPlv" min="1" max="30" value="' + esc(enc.plv) + '">레벨</label>' +
-      '<span class="sp"></span><button id="encSave"' + (dirty ? ' class="need"' : '') + '>저장</button><button id="encMapOut" title="맵 그림 · 격자 · 놓은 자리 그대로 맵툴 맵 파일(.rpmap)로 받아요. 맵툴에서 「맵 → 맵 가져오기」로 열어요">맵툴 맵 받기</button><button class="ghost" id="encPcAdd" title="지금 보고 있는 팀의 시트를 PC 토큰으로 판에 올려요. 맵 파일로 받을 때 파워와 구문이 든 진짜 PC 토큰이 그 자리에 들어가요">일행 배치</button>' + ((enc.pcs || []).length ? '<button class="ghost" id="encPcClr">일행 빼기</button>' : '') + '<button class="ghost" id="encTok" title="올린 몬스터를 맵툴 토큰(.rptok) 묶음으로 받아요">토큰 묶음 받기</button><button class="ghost" id="encTokIn" title="맵툴 토큰(.rptok)을 이 조우에 올려요. 맵 파일(.rpmap)이면 새 조우로 열어요. 판 위에 끌어다 놓아도 돼요">토큰 불러오기</button><input type="file" id="encTokInFile" accept=".rptok,.rpmap" multiple hidden>' + (enc.id ? '<button class="ghost" id="encDel">지우기</button>' : '') + '</div>' +
+      '<span class="sp"></span><button id="encSave"' + (dirty ? ' class="need"' : '') + '>저장</button><button id="encMapOut" title="맵 그림 · 격자 · 놓은 자리 그대로 맵툴 맵 파일(.rpmap)로 받아요. 맵툴에서 「맵 → 맵 가져오기」로 열어요">맵툴 맵 받기</button><button class="ghost" id="encPcAdd" title="지금 보고 있는 팀의 시트를 PC 토큰으로 판에 올려요. 맵 파일로 받을 때 파워와 구문이 든 진짜 PC 토큰이 그 자리에 들어가요">일행 배치</button>' + ((enc.pcs || []).length ? '<button class="ghost" id="encPcClr">일행 빼기</button>' : '') + '<button class="ghost" id="encTok" title="올린 몬스터를 맵툴 토큰(.rptok) 묶음으로 받아요">토큰 묶음 받기</button><button class="ghost" id="encTokIn" title="맵툴 토큰(.rptok)을 이 조우에 올려요. 맵 파일(.rpmap)이면 새 조우로 열어요. 판 위에 끌어다 놓아도 돼요">토큰 불러오기</button><input type="file" id="encTokInFile" accept=".rptok,.rpmap" multiple hidden>' + (enc.id ? '<button class="ghost" id="encDup" title="이 조우를 그대로 베껴 새 조우를 만들어요(맵 · 배치 포함). 저장을 눌러야 남아요">복사해서 새로</button><button class="ghost" id="encDel">지우기</button>' : '') + '<input type="file" id="encTokImgFile" accept="image/*" hidden></div>' +
       '<div id="encXp" class="encxp"></div><p class="hint" id="encMsg"></p>' +
       '<div class="encgrid"><div class="encside"><div class="encmap"><b>맵</b><button class="mini" id="encMapPick">그림 올리기</button>' + '<button class="mini ghost" id="encMapDel">빼기</button><input type="file" id="encMapFile" accept="image/*" hidden>' +
       '<label>한 칸 <input type="number" id="encCell" min="8" max="400" value="' + esc(enc.cell) + '">px</label><label>가로 밀기 <input type="number" id="encOx" value="' + esc(enc.ox) + '"></label><label>세로 밀기 <input type="number" id="encOy" value="' + esc(enc.oy) + '"></label>' +
@@ -122,12 +123,12 @@
       '<div class="encadd"><div id="encTpl" class="enctpl"></div><b>몬스터 올리기</b> <span class="hint" id="encPickN"></span><input type="text" id="encQ" placeholder="이름 검색 (비워 두면 목록)" value="' + esc(pickQ) + '">' +
       '<div class="encfil"><label>레벨 <input type="number" id="encLo" min="1" max="35" placeholder="부터" value="' + esc(pickLo) + '">~<input type="number" id="encHi" min="1" max="35" placeholder="까지" value="' + esc(pickHi) + '"></label>' +
       '<select id="encRole">' + [['', '역할 전체'], ['Skirmisher', '척후'], ['Brute', '맹수'], ['Soldier', '병사'], ['Lurker', '잠복'], ['Controller', '제어'], ['Artillery', '포격'], ['Minion', '졸개'], ['Elite', '정예'], ['Solo', '단독']].concat(pickRole.indexOf('|') >= 0 ? [[pickRole, pickRole.split('|').map(function (x) { return RK[x] || x; }).join(' · ')]] : []).map(function (o) { return '<option value="' + o[0] + '"' + (pickRole === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
-      '<select id="encSrc">' + [['', '전체'], ['mine', '만든 것'], ['pack', '자료집']].map(function (o) { return '<option value="' + o[0] + '"' + (pickSrc === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div><div id="encPick" class="encpick"></div></div><div id="encRoster" class="encroster"></div><div id="encSel"></div></div>' +
-      '<div class="encmain"><div class="enczoom"><button class="mini ghost" id="encWide" title="판 아래 칸(맵 설정 · 몬스터 올리기 · 올린 몬스터)을 접거나 펴요">' + (wide ? '아래 칸 펴기' : '아래 칸 접기') + '</button><span class="sp"></span><button class="mini ghost" id="encZo" title="작게">−</button><input type="range" id="encZoom" min="0.1" max="3" step="0.05" value="' + zoom + '"><button class="mini ghost" id="encZi" title="크게">+</button><b id="encZv"></b><button class="mini ghost" id="encFit" title="판 너비에 맞추기">너비 맞춤</button><button class="mini ghost" id="encFitAll" title="맵 전체가 한눈에 보이게">전체 보기</button><button class="mini ghost" id="encZ1" title="원래 크기">100%</button></div>' +
-      '<div class="encboardwrap"><div id="encBoard" class="encboard"></div></div><p class="hint">판 위에서 휠을 굴리면 마우스 자리를 기준으로 커지고 작아져요. 빈 곳을 잡고 끌면 보는 곳이 움직여요. Shift + 휠은 페이지 스크롤이에요.</p></div></div>';
+      '<select id="encSrc">' + [['', '전체'], ['mine', '만든 것'], ['pack', '자료집']].map(function (o) { return '<option value="' + o[0] + '"' + (pickSrc === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div><div id="encPick" class="encpick"></div><p class="hint encpickhint">누르면 빈칸에 올라가고, 판 위로 끌어다 놓으면 그 칸에 올라가요.</p></div><div id="encRoster" class="encroster"></div>' + noteHtml() + '<div id="encSel"></div></div>' +
+      '<div class="encmain"><div class="enczoom"><button class="mini ghost" id="encWide" title="맵 설정 · 몬스터 올리기 · 올린 몬스터 칸을 접어 판을 넓게 보거나 다시 펴요">' + (wide ? '칸 펴기' : '칸 접기') + '</button><span class="sp"></span><button class="mini ghost" id="encZo" title="작게">−</button><input type="range" id="encZoom" min="0.1" max="3" step="0.05" value="' + zoom + '"><button class="mini ghost" id="encZi" title="크게">+</button><b id="encZv"></b><button class="mini ghost" id="encFit" title="판 너비에 맞추기">너비 맞춤</button><button class="mini ghost" id="encFitAll" title="맵 전체가 한눈에 보이게">전체 보기</button><button class="mini ghost" id="encZ1" title="원래 크기">100%</button></div>' +
+      '<div class="encboardwrap"><div id="encBoard" class="encboard"></div></div><p class="hint">휠 = 확대 · 축소, 빈 곳 끌기 = 보는 곳 옮기기, Shift + 휠 = 페이지 스크롤. 토큰을 고른 뒤 방향키 = 한 칸 옮기기, Delete = 빼기, + = 한 마리 더, Ctrl+V = 복사한 그림 넣기.</p></div></div>';
     box.innerHTML = h; var gr = box.querySelector('.encgrid'); if (gr) gr.classList.toggle('wide', wide); drawXp(); drawTpl(); drawPick(); drawRoster(); drawBoard(); drawSel(); }
   function drawXp() { var b = budget(), box = $('encXp'); if (!box) return; box.innerHTML = '<span><small>XP 합계</small><b>' + b.tot.toLocaleString() + '</b></span><span><small>기준 (일행 레벨 × 인원)</small><b>' + b.target.toLocaleString() + '</b></span><span><small>조우 레벨</small><b>' + (b.lv || '-') + '</b></span>' +
-      (b.lab ? '<span class="d' + (b.diff <= -2 ? ' easy' : b.diff <= 1 ? ' std' : b.diff <= 3 ? ' hard' : ' dead') + '"><small>난이도</small><b>' + b.lab + ' (' + (b.diff >= 0 ? '+' : '') + b.diff + ')</b></span>' : '') + '<span><small>몬스터</small><b>' + enc.toks.length + '마리</b></span>'; }
+      (b.lab ? '<span class="d' + (b.diff <= -2 ? ' easy' : b.diff <= 1 ? ' std' : b.diff <= 3 ? ' hard' : ' dead') + '"><small>난이도</small><b>' + b.lab + ' (' + (b.diff >= 0 ? '+' : '') + b.diff + ')</b></span>' : '') + '<span><small>몬스터</small><b>' + enc.toks.length + '마리</b></span>' + xpExtra(b); }
   function drawPick() { var box = $('encPick'); if (!box) return; var q = pickQ.trim().toLowerCase(), all = M().all(), L = [], MAXP = 150;
     for (var i = 0; i < all.length; i++) { var m = all[i]; if (pickSrc === 'mine' && m._pack) continue; if (pickSrc === 'pack' && !m._pack) continue;
       if (!q) { if (pickLo && +m.lv < +pickLo) continue; if (pickHi && +m.lv > +pickHi) continue; } /* 이름으로 찾을 때는 레벨 범위를 보지 않는다 */
@@ -135,7 +136,7 @@
       var s = M().shown(m); if (q && (m.n + ' ' + s.n).toLowerCase().indexOf(q) < 0) continue; L.push([m, s]); }
     L.sort(function (a, b) { return (+a[0].lv - +b[0].lv) || (a[1].n < b[1].n ? -1 : 1); });
     var nn = $('encPickN'); if (nn) nn.textContent = L.length + '마리' + (L.length > MAXP ? ' · 앞의 ' + MAXP + '마리만' : '') + (q && (pickLo || pickHi) ? ' · 이름 검색은 모든 레벨에서' : '');
-    box.innerHTML = L.length ? L.slice(0, MAXP).map(function (x) { var s = x[1]; return '<div class="mrow r-' + esc(String(s.role || '').toLowerCase()) + '" data-addm="' + esc(x[0].id) + '" title="눌러서 판에 올리기"><i>' + (s.lv || 1) + '</i><b>' + esc(s.n) + '</b><span>' + (s.tier && s.tier !== 'Standard' ? M().TIER_KO[s.tier] + ' ' : '') + (s.role === 'Minion' ? '' : (M().ROLE_KO[s.role] || '')) + ' · ' + xpOf(s).toLocaleString() + '</span></div>'; }).join('') : '<p class="hint">' + (all.length ? '조건에 맞는 몬스터가 없어요. 레벨 범위를 넓혀 보세요.' : '아직 몬스터가 없어요. 「몬스터 목록」에서 만들거나 자료집을 불러와 주세요.') + '</p>'; }
+    box.innerHTML = L.length ? L.slice(0, MAXP).map(function (x) { var s = x[1]; return '<div class="mrow r-' + esc(String(s.role || '').toLowerCase()) + '" data-addm="' + esc(x[0].id) + '" title="눌러서 올리기 · 판으로 끌어다 놓기"><i>' + (s.lv || 1) + '</i>' + (x[0].img ? '<img class="mrow-img" src="' + esc(x[0].img) + '" alt="" draggable="false">' : '') + '<b>' + esc(s.n) + '</b><span>' + (s.tier && s.tier !== 'Standard' ? M().TIER_KO[s.tier] + ' ' : '') + (s.role === 'Minion' ? '' : (M().ROLE_KO[s.role] || '')) + ' · ' + xpOf(s).toLocaleString() + '</span></div>'; }).join('') : '<p class="hint">' + (all.length ? '조건에 맞는 몬스터가 없어요. 레벨 범위를 넓혀 보세요.' : '아직 몬스터가 없어요. 「몬스터 목록」에서 만들거나 자료집을 불러와 주세요.') + '</p>'; }
   function drawRoster() { var box = $('encRoster'); if (!box) return; var cnt = {}; enc.toks.forEach(function (t) { cnt[t.m] = (cnt[t.m] || 0) + 1; });
     var ks = Object.keys(cnt); box.innerHTML = ks.length ? '<b>올린 몬스터</b>' + ks.map(function (k) { var m = enc.mons[k]; var on = enc.toks[selTok] && String(enc.toks[selTok].m) === String(k); return '<div class="encr' + (on ? ' on' : '') + '"><span data-rsel="' + k + '" title="눌러서 스탯 블록 보기">' + esc(m.n) + ' <small>' + (m.lv || 1) + '레벨 · XP ' + xpOf(m).toLocaleString() + '</small></span><button class="mini ghost" data-less="' + k + '" title="한 마리 빼기">−</button><i>×' + cnt[k] + '</i><button class="mini ghost" data-more="' + k + '" title="한 마리 더">+</button><button class="mini ghost" data-rdel="' + k + '" title="이 몬스터를 모두 빼기">×</button></div>'; }).join('') : ''; }
   /* 고른 몬스터는 최근 3마리까지 나란히 펼쳐 둔다(토큰 객체로 기억 — 순서가 바뀌어도 따라감) */
@@ -145,7 +146,7 @@
     pinned = pinned.filter(function (x) { return enc.toks.indexOf(x) >= 0; }).slice(0, 3);
     if (!pinned.length) { box.innerHTML = ''; return; }
     box.innerHTML = '<div class="encsels n' + pinned.length + '">' + pinned.map(function (t) { var i = enc.toks.indexOf(t), m = enc.mons[t.m];
-      return '<div class="encsel' + (t === cur ? ' on' : '') + '" data-ti="' + i + '"><div class="mbar"><b>' + esc(label(i)) + '</b><span class="sp"></span><label class="hint" title="맵툴 토큰 크기 단계">크기 <select data-tsize="' + i + '">' + SIZES.map(function (z) { return '<option value="' + z[0] + '"' + (sizeKey(t) === z[0] ? ' selected' : '') + '>' + z[1] + (z[2] > 1 ? ' ' + z[2] + '×' + z[2] : '') + '</option>'; }).join('') + '</select></label><button class="mini" data-tedit="' + i + '" title="이 조우에 올린 사본을 고쳐요">고치기</button><button class="mini ghost" data-tdel="' + i + '">판에서 빼기</button><button class="mini ghost" data-tclose="' + i + '" title="이 칸 닫기">×</button></div>' + M().block(m) + '</div>'; }).join('') + '</div>'; }
+      return '<div class="encsel' + (t === cur ? ' on' : '') + '" data-ti="' + i + '"><div class="mbar"><b>' + esc(label(i)) + '</b><span class="sp"></span><label class="hint" title="맵툴 토큰 크기 단계">크기 <select data-tsize="' + i + '">' + SIZES.map(function (z) { return '<option value="' + z[0] + '"' + (sizeKey(t) === z[0] ? ' selected' : '') + '>' + z[1] + (z[2] > 1 ? ' ' + z[2] + '×' + z[2] : '') + '</option>'; }).join('') + '</select></label><button class="mini ghost" data-timg="' + i + '" title="이 몬스터의 그림을 골라요. 복사한 그림을 Ctrl+V 로 붙여 넣어도 돼요">그림</button><button class="mini" data-tedit="' + i + '" title="이 조우에 올린 사본을 고쳐요">고치기</button><button class="mini ghost" data-tdel="' + i + '">판에서 빼기</button><button class="mini ghost" data-tclose="' + i + '" title="이 칸 닫기">×</button></div>' + M().block(m) + '</div>'; }).join('') + '</div>'; }
   function drawBoard() { var bd = $('encBoard'); if (!bd) return; var c = Math.max(8, +enc.cell || 50), W = bw(), H = bh();
     bd.style.width = W + 'px'; bd.style.height = H + 'px'; bd.style.transform = 'scale(' + zoom + ')'; bd.style.marginRight = (W * zoom - W) + 'px'; bd.style.marginBottom = (H * zoom - H) + 'px'; bd.parentNode.style.height = Math.min(window.innerHeight * (wide ? 0.86 : 0.78), H * zoom + 4) + 'px';
     var zv = $('encZv'); if (zv) zv.textContent = Math.round(zoom * 100) + '%'; var zr = $('encZoom'); if (zr && +zr.value !== zoom) zr.value = zoom;
@@ -244,6 +245,8 @@
       else if (t.closest('[data-tedit]')) { var tk = enc.toks[+t.closest('[data-tedit]').getAttribute('data-tedit')]; if (!tk) return; var mi = tk.m;
         openModal(); if (M().editIn('encEditBox', enc.mons[mi], function (res) { monEdit = false; closeModal(); if (res) { enc.mons[mi] = res; touch(); drawXp(); drawTpl(); drawRoster(); drawBoard(); msg('「' + res.n + '」을(를) 고쳤어요. 「저장」을 눌러야 조우에 남아요.'); } drawSel(); })) monEdit = true; else closeModal(); }
       else if (t.closest('[data-tdel]')) { var di = +t.closest('[data-tdel]').getAttribute('data-tdel'); if (enc.toks[di]) { var dt = enc.toks[di], st = enc.toks[selTok]; enc.toks.splice(di, 1); selTok = st && st !== dt ? enc.toks.indexOf(st) : -1; touch(); drawXp(); drawTpl(); drawRoster(); drawBoard(); drawSel(); } }
+      else if (t.id === 'encDup') duplicate();
+      else if (t.closest('[data-timg]')) { var it = enc.toks[+t.closest('[data-timg]').getAttribute('data-timg')]; if (it) { imgFor = it.m; $('encTokImgFile').click(); } }
       else if (t.id === 'encMapPick') $('encMapFile').click();
       else if (t.id === 'encZi') setZoom(zoom * 1.2); else if (t.id === 'encZo') setZoom(zoom / 1.2); else if (t.id === 'encZ1') setZoom(1); else if (t.id === 'encFit') fit(false); else if (t.id === 'encFitAll') fit(true)
       else if (t.id === 'encWide') { wide = !wide; render(); fit(false); }
@@ -262,6 +265,8 @@
       if (t.id === 'encName') { enc.name = t.value; touch(); } else if (t.id === 'encPn') { enc.pn = +t.value || 4; touch(); drawXp(); drawTpl(); } else if (t.id === 'encPlv') { enc.plv = +t.value || 1; touch(); drawXp(); drawTpl(); if (pickAuto) { pickDefault(); if ($('encLo')) $('encLo').value = pickLo; if ($('encHi')) $('encHi').value = pickHi; drawPick(); } }
       else if (t.id === 'encCell') { enc.cell = Math.max(8, +t.value || 50); touch(); drawBoard(); showN(); } else if (t.id === 'encOx') { enc.ox = +t.value || 0; touch(); drawBoard(); showN(); } else if (t.id === 'encOy') { enc.oy = +t.value || 0; touch(); drawBoard(); showN(); }
       else if (t.id === 'encZoom') { setZoom(+t.value || 1); } else if (t.id === 'encQ') { pickQ = t.value; drawPick(); } else if (t.id === 'encLo') { pickLo = t.value; pickAuto = false; drawPick(); } else if (t.id === 'encHi') { pickHi = t.value; pickAuto = false; drawPick(); } });
+    root.addEventListener('change', function (ev) { var t = ev.target; if (!enc || t.id !== 'encTokImgFile') return; var f = t.files && t.files[0]; t.value = ''; if (f) M().readImg(f).then(function (u) { setMonImg(imgFor, u); }, M().imgFail); });
+    root.addEventListener('input', function (ev) { if (enc && ev.target.id === 'encNote') { enc.note = ev.target.value; touch(); } });
     var useMap = function (f) { if (!f || !enc) return; if (!/^image\//.test(f.type || '') && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name || '')) { msg('그림 파일만 올릴 수 있어요.'); return; } msg('그림을 읽는 중…');
       readMap(f).then(function (r) { mapUrl = r.url; enc.w = r.w; enc.h = r.h; enc.ms = 1; mapDirty = true; touch(); drawBoard(); showN(); fit(false); msg('맵을 올렸어요 (' + r.w + '×' + r.h + (r.k < 1 ? ', 줄임' : '') + '). 「한 칸」 크기와 밀기로 격자를 그림에 맞추고, 칸이 너무 많으면 「맵 크기」나 「가로 칸」으로 줄여 주세요.'); }, function (e) { msg('그림을 읽지 못했어요: ' + e.message); }); };
     root.addEventListener('change', function (ev) { var t = ev.target; if (!enc && t.id !== 'encMapInFile') return;
@@ -277,7 +282,7 @@
     root.addEventListener('drop', function (ev) { if (!ev.target.closest || !ev.target.closest('#encWrap')) return; var L = mtFiles(ev); if (!L.length) return; ev.preventDefault(); ev.stopPropagation(); root.querySelectorAll('.encboardwrap.drop').forEach(function (x) { x.classList.remove('drop'); }); importMt(L, overBoard(ev) ? cellAt(ev) : null); }, true);
     root.addEventListener('dragover', function (ev) { if (monZone(ev) < 0 || !M().dragOk(ev)) return; ev.preventDefault(); ev.stopPropagation(); ev.dataTransfer.dropEffect = 'copy'; }, true);
     root.addEventListener('drop', function (ev) { var mi = monZone(ev); if (mi < 0 || !M().dragOk(ev)) return; ev.preventDefault(); ev.stopPropagation(); root.querySelectorAll('.encboardwrap.drop').forEach(function (x) { x.classList.remove('drop'); });
-      M().dropImg(ev).then(function (u) { if (!enc || !enc.mons[mi]) return; enc.mons[mi].img = u; touch(); drawBoard(); drawSel(); msg('「' + enc.mons[mi].n + '」에 그림을 넣었어요. 이 조우의 사본에만 들어가요.'); }, function (e) { alert(e.message); }); }, true);
+      M().dropImg(ev).then(function (u) { if (!enc || !enc.mons[mi]) return; enc.mons[mi].img = u; touch(); drawBoard(); drawSel(); msg('「' + enc.mons[mi].n + '」에 그림을 넣었어요. 이 조우의 사본에만 들어가요.'); }, M().imgFail); }, true);
     root.addEventListener('dragover', function (ev) { var w = overBoard(ev); if (!w || !hasFile(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; w.classList.add('drop'); });
     root.addEventListener('dragleave', function (ev) { var w = ev.target.closest && ev.target.closest('.encboardwrap'); if (w && !w.contains(ev.relatedTarget)) w.classList.remove('drop'); });
     root.addEventListener('drop', function (ev) { var w = overBoard(ev); if (!w || !hasFile(ev)) return; ev.preventDefault(); w.classList.remove('drop'); useMap(ev.dataTransfer.files && ev.dataTransfer.files[0]); });
@@ -289,7 +294,7 @@
       var nx = drag.x0 + Math.round(dx / c), ny = drag.y0 + Math.round(dy / c); if (nx !== t.x || ny !== t.y) { t.x = nx; t.y = ny; drag.el.style.left = ((enc.ox || 0) + nx * c) + 'px'; drag.el.style.top = ((enc.oy || 0) + ny * c) + 'px'; } });
     root.addEventListener('wheel', function (ev) { var w = ev.target.closest && ev.target.closest('.encboardwrap'); if (!w || !enc || ev.shiftKey) return; ev.preventDefault(); if (!ev.deltaY) return; var r = w.getBoundingClientRect(), k = Math.min(1.25, Math.pow(1.0015, Math.min(160, Math.abs(ev.deltaY) * (ev.deltaMode === 1 ? 33 : 1)))); setZoom(zoom * (ev.deltaY < 0 ? k : 1 / k), { x: ev.clientX - r.left, y: ev.clientY - r.top }); }, { passive: false });
     var pan = null; var up = function () { if (pan) { pan.w.classList.remove('panning'); pan = null; return; } if (!drag) return; if (drag.moved) touch(); drag = null; drawSel(); drawRoster(); };
-    root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up); }
+    root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up); wirePickDrag(root); wireKeys(); }
   /* ---------- 일행(PC) 배치 (2026-11-24) ----------
    * enc.pcs = [{ id: 시트 id, n: 이름, x, y }]. 그림은 저장하지 않고 열 때마다 팀 목록에서 읽는다. */
   var pcImg = {}, pcDrag = null, pcWired = false;
@@ -307,5 +312,201 @@
       if (nx !== pcDrag.p.x || ny !== pcDrag.p.y) { pcDrag.p.x = nx; pcDrag.p.y = ny; pcDrag.moved = true; pcDrag.el.style.left = ((enc.ox || 0) + nx * c) + 'px'; pcDrag.el.style.top = ((enc.oy || 0) + ny * c) + 'px'; } }, true);
     var pup = function (ev) { if (!pcDrag) return; ev.stopPropagation(); if (pcDrag.moved) touch(); pcDrag = null; }; root.addEventListener('pointerup', pup, true); root.addEventListener('pointercancel', pup, true);
     root.addEventListener('click', function (ev) { var t = ev.target; if (!enc || !t || !t.id) return; if (t.id === 'encPcAdd') { ev.stopPropagation(); addPcs(); } else if (t.id === 'encPcClr') { ev.stopPropagation(); enc.pcs = []; touch(); render(); } }, true); }
-  window.D4EEnc = { sync: sync };
+
+  /* ---------- 12-08 망령 「조우메이커 UI도 기능도 싹 다 검토해서 개선」 ----------
+   * 조우 목록 카드(작은 그림) · XP 막대와 역할 구성 · 목록에서 판으로 끌어 올리기 · 자판 · 토큰 그림 · 조우 메모 · 복사 */
+  function redrawAll() {
+    touch();
+    drawXp();
+    drawTpl();
+    drawRoster();
+    drawBoard();
+    drawSel();
+  }
+
+  /* 조우 목록: 저장할 때 만든 작은 그림(e.th)과 난이도를 카드로 */
+  var DIFF_CLASS = { '쉬움': 'easy', '보통': 'std', '어려움': 'hard', '매우 위험': 'dead' };
+  function listCard(e) {
+    var b = budgetOf(e);
+    var meta = '일행 ' + (e.pn || 4) + '명 · ' + (e.plv || 1) + '레벨 · 몬스터 ' + (e.toks || []).length + '마리';
+    var thumb = e.th ? '<img src="' + esc(e.th) + '" alt="">' : '<span>' + (e.hasMap ? '저장하면 그림이 생겨요' : '맵 없음') + '</span>';
+    return (
+      '<div class="enccard" data-eid="' + esc(e.id) + '"><div class="enccard-th">' + thumb + '</div>' +
+      '<div class="enccard-b"><b>' + esc(e.name || '이름 없음') + '</b><span>' + meta + '</span>' +
+      '<span>' + (b.lab ? '<em class="d ' + DIFF_CLASS[b.lab] + '">' + b.lab + ' · XP ' + b.tot.toLocaleString() + '</em>' : '') + (e.by ? ' ' + esc(e.by) : '') + '</span></div></div>'
+    );
+  }
+  function listHtml() {
+    if (!list.length) return '<p class="hint">아직 저장한 조우가 없어요. 「+ 새 조우」로 시작해 보세요.</p>';
+    return '<div class="enccards">' + list.map(listCard).join('') + '</div>';
+  }
+
+  /* 맵과 토큰 자리를 320px 그림으로(목록 카드용). 맵이 없으면 격자 바탕 */
+  function makeThumb() {
+    return new Promise(function (done) {
+      var W = bw(), H = bh(), k = 320 / W, cell = Math.max(8, +enc.cell || 50);
+      var cv = document.createElement('canvas'), x = cv.getContext('2d');
+      cv.width = 320;
+      cv.height = Math.max(120, Math.min(320, Math.round(H * k)));
+      var finish = function () {
+        var dot = function (cx, cy, size, color) {
+          x.beginPath();
+          x.arc(cx, cy, Math.max(3, (size * cell * k) / 2), 0, 7);
+          x.fillStyle = color;
+          x.fill();
+          x.lineWidth = 1;
+          x.strokeStyle = '#fff';
+          x.stroke();
+        };
+        enc.toks.forEach(function (t) {
+          var s = t.s || 1, m = enc.mons[t.m] || {};
+          dot(((enc.ox || 0) + (t.x + s / 2) * cell) * k, ((enc.oy || 0) + (t.y + s / 2) * cell) * k, s, M().ROLE_COL[m.role] || '#555');
+        });
+        (enc.pcs || []).forEach(function (pc) {
+          dot(((enc.ox || 0) + (pc.x + 0.5) * cell) * k, ((enc.oy || 0) + (pc.y + 0.5) * cell) * k, 1, '#2f6aa3');
+        });
+        done(cv.toDataURL('image/jpeg', 0.72));
+      };
+      x.fillStyle = '#d9d4c6';
+      x.fillRect(0, 0, cv.width, cv.height);
+      if (!mapUrl) return finish();
+      var im = new Image();
+      im.onload = function () {
+        x.drawImage(im, 0, 0, 320, H * k);
+        finish();
+      };
+      im.onerror = finish;
+      im.src = mapUrl;
+    });
+  }
+
+  /* XP 막대(기준 대비)와 역할 구성 */
+  function xpExtra(b) {
+    var pct = b.target ? Math.round((b.tot / b.target) * 100) : 0, cnt = {}, order = [];
+    enc.toks.forEach(function (t) {
+      var m = enc.mons[t.m] || {};
+      var key = m.tier === 'Minion' || m.role === 'Minion' ? '하수인' : (m.tier === 'Elite' ? '정예 ' : m.tier === 'Solo' ? '단독 ' : '') + (M().ROLE_KO[m.role] || m.role || '?');
+      if (!cnt[key]) order.push(key);
+      cnt[key] = (cnt[key] || 0) + 1;
+    });
+    var mix = order.map(function (k) { return k + ' ' + cnt[k]; }).join(' · ');
+    return (
+      '<span class="encbar" title="XP 합계 ÷ 기준 = ' + pct + '%"><small>기준 대비 ' + pct + '%</small><i><u style="width:' + Math.min(100, pct / 1.5) + '%" class="' + (pct < 75 ? 'easy' : pct <= 125 ? 'std' : pct <= 175 ? 'hard' : 'dead') + '"></u></i></span>' +
+      (mix ? '<span class="encmix"><small>구성</small><b>' + esc(mix) + '</b></span>' : '')
+    );
+  }
+
+  function noteHtml() {
+    return '<div class="encmemo"><b>조우 메모</b><textarea id="encNote" rows="3" placeholder="전술 · 지형 효과 · 증원 시점 같은 것 (GM만 봐요)">' + esc(enc.note || '') + '</textarea></div>';
+  }
+
+  /* 이 조우를 베껴 새 조우로: 저장 전까지는 목록에 없다 */
+  function duplicate() {
+    if (dirty && !confirm('저장하지 않은 것이 있어요. 지금 화면 그대로 복사할까요?')) return;
+    enc = JSON.parse(JSON.stringify(enc));
+    enc.id = '';
+    enc.by = '';
+    enc.name = (enc.name || '조우') + ' (사본)';
+    mapDirty = !!mapUrl;
+    dirty = true;
+    render();
+    msg('사본을 열었어요. 「저장」을 눌러야 목록에 남아요.');
+  }
+
+  /* 토큰 그림: 조우에 올린 사본(enc.mons)에만 들어간다 */
+  var imgFor = -1;
+  function setMonImg(mi, u) {
+    if (!enc || !enc.mons[mi]) return;
+    enc.mons[mi].img = u;
+    touch();
+    drawBoard();
+    drawSel();
+    msg('「' + enc.mons[mi].n + '」에 그림을 넣었어요. 이 조우의 사본에만 들어가요.');
+  }
+  function wantsImg() {
+    return view === 'enc' && !!enc && !monEdit;
+  }
+  function giveImg(u) {
+    var t = enc && enc.toks[selTok];
+    if (!t) { msg('그림을 넣을 토큰을 판에서 먼저 눌러 주세요.'); return; }
+    setMonImg(t.m, u);
+  }
+
+  /* 목록의 몬스터를 판으로 끌어 올리기(마우스). 그냥 누르면 예전처럼 빈칸에 올라간다 */
+  var pickDrag = null;
+  function addMonAt(mid, cell) {
+    var before = enc.toks.length;
+    addMon(mid);
+    if (enc.toks.length === before) return;
+    var t = enc.toks[enc.toks.length - 1], g = gridN();
+    t.x = Math.max(0, Math.min(g.x - t.s, cell.x));
+    t.y = Math.max(0, Math.min(g.y - t.s, cell.y));
+    drawBoard();
+  }
+  function wirePickDrag(root) {
+    root.addEventListener('pointerdown', function (ev) {
+      var row = ev.target.closest && ev.target.closest('#encPick [data-addm]');
+      if (!row || !enc || ev.pointerType === 'touch' || ev.button !== 0) return;
+      pickDrag = { id: row.getAttribute('data-addm'), name: (row.querySelector('b') || row).textContent, sx: ev.clientX, sy: ev.clientY, ghost: null };
+    });
+    document.addEventListener('pointermove', function (ev) {
+      if (!pickDrag) return;
+      if (!pickDrag.ghost) {
+        if (Math.abs(ev.clientX - pickDrag.sx) + Math.abs(ev.clientY - pickDrag.sy) < 8) return;
+        pickDrag.ghost = document.createElement('div');
+        pickDrag.ghost.className = 'encghost';
+        pickDrag.ghost.textContent = pickDrag.name;
+        document.body.appendChild(pickDrag.ghost);
+        document.body.classList.add('encdragging');
+      }
+      pickDrag.ghost.style.left = ev.clientX + 12 + 'px';
+      pickDrag.ghost.style.top = ev.clientY + 12 + 'px';
+    });
+    document.addEventListener('pointerup', function (ev) {
+      var d = pickDrag;
+      pickDrag = null;
+      if (!d || !d.ghost) return;
+      d.ghost.remove();
+      document.body.classList.remove('encdragging');
+      pickDragged = true;
+      setTimeout(function () { pickDragged = false; }, 0);
+      var over = document.elementFromPoint(ev.clientX, ev.clientY);
+      if (enc && over && over.closest('.encboardwrap')) addMonAt(d.id, cellAt(ev));
+    });
+    /* 끌고 난 뒤에 따라오는 click 은 「눌러서 올리기」로 치지 않는다 */
+    root.addEventListener('click', function (ev) {
+      if (pickDragged && ev.target.closest('#encPick')) ev.stopPropagation();
+    }, true);
+  }
+  var pickDragged = false;
+
+  /* 자판: 고른 토큰을 옮기고 · 빼고 · 한 마리 더 */
+  var KEY_STEP = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  function wireKeys() {
+    document.addEventListener('keydown', function (ev) {
+      var root = $('tab-mon'), t = enc && enc.toks[selTok];
+      if (!t || !root || root.hidden || view !== 'enc' || monEdit || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || '') || document.querySelector('.crop-back')) return;
+      var step = KEY_STEP[ev.key];
+      if (step) {
+        var g = gridN();
+        t.x = Math.max(0, Math.min(g.x - (t.s || 1), t.x + step[0]));
+        t.y = Math.max(0, Math.min(g.y - (t.s || 1), t.y + step[1]));
+        touch();
+        drawBoard();
+      } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
+        enc.toks.splice(selTok, 1);
+        selTok = -1;
+        redrawAll();
+      } else if (ev.key === '+' || ev.key === '=') {
+        addMon(null, t.m);
+      } else if (ev.key === 'Escape') {
+        selTok = -1;
+        drawBoard();
+        drawRoster();
+      } else return;
+      ev.preventDefault();
+    });
+  }
+  window.D4EEnc = { sync: sync, wantsImg: wantsImg, giveImg: giveImg };
 })();

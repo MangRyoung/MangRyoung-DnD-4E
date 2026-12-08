@@ -627,3 +627,67 @@ body.noscroll{overflow:hidden}
 .pase-pre{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.pase-txt textarea{width:100%;font-size:12.5px;margin-top:4px}
 @media(max-width:520px){.pase-tools{margin-left:0;width:100%}.pase-g{flex:1}}
 .pase-fx-h b{white-space:nowrap;flex:none}
+
+/* ── 12-08 몬스터 편집: 그림 자르기 창 · 파워 틀 · 효과 칩 · 접기 · 두 칸(미리 보기 옆에) ── */
+.crop-back{position:fixed;inset:0;z-index:90;background:rgba(20,14,8,.62);display:flex;align-items:center;justify-content:center;padding:12px}
+.crop-box{background:var(--card);border-radius:14px;padding:14px 16px;width:100%;max-width:360px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:8px}
+.crop-stage{position:relative;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#fff;cursor:grab;touch-action:none;user-select:none}
+.crop-stage:active{cursor:grabbing}.crop-stage canvas{display:block;width:100%;height:100%}
+.crop-ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(20,14,8,.42);outline:2px solid rgba(255,255,255,.9);outline-offset:-3px;pointer-events:none}
+.crop-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--sub)}.crop-row input[type=range]{flex:1;min-width:0}.crop-row.end{justify-content:flex-end}.crop-box .hint{margin:0}
+.mf-imgbox{cursor:pointer}
+.chipb{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12.5px;line-height:1.7}
+.chipb:hover{background:var(--acc2);border-color:var(--acc);color:var(--acc)}
+.pw-pre{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;display:flex;flex-direction:column;gap:5px}
+.pw-pre>b{font-size:13px}.pw-pre>.hint{margin:0}.pw-preg{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.pw-preg>i{font-style:normal;font-size:11.5px;color:var(--sub);width:34px;flex:none}
+.pw-chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:5px}.pw-chips select{font-size:12.5px;padding:1px 4px;max-width:100%}
+.pw-std{display:inline-flex;gap:3px;flex:none;margin-bottom:1px}
+.pw-fold{flex:none;padding:1px 6px}.pw-sum{display:none;padding:5px 2px 7px;font-size:12.5px;color:var(--sub);cursor:pointer;line-height:1.5}
+.pw-sum i{font-style:normal;color:var(--ink);font-weight:700;margin-right:8px}
+.mf-pw.fold>*:not(.pw-h):not(.pw-sum){display:none}.mf-pw.fold>.pw-sum{display:block}
+.pw-bor{margin-bottom:8px}.pw-bor.on{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card)}
+.pw-borh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pw-borh input[type=text]{flex:1;min-width:160px}
+.mform .pw-borh label.chk{flex:none;min-width:0}
+.pw-borl{max-height:260px;overflow:auto;margin-top:6px}.pw-borl .hint{margin:4px 0}
+.pw-brow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:5px 6px;border-top:1px solid var(--line);cursor:pointer;font-size:13px}
+.pw-brow:hover{background:var(--acc2)}.pw-brow em{font-style:normal;color:var(--sub);font-size:12px}.pw-brow span{grid-column:1/-1;color:var(--sub);font-size:12px}
+.mongrid.editing{grid-template-columns:minmax(0,1fr)}.mongrid.editing>div:first-child{display:none}
+.mf-main{min-width:0}
+@media (min-width:1080px){
+  .mf-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px);gap:18px;align-items:start}
+  .mform>.mbar{position:sticky;top:57px;z-index:4;background:var(--card);padding:6px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
+  .mf-cols>.mf-prev{position:sticky;top:112px;max-height:calc(100vh - 124px);overflow:auto;margin-top:0}
+  .encmodal .mform>.mbar{top:-28px}.encmodal .mf-cols>.mf-prev{top:24px;max-height:calc(100vh - 40px)}
+  .encmodal-box{max-width:1240px}
+}
+@media (max-width:520px){.pw-a>label{flex:1 1 100%}.pw-a .pw-in input.num{min-width:48px}.pw-std{margin-left:auto}}
+
+/* ── 12-08 조우 판: 목록 카드 · XP 막대 · 넓은 화면에서는 고르는 칸을 판 옆에 · 끌어 올리기 ── */
+.enccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:10px}
+.enccard{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);cursor:pointer;display:flex;flex-direction:column;transition:box-shadow .12s,transform .12s}
+.enccard:hover{box-shadow:0 4px 14px rgba(0,0,0,.16);transform:translateY(-1px);border-color:var(--acc)}
+.enccard-th{aspect-ratio:16/10;background:#d9d4c6;display:flex;align-items:center;justify-content:center;color:#6a6252;font-size:12.5px;overflow:hidden}
+.enccard-th img{width:100%;height:100%;object-fit:cover;display:block}
+.enccard-b{padding:8px 12px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}.enccard-b b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.enccard-b span{color:var(--sub);font-size:12.5px}.enccard-b em.d{font-style:normal;font-weight:700}
+.d.easy{color:#3f7d4e}.d.std{color:#3d6a8a}.d.hard{color:#a8661c}.d.dead{color:#93283a}
+.encxp .encbar{min-width:150px;flex:0 1 220px}.encbar i{display:block;height:8px;border-radius:4px;background:var(--line);margin-top:7px;position:relative;overflow:hidden}
+.encbar i::after{content:'';position:absolute;left:66.6%;top:0;bottom:0;width:2px;background:var(--ink);opacity:.55}
+.encbar u{display:block;height:100%;border-radius:4px}.encbar u.easy{background:#3f7d4e}.encbar u.std{background:#3d6a8a}.encbar u.hard{background:#a8661c}.encbar u.dead{background:#93283a}
+.encxp .encmix{flex:1 1 200px}.encxp .encmix b{font-size:13.5px;font-weight:600}
+.encmemo{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px}.encmemo b{display:block;margin-bottom:4px}
+.encmemo textarea{width:100%;box-sizing:border-box;resize:vertical;font-family:inherit;line-height:1.5}
+.encpickhint{margin:4px 0 0}.encpick .mrow{cursor:grab}.encpick .mrow-img{pointer-events:none}
+.encghost{position:fixed;z-index:95;pointer-events:none;background:var(--acc);color:#fff;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap}
+body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap{outline:3px dashed var(--acc);outline-offset:-3px}
+@media (min-width:1180px){
+  .encgrid:not(.wide){display:grid;grid-template-columns:350px minmax(0,1fr);align-items:start}
+  .encgrid:not(.wide)>.encside{display:contents}
+  .encgrid:not(.wide) .encadd{grid-column:1;grid-row:1}.encgrid:not(.wide) .encroster{grid-column:1;grid-row:2}
+  .encgrid:not(.wide) .encmemo{grid-column:1;grid-row:3}.encgrid:not(.wide) .encmap{grid-column:1;grid-row:4}
+  .encgrid:not(.wide) .encside>.encmap,.encgrid:not(.wide) .encside>.encadd,.encgrid:not(.wide) .encside>.encroster{min-height:0}
+  .encgrid:not(.wide)>.encmain{grid-column:2;grid-row:1/span 4;order:0;position:sticky;top:64px}
+  .encgrid:not(.wide) #encSel{grid-column:1/-1;grid-row:5}
+  .encgrid:not(.wide) .encpick{max-height:46vh}
+}
