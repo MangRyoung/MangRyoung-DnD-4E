@@ -681,8 +681,8 @@ body.noscroll{overflow:hidden}
 .encpickhint{margin:4px 0 0}.encpick .mrow{cursor:grab}.encpick .mrow-img{pointer-events:none}
 .encghost{position:fixed;z-index:95;pointer-events:none;background:var(--acc);color:#fff;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap}
 body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap{outline:3px dashed var(--acc);outline-offset:-3px}
-@media (min-width:1180px){
-  .encgrid:not(.wide){display:grid;grid-template-columns:350px minmax(0,1fr);align-items:start}
+@media (min-width:1000px){
+  .encgrid:not(.wide){display:grid;grid-template-columns:clamp(290px,28vw,350px) minmax(0,1fr);align-items:start}
   .encgrid:not(.wide)>.encside{display:contents}
   .encgrid:not(.wide) .encadd{grid-column:1;grid-row:1}.encgrid:not(.wide) .encroster{grid-column:1;grid-row:2}
   .encgrid:not(.wide) .encmemo{grid-column:1;grid-row:3}.encgrid:not(.wide) .encmap{grid-column:1;grid-row:4}
