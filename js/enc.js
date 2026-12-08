@@ -110,7 +110,7 @@
   /* ---------- 화면 ---------- */
   function sync() { var root = $('tab-mon'); if (!root) return; wire(); var gm = M().gm();
     root.querySelectorAll('[data-mview]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-mview') === view); });
-    $('monListWrap').hidden = view !== 'list'; $('encWrap').hidden = view !== 'enc' || !gm; if (view === 'enc' && gm) { if (!loaded) { $('encBody').innerHTML = '<p class="hint">읽는 중이에요.</p>'; Promise.all([load(), M().load()]).then(render); } else render(); } }
+    $('monListWrap').hidden = view !== 'list'; $('encWrap').hidden = view !== 'enc' || !gm; if (view === 'enc' && gm) { if (!loaded) { $('encBody').innerHTML = '<p class="hint">읽는 중이에요.</p>'; Promise.all([load(), M().load()]).then(render); } else { render(); if (fitLater) fit(false); } } }
   function render() { var box = $('encBody'); if (!box) return; if (monEdit) { monEdit = false; M().editEnd(); closeModal(); }
     if (!enc) { box.innerHTML = '<div class="mbar"><button id="encNew">+ 새 조우</button><button id="encMapIn" class="ghost" title="맵툴 맵 파일(.rpmap)을 읽어 맵 · 격자 · 놓인 몬스터를 새 조우로 만들어요. 여기에 파일을 끌어다 놓아도 돼요">맵툴 맵 불러오기</button><input type="file" id="encMapInFile" accept=".rpmap" hidden><span class="hint" id="encMsg"></span></div>' + listHtml(); return; }
     var h = '<div class="mbar"><button class="ghost" id="encBack">← 목록</button><input type="text" id="encName" value="' + esc(enc.name) + '" placeholder="조우 이름"><label>일행 <input type="number" id="encPn" min="1" max="10" value="' + esc(enc.pn) + '">명</label><label><input type="number" id="encPlv" min="1" max="30" value="' + esc(enc.plv) + '">레벨</label>' +
@@ -157,7 +157,9 @@
   function setZoom(z, keep) { var w = document.querySelector('.encboardwrap'), old = zoom; zoom = Math.max(0.1, Math.min(3, Math.round(z * 100) / 100)); if (zoom === old) return;
     /* 보고 있던 자리(가운데 또는 마우스 아래)가 그대로 있게 스크롤을 맞춘다 */
     var fx = keep ? keep.x : (w ? w.clientWidth / 2 : 0), fy = keep ? keep.y : (w ? w.clientHeight / 2 : 0), px = w ? (w.scrollLeft + fx) / old : 0, py = w ? (w.scrollTop + fy) / old : 0; drawBoard(); if (w) { w.scrollLeft = px * zoom - fx; w.scrollTop = py * zoom - fy; } }
-  function fit(all) { var w = document.querySelector('.encboardwrap'); if (!w || !enc) return; var zw = (w.clientWidth - 4) / bw(), zh = (window.innerHeight * (wide ? 0.86 : 0.78) - 4) / bh(); zoom = 0; setZoom(Math.floor((all ? Math.min(zw, zh) : zw) * 100) / 100); w.scrollLeft = w.scrollTop = 0; }
+  /* 판이 안 보일 때(다른 탭) 맞추면 너비가 0 이라 10% 가 된다 — 보일 때로 미룬다 */
+  var fitLater = false;
+  function fit(all) { var w = document.querySelector('.encboardwrap'); if (!w || !enc) return; if (!w.clientWidth) { fitLater = true; return; } fitLater = false; var zw = (w.clientWidth - 4) / bw(), zh = (window.innerHeight * (wide ? 0.86 : 0.78) - 4) / bh(); zoom = 0; setZoom(Math.floor((all ? Math.min(zw, zh) : zw) * 100) / 100); w.scrollLeft = w.scrollTop = 0; }
   /* ---------- 맵툴 맵 파일(.rpmap) ----------
    * 캠페인 파일의 맵(Zone) 한 장과 같은 모양으로 쓴다: 격자(크기 · 밀기), 맵 그림(mapAsset), 토큰(자리 · 크기 포함).
    * 판의 한 칸 = 맵툴 한 칸. 토큰 자리는 판에서 보이는 픽셀 그대로다. */
