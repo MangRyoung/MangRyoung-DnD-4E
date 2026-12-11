@@ -1,0 +1,118 @@
+/* 몬스터 토큰 — 새 캠페인(「Test : 망령 뉴 캠페인」) 꼴.
+ * 12-11 망령 「몹 토큰 기본 단추 · 수정 단추도 개선」: 몹도 PC 처럼 파워를 pw4e 자료로 싣고, 단추는 Lib:4E 한 줄 호출만 둔다.
+ * 그래서 행동판 · 상태(피해 · 내성 · 행동점) · 설정 · 턴 종료가 PC 와 같은 창으로 돌고, 파워는 「파워 수정」(pw_edit@Lib:4E)으로 맵툴 안에서 고친다.
+ * 예전 꼴(4th-2026-11-17 캠페인)은 mon.js 의 monTokenData 가 그대로 만든다. */
+(function () {
+  'use strict';
+
+  /* 몬스터 행동(mon.js actOf 의 첫 칸) → [단추 묶음, 행동판에 보이는 이름]. PC 쪽 js/mt.js 의 ACT 와 같은 이름을 쓴다 */
+  var ACT = {
+    '일반': ['1. 기본 행동', '기본 행동'],
+    '이동': ['2. 이동 행동', '이동 행동'],
+    '간략': ['3. 간략 행동', '간략 행동'],
+    '즉각 개입': ['4. 즉각 행동', '즉시 개입'],
+    '즉각 반응': ['4. 즉각 행동', '즉시 반응'],
+    '기회 행동': ['4. 즉각 행동', '기회 행동'],
+    '자유 행동': ['5. 자유 행동', '자유 행동'],
+    '-': ['6. 행동 없음', '행동 없음'],
+  };
+
+  /* 사용 조건(mon.js useOf) → [pw4e 의 u, 단추 색, 정렬] */
+  var USE = { at: [0, 'teal', '1'], enc: [1, 'red', '2'], day: [2, 'gray25', '3'] };
+
+  /* 몹 토큰 위쪽 단추: [이름, 묶음, 색, 글자색, 명령, 풀이] */
+  var BASE = [
+    ['행동판', '0. 행동판', 'black', 'yellow', '[h, macro("sheet@Lib:4E"): currentToken() + "|power"]', 'HP · 방어 · 파워를 한 창에서'],
+    ['상태', '0. 행동판', 'maroon', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|state"]', '피해 · 회복 · 내성 · 행동점 · 걸린 효과'],
+    ['설정', '0. 행동판', 'gray', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|cfg"]', '수치 · 이름 고치기'],
+    ['전투 현황판', '0. 행동판', 'black', 'yellow', '[h, macro("panel@Lib:4E"): ""]', '차례 · HP · 걸린 효과'],
+    ['우선권', '0. 차례', 'pink', 'black', '[macro("Initiative2@Lib:4th"): ""]', '우선권 굴림'],
+    ['턴 종료', '0. 차례', 'blue', 'white', '[h, macro("turn_end@Lib:4E"): ""]', '턴을 마치고 효과 정리 · 내성'],
+    ['파워 수정', '9. 수정', 'default', 'default', '[h, macro("pw_edit@Lib:4E"): ""]', '파워를 고치거나 더하거나 지워요(굴림 없는 능력도)'],
+  ];
+  var SKILL_BTN = ['기능', '0. 행동판', 'blue', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|skill"]', '기능 판정'];
+  var RECHARGE_BTN = ['재충전', '0. 차례', 'red', 'white', '[macro("m_recharge@Lib:4E"): ""]', '쓴 재충전 파워마다 1d6 을 굴려 되살려요'];
+  var AP_BTN = ['행동점 사용', '0. 차례', 'yellow', 'black', '[h, macro("st_do@Lib:4E"): json.set("{}", "op", "ap")]', '행동점을 하나 써요'];
+
+  function button(row) {
+    return { label: row[0], group: row[1], color: row[2], font: row[3], sort: '', command: row[4], tip: row[5] };
+  }
+
+  /* 재충전 글(「5 6」 · 「⚄ ⚅」 · 「6」)에서 가장 작은 눈. 숫자가 없으면(피투성이일 때 등) 0 = 손으로 */
+  var DIE_FACES = '⚀⚁⚂⚃⚄⚅';
+  function rechargeMin(text) {
+    var faces = String(text || '').split('').map(function (ch) {
+      var face = DIE_FACES.indexOf(ch);
+      return face >= 0 ? face + 1 : /[1-6]/.test(ch) ? +ch : 0;
+    }).filter(Boolean);
+    return faces.length ? Math.min.apply(null, faces) : 0;
+  }
+
+  /* 「2d6+4」 → 주사위 개수 2 · 나머지 「d6+4」. 고정 피해 「5」 는 5d1 로 */
+  function splitDice(dice) {
+    var m = /^(\d+)(d.*)$/i.exec(String(dice || '').replace(/\s+/g, ''));
+    if (m) return { dt: +m[1], dd: m[2].toLowerCase() };
+    return /^\d+$/.test(String(dice || '')) ? { dt: +dice, dd: 'd1' } : { dt: 0, dd: '' };
+  }
+
+  /* 파워 하나 → pw4e 자료(Lib:4E pw_use 가 읽는 꼴) + 단추 */
+  function power(M, p, i) {
+    var a = M.parsePw(p), miss = (M.pwSplit(p) || {}).miss || '', act = ACT[a.act[0]] || ACT['-'], use = USE[a.usage] || USE.at;
+    var hit = String(a.hit || '');
+    if (miss && hit.slice(-('빗나감: ' + miss).length) === '빗나감: ' + miss) hit = hit.slice(0, -('빗나감: ' + miss).length).trim();
+    var rng = a.range || (p.k === 'aura' ? p.use || '오라' : '');
+    var w = {
+      n: a.name, k: [a.trait, a.recharge ? '재충전 ' + a.recharge : ''].filter(Boolean).join(' '), kw: a.trait, u: use[0], act: act[1],
+      rng: rng, trg: a.trigger, tgt: a.target || '', eff: a.effect || '', spc: '', hit: hit, miss: miss, vs: '', dm: 0, half: /절반/.test(miss) ? 1 : 0, dty: '', mob: 1,
+    };
+    var rc = rechargeMin(a.recharge);
+    if (rc) w.rc = rc;
+    if (a.bonus !== '') {
+      var d = splitDice(a.dice);
+      w.vs = a.vs;
+      w.am = +a.bonus;
+      w.ah = 'mhit';
+      w.dt = d.dt;
+      w.dd = d.dd;
+      w.dty = String(a.dtype || '').replace(/피해\.?$/, '').trim();
+      if (!w.tgt) w.tgt = '한 개체';
+    }
+    var tip = [rc ? '재충전 ' + rc + '+' : '', w.trg ? '유발: ' + w.trg : '', rng ? '사거리: ' + rng : '', w.vs ? '+' + w.am + ' vs ' + w.vs + (a.dice ? ' · ' + a.dice : '') : '', w.hit || w.eff].filter(Boolean).join('\n');
+    return { data: w, macro: { label: a.name, group: act[0], color: use[1], font: 'white', sort: use[2], command: '[macro("pw_use@Lib:4E"): ' + i + ']', tip: tip } };
+  }
+
+  /* 기술 글(「은신 +12, 지각 +8」) → 행동판 기능 칸 [이름, 값, 보이는 글] */
+  function skills(text) {
+    var out = [], re = /([^,;+\-\d][^,;+\-]*?)\s*([+\-]\d+)/g, m;
+    while ((m = re.exec(String(text || '')))) {
+      var name = m[1].replace(/[",|#]/g, ' ').trim();
+      if (name) out.push([name, +m[2], name + ' ' + m[2]]);
+    }
+    return out;
+  }
+
+  /* 몬스터 하나 → 새 꼴 토큰의 속성 · 단추. props 는 mon.js 가 만든 기본 속성(HP · 방어 · Level …) */
+  function pack(m, props) {
+    var M = window.D4EMon, pw = [], pwMacros = [];
+    (m.pw || []).forEach(function (p, i) {
+      var x = power(M, p, i);
+      pw.push(x.data);
+      pwMacros.push(x.macro);
+    });
+    var sk = skills(m.skills), base = BASE.slice(0, 4);
+    if (sk.length) base.push(SKILL_BTN);
+    base = base.concat(BASE.slice(4, 6));
+    if (pw.some(function (w) { return w.rc; })) base.push(RECHARGE_BTN);
+    if (+props.AP > 0) base.push(AP_BTN);
+    base.push(BASE[6]);
+    var out = Object.assign({}, props, { pw4e: JSON.stringify(pw), pw_used: '[]', sk4e: JSON.stringify(sk), mhit: '0', Temp_HP: '0' });
+    return { props: out, macros: base.map(button).concat(pwMacros), attacks: pw.filter(function (w) { return w.vs; }).length };
+  }
+
+  /* 몹 기본 토큰 틀에 들어 있는 예전 단추(역할 · 입력 · 몹 공격 …)를 걷는다. 새 꼴은 단추를 전부 pack 이 만든다 */
+  function stripTemplateMacros(tokenXml) {
+    return tokenXml.replace(/<entry>\s*<int>\d+<\/int>\s*<net\.rptools\.maptool\.model\.MacroButtonProperties>[\s\S]*?<\/net\.rptools\.maptool\.model\.MacroButtonProperties>\s*<\/entry>\s*/g, '');
+  }
+
+  window.D4EMonMt = { pack: pack, stripTemplateMacros: stripTemplateMacros, rechargeMin: rechargeMin, splitDice: splitDice };
+})();
