@@ -118,7 +118,7 @@
     if (editing) { box.innerHTML = form(editing); return; }
     var m = sel && byId(sel); if (!m) { box.innerHTML = '<p class="hint">왼쪽에서 몬스터를 고르면 스탯 블록이 여기에 나와요.</p>'; return; }
     var en = isEn(m), tabs = en ? '<span class="trtab"><button data-mact="vtr" class="' + (orig[m.id] ? '' : 'on') + '">번역</button><button data-mact="vor" class="' + (orig[m.id] ? 'on' : '') + '">원문</button></span>' : ''; var mv = shown(m);
-    box.innerHTML = '<div class="mbar">' + tabs + '<button data-mact="tok" title="맵툴 토큰 파일(.rptok)로 받아요. 맵 위로 끌어다 놓으면 돼요">맵툴 토큰</button>' + (m._pack ? '<button data-mact="base">이걸 바탕으로 새로 만들기</button>' : '<button data-mact="edit">고치기</button><button class="ghost" data-mact="base">복사해서 새로</button><button class="ghost" data-mact="del">지우기</button>') + '</div>' + block(mv) + '<p class="hint">그림 파일을 이 칸으로 끌어다 놓거나, 복사한 그림을 Ctrl+V 로 붙여 넣으면 이 몬스터의 그림이 돼요.</p>' + (en && !orig[m.id] ? '<p class="hint">자동 번역이에요. 규칙으로 못 옮긴 문장은 영어가 섞여 있어요. 「원문」 탭에서 원래 글을 볼 수 있고, 「이걸 바탕으로 새로 만들기」로 손봐서 쓸 수 있어요.</p>' : ''); }
+    box.innerHTML = '<div class="mbar">' + tabs + '<button data-mact="tok" title="맵툴 토큰 파일(.rptok)로 받아요. 맵 위로 끌어다 놓으면 돼요">맵툴 토큰</button>' + (window.D4EMt ? D4EMt.fmtSelect() : '') + (m._pack ? '<button data-mact="base">이걸 바탕으로 새로 만들기</button>' : '<button data-mact="edit">고치기</button><button class="ghost" data-mact="base">복사해서 새로</button><button class="ghost" data-mact="del">지우기</button>') + '</div>' + block(mv) + '<p class="hint">그림 파일을 이 칸으로 끌어다 놓거나, 복사한 그림을 Ctrl+V 로 붙여 넣으면 이 몬스터의 그림이 돼요.</p>' + (en && !orig[m.id] ? '<p class="hint">자동 번역이에요. 규칙으로 못 옮긴 문장은 영어가 섞여 있어요. 「원문」 탭에서 원래 글을 볼 수 있고, 「이걸 바탕으로 새로 만들기」로 손봐서 쓸 수 있어요.</p>' : ''); }
   function inp(k, v, w, ph) { return '<input type="text" data-mf="' + k + '" value="' + esc(v == null ? '' : v) + '"' + (w ? ' style="width:' + w + '"' : '') + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>'; }
   function selc(k, v, opts) { return '<select data-mf="' + k + '">' + opts.map(function (o) { var val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(val) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }).join('') + '</select>'; }
   /* ---------- 파워 편집 칸 ----------
@@ -327,6 +327,7 @@
       else if (t.closest('.mform') && editing) { readForm(); var pv = root.querySelector('.mf-prev'); if (pv) pv.innerHTML = '<small>미리 보기</small>' + block(editing); } });
     root.addEventListener('change', function (ev) { var t = ev.target;
       if (t.id === 'pwBorrowFit') { borrow.fit = t.checked; return; }
+      if (t.hasAttribute('data-mtfmt')) { D4EMt.setFmt(t.value); Array.prototype.forEach.call(root.querySelectorAll('[data-mtfmt]'), function (x) { x.value = t.value; }); return; }
       if (t.id === 'monRole') { F.role = t.value; renderList(); } else if (t.id === 'monSrc') { F.src = t.value; renderList(); } else if (t.id === 'monKind') { F.kind = t.value; renderList(); }
       else if (t.id === 'monImgFile') { setImg(t.files && t.files[0]); t.value = ''; }
       else if (t.id === 'monTokFile') { var fl = Array.prototype.slice.call(t.files || []); t.value = ''; importFiles(fl); }
@@ -411,15 +412,19 @@
     Object.assign(props, { Level: String(m.lv || 1), HP: num(m.hp, 1), MaxHP: num(m.hp, 1), AC: num(m.ac), MaxAC: num(m.ac), Fort: num(m.fort), MaxFort: num(m.fort), Reflex: num(m.ref), MaxReflex: num(m.ref), Will: num(m.will), MaxWill: num(m.will),
       DisplayNAD: num(m.fort) + '/' + num(m.ref) + '/' + num(m.will), Mov: num(m.speed, 6), IniBonus: num(m.init, 0), save: sv, AP: ap, Role: role, Memo1: memo1, Memo2: memo2 });
     var macros = [], n = 0;
+    /* 12-11 망령 「몹 추출할 때 매크로가 망령 버전으로 안 나온다」: 새 캠페인 꼴이면 명중 굴림 없는 능력(특성 · 오라 · 이동기)도 Lib:4E 의 m_use 한 줄로 — 자료는 at9 부터(1~8 은 공격 · 수정 단추 몫) */
+    var isNew = !!(window.D4EMt && D4EMt.fmt && D4EMt.fmt() === 'new'), extra = 8;
+    var useCmd = function (i) { return '[macro("m_use@Lib:4E"): ' + i + ']'; };
     (m.pw || []).forEach(function (p) { var a = parsePw(p), uc = USE_C[a.usage], br = function (s) { return String(s || '').replace(/\n/g, ' '); };
       if (a.bonus !== '' && n < 8) { n++; var js = { submit: '수정', AA_name_origin: a.name, index: n, AA_name: a.name, AA_usage: uc[0], AA_trait: a.trait, Recharge: a.recharge, AA_action: a.act[0], AA_range: a.range, AA_trigger: a.trigger, AA_target: a.target || '한 개체', AA_bonus: +a.bonus, AA_vs: a.vs, AA_Dice: a.dice, AA_dtype: a.dtype || (a.dice ? '피해.' : ''), AA_hit: br(a.hit), AA_effect: '', A_memo: '' };
         props['at' + n] = JSON.stringify(js);
         var tip = [a.recharge ? '재충전: ' + a.recharge : '', a.trigger ? '트리거: ' + a.trigger : '', '사거리: ' + (a.range || '근접 무기'), '공격: +' + a.bonus + ' vs ' + a.vs, '대상: ' + js.AA_target, a.dice ? '피해 주사위: ' + a.dice : '', a.hit ? '명중시: ' + br(a.hit) : ''].filter(Boolean).join('\n\t');
-        macros.push({ label: a.name, group: '1-' + a.act[1], color: uc[3], font: 'white', sort: uc[2], tip: tip, command: (window.D4EMt && D4EMt.fmt && D4EMt.fmt() === 'new') ? '[macro("m_use@Lib:4E"): ' + n + ']' : T.attack.replace(/"\+index\+"/g, String(n)).replace(/"\+power_table_color\+"/g, uc[1]) });
+        macros.push({ label: a.name, group: '1-' + a.act[1], color: uc[3], font: 'white', sort: uc[2], tip: tip, command: isNew ? useCmd(n) : T.attack.replace(/"\+index\+"/g, String(n)).replace(/"\+power_table_color\+"/g, uc[1]) });
         macros.push({ label: a.name + ' 수정', group: '2. 몹 공격 수정', color: 'default', font: 'default', sort: '', tip: '', command: T.edit.replace(/"\+index\+"/g, String(n)) });
       } else { var eff = [a.bonus !== '' ? '+' + a.bonus + ' vs ' + a.vs + (a.dice ? '; ' + a.dice + ' ' + a.dtype : '') + (a.hit ? ' ' + a.hit : '') : '', a.effect].filter(Boolean).join(' '), v = { AA_name: a.name, AA_usage: uc[0], AA_trait: a.trait, Recharge: a.recharge, AA_action: NATK_ACT[a.act[0]] || a.act[0], AA_Range: a.range || (p.k === 'aura' ? (p.use || '오라') : ''), AA_trigger: a.trigger, AA_effect: eff.replace(/\n/g, '<br>&nbsp;'), power_table_color: uc[1] };
         var tip2 = [a.recharge ? '재충전: ' + a.recharge : '', a.trigger ? '트리거: ' + a.trigger : '', '사거리: ' + (v.AA_Range || '근접 무기'), eff].filter(Boolean).join('\n\t');
-        macros.push({ label: a.name, group: '1-' + a.act[1], color: uc[3], font: 'white', sort: uc[2], tip: tip2, command: T.natk.replace(/"\+(\w+)\+"/g, function (x, k) { return v[k] == null ? '' : String(v[k]); }).replace(/\[r: ?Recharge\]/g, function () { return a.recharge; }) }); } });
+        if (isNew) { extra++; props['at' + extra] = JSON.stringify({ index: extra, AA_name: a.name, AA_usage: uc[0], AA_trait: a.trait, Recharge: a.recharge, AA_action: a.act[0], AA_range: v.AA_Range, AA_trigger: a.trigger, AA_target: '', AA_bonus: 0, AA_vs: '', AA_Dice: '', AA_dtype: '', AA_hit: '', AA_effect: eff.replace(/\n/g, '<br>'), A_memo: '' }); }
+        macros.push({ label: a.name, group: '1-' + a.act[1], color: uc[3], font: 'white', sort: uc[2], tip: tip2, command: isNew ? useCmd(extra) : T.natk.replace(/"\+(\w+)\+"/g, function (x, k) { return v[k] == null ? '' : String(v[k]); }).replace(/\[r: ?Recharge\]/g, function () { return a.recharge; }) }); } });
     return { name: m.n, label: label, props: props, macros: macros, attacks: n }; }
   function monTokenXml(m, img, hash, o) { var T = window.D4E_MONT, U = window.D4EMt, xe = U.xe, d = monTokenData(m);
     var props = '<propertyMapCI>\n<store>\n' + Object.keys(d.props).map(function (k) { return '<entry>\n<string>' + xe(k.toLowerCase()) + '</string>\n<net.rptools.CaseInsensitiveHashMap_-KeyValue>\n<key>' + xe(k) + '</key>\n<value class="string">' + xe(d.props[k]) + '</value>\n</net.rptools.CaseInsensitiveHashMap_-KeyValue>\n</entry>'; }).join('\n') + '\n</store>\n</propertyMapCI>';

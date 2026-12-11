@@ -60,7 +60,20 @@
   try { Object.assign(want, JSON.parse(localStorage.getItem('d4e_mtwant') || '{}')); } catch (e) {}
   /* ----- 맞출 캠페인(토큰 꼴). old = 4th-2026-11-17 캠페인(매크로 글이 토큰에 통째로), new = 「Test : 망령 뉴 캠페인」(자료 pw4e + Lib:4E 한 줄 호출) ----- */
   var FMTS = [['old', '4th-2026-11-17 캠페인 (기존)'], ['new', 'Test : 망령 뉴 캠페인']];
-  function fmt() { var v = localStorage.getItem('d4e_mtfmt'); return v === 'new' ? 'new' : 'old'; }
+  /* 12-11 망령 「몹 추출할 때 매크로가 망령 버전으로 안 나온다」: 고른 적이 없으면 새 캠페인 꼴로(예전에는 기존 꼴이 기본이었고, 고르는 칸이 PC 내보내기 창에만 있었다) */
+  function fmt() {
+    return localStorage.getItem('d4e_mtfmt') === 'old' ? 'old' : 'new';
+  }
+  function setFmt(v) {
+    localStorage.setItem('d4e_mtfmt', v === 'old' ? 'old' : 'new');
+  }
+  /* 몬스터 · 조우 내보내기 단추 옆에 두는 고르기 칸 */
+  function fmtSelect() {
+    var opts = FMTS.map(function (f) {
+      return '<option value="' + f[0] + '"' + (fmt() === f[0] ? ' selected' : '') + '>' + he(f[1]) + '</option>';
+    });
+    return '<label class="mtfmt" title="내보내는 토큰의 매크로를 어느 캠페인에 맞출지 골라요. PC 내보내기와 같이 쓰는 설정이에요">맞출 캠페인 <select data-mtfmt>' + opts.join('') + '</select></label>';
+  }
   var USE_N = { '#407040': [0, '1', 'teal'], '#704040': [1, '2', 'red'], '#404040': [2, '3', 'gray25'] };
   function newTip(w) {
     var clean = function (x) { return String(x).replace(/<br\s*\/?>/g, ' ').replace(/<[^>]*>/g, '').replace(/&#(\d+);/g, function (m, c) { return String.fromCharCode(+c); }).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\[{]/g, '(').replace(/[\]}]/g, ')'); };
@@ -206,7 +219,7 @@
     drawImgs();
     box.style.display = 'flex';
     var msg = function (t) { document.getElementById('mtMsg').textContent = t; }, copy = function (t, okMsg) { navigator.clipboard.writeText(t).then(function () { msg(okMsg); }, function () { var ta = document.createElement('textarea'); ta.value = t; box.firstChild.appendChild(ta); ta.select(); msg('자동 복사가 막혀서 글을 아래에 띄웠어요. 직접 복사해 주세요.'); }); };
-    box.onchange = function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-mtfmt')) { localStorage.setItem('d4e_mtfmt', e.target.value); open(); return; } var w = e.target.getAttribute && e.target.getAttribute('data-mtw'); if (w) { want[w] = e.target.checked; localStorage.setItem('d4e_mtwant', JSON.stringify(want)); } };
+    box.onchange = function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-mtfmt')) { setFmt(e.target.value); open(); return; } var w = e.target.getAttribute && e.target.getAttribute('data-mtw'); if (w) { want[w] = e.target.checked; localStorage.setItem('d4e_mtwant', JSON.stringify(want)); } };
     box.onclick = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-mt');
       if (e.target === box || k === 'close') box.style.display = 'none';
       else if (k === 'tok') { msg('만드는 중…'); saveToken().then(function () { msg('토큰 파일을 받았어요. 맵툴 맵 위로 끌어다 놓아 보세요.'); }, function (er) { msg('만들지 못했어요: ' + er.message); }); }
@@ -214,6 +227,6 @@
       else if (k === 'copy') copy(pasteText(), '시트 글을 복사했어요. 맵툴에서 토큰을 고르고 「시트 불러오기」에 붙여 넣으세요.');
       else if (k === 'loader') copy(LOADER, '매크로를 복사했어요. 캠페인 매크로 창에서 새 매크로를 만들고 붙여 넣으세요(이름은 「시트 불러오기」).'); };
   }
-  window.D4EMt = { pcPart: pcPart, open: open, fmt: fmt, fmts: FMTS, newPack: newPack, guid: guid, uuid: uuid, loadZip: loadZip, xe: xe, md5: md5, powerMacro: powerMacro, skillMacro: skillMacro, tokenXml: tokenXml, pasteText: pasteText, loader: LOADER };
+  window.D4EMt = { pcPart: pcPart, open: open, fmt: fmt, setFmt: setFmt, fmtSelect: fmtSelect, fmts: FMTS, newPack: newPack, guid: guid, uuid: uuid, loadZip: loadZip, xe: xe, md5: md5, powerMacro: powerMacro, skillMacro: skillMacro, tokenXml: tokenXml, pasteText: pasteText, loader: LOADER };
   document.addEventListener('DOMContentLoaded', function () { var b = document.getElementById('chMt'); if (b) b.onclick = open; var o = document.getElementById('chOne'); if (o) o.onclick = function () { window.D4EApp && window.D4EApp.onePage(); }; });
 })();
