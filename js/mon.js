@@ -424,7 +424,8 @@
         var tip2 = [a.recharge ? '재충전: ' + a.recharge : '', a.trigger ? '트리거: ' + a.trigger : '', '사거리: ' + (v.AA_Range || '근접 무기'), eff].filter(Boolean).join('\n\t');
         macros.push({ label: a.name, group: '1-' + a.act[1], color: uc[3], font: 'white', sort: uc[2], tip: tip2, command: T.natk.replace(/"\+(\w+)\+"/g, function (x, k) { return v[k] == null ? '' : String(v[k]); }).replace(/\[r: ?Recharge\]/g, function () { return a.recharge; }) }); } });
     return { name: m.n, label: label, props: props, macros: macros, attacks: n }; }
-  function monTokenXml(m, img, hash, o) { var T = window.D4E_MONT, U = window.D4EMt, xe = U.xe, d = monTokenData(m);
+  /* 12-14 망령 「보스 같은 적만 골라 오른쪽 오버레이에」: 조우 판에서 체크한 토큰은 속성 ov4e = 1 (Lib:4E pov_card 가 읽음) */
+  function monTokenXml(m, img, hash, o) { var T = window.D4E_MONT, U = window.D4EMt, xe = U.xe, d = monTokenData(m); if (o && o.ov) d.props.ov4e = '1';
     var props = '<propertyMapCI>\n<store>\n' + Object.keys(d.props).map(function (k) { return '<entry>\n<string>' + xe(k.toLowerCase()) + '</string>\n<net.rptools.CaseInsensitiveHashMap_-KeyValue>\n<key>' + xe(k) + '</key>\n<value class="string">' + xe(d.props[k]) + '</value>\n</net.rptools.CaseInsensitiveHashMap_-KeyValue>\n</entry>'; }).join('\n') + '\n</store>\n</propertyMapCI>';
     var idx = d.fresh ? 1 : T.nextIndex, macros = d.macros.map(function (mc) { var i = idx++; return T.entry.replace(/@@INDEX@@/g, i).replace('@@UUID@@', U.uuid()).replace('@@COLOR@@', mc.color).replace('@@FONT@@', mc.font).replace('@@SORT@@', xe(mc.sort)).replace('@@GROUP@@', function () { return xe(mc.group); })
       .replace('@@LABEL@@', function () { return xe(mc.label); }).replace('@@TIP@@', function () { return xe(mc.tip); }).replace('@@COMMAND@@', function () { return xe(mc.command); }); }).join('\n');
@@ -443,9 +444,9 @@
   /* 토큰 파일 하나의 내용(zip blob). nameAs 를 주면 토큰 이름을 그것으로(조우 판의 「고블린 2」 같은 번호 붙은 이름) */
   /* 맵 파일(.rpmap)에 넣을 토큰 한 개: 자리(x, y) · 쌓이는 순서(z) · 크기(칸 수)를 받아 토큰 글과 그림을 돌려준다 */
   async function monTokenPart(m, nameAs, o) { var U = window.D4EMt; if (!window.D4E_MONT || !U) throw new Error('토큰 본을 읽지 못했어요.'); var mm = nameAs ? Object.assign({}, m, { n: nameAs }) : m, img = await monImage(m), hash = U.md5(img.bytes), id = U.guid();
-    return { id: id, hash: hash, bytes: img.bytes, name: mm.n, xml: monTokenXml(mm, img, hash, { id: id, x: o.x, y: o.y, z: o.z, size: o.size }) }; }
-  async function monTokenBlob(m, nameAs, size) { var U = window.D4EMt; if (!window.D4E_MONT || !U) throw new Error('토큰 본을 읽지 못했어요.'); await U.loadZip(); var mm = nameAs ? Object.assign({}, m, { n: nameAs }) : m, img = await monImage(m), hash = U.md5(img.bytes), zip = new window.JSZip(), xe = U.xe;
-    zip.file('content.xml', monTokenXml(mm, img, hash, size ? { x: 0, y: 0, z: 0, size: size } : null)); zip.file('properties.xml', '<map>\n  <entry>\n    <string>version</string>\n    <string>' + window.D4E_MONT.version + '</string>\n  </entry>\n</map>');
+    return { id: id, hash: hash, bytes: img.bytes, name: mm.n, xml: monTokenXml(mm, img, hash, { id: id, x: o.x, y: o.y, z: o.z, size: o.size, ov: o.ov }) }; }
+  async function monTokenBlob(m, nameAs, size, ov) { var U = window.D4EMt; if (!window.D4E_MONT || !U) throw new Error('토큰 본을 읽지 못했어요.'); await U.loadZip(); var mm = nameAs ? Object.assign({}, m, { n: nameAs }) : m, img = await monImage(m), hash = U.md5(img.bytes), zip = new window.JSZip(), xe = U.xe;
+    zip.file('content.xml', monTokenXml(mm, img, hash, size ? { x: 0, y: 0, z: 0, size: size, ov: ov } : null)); zip.file('properties.xml', '<map>\n  <entry>\n    <string>version</string>\n    <string>' + window.D4E_MONT.version + '</string>\n  </entry>\n</map>');
     zip.file('assets/' + hash, '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' + hash + '</id>\n  </id>\n  <name>' + xe(mm.n) + '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>');
     zip.file('assets/' + hash + '.png', img.bytes); zip.file('thumbnail', img.bytes); zip.file('thumbnail_large', img.bytes);
     return await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }); }
