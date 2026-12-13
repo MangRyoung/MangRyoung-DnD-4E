@@ -687,8 +687,8 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
   .encgrid:not(.wide) .encadd{grid-column:1;grid-row:1}.encgrid:not(.wide) .encroster{grid-column:1;grid-row:2}
   .encgrid:not(.wide) .encmemo{grid-column:1;grid-row:3}.encgrid:not(.wide) .encmap{grid-column:1;grid-row:4}
   .encgrid:not(.wide) .encside>.encmap,.encgrid:not(.wide) .encside>.encadd,.encgrid:not(.wide) .encside>.encroster{min-height:0}
-  .encgrid:not(.wide)>.encmain{grid-column:2;grid-row:1/span 4;order:0;position:sticky;top:64px}
-  .encgrid:not(.wide) #encSel{grid-column:1/-1;grid-row:5}
+  .encgrid:not(.wide)>.encmain{grid-column:2;grid-row:1/span 5;order:0;position:sticky;top:64px}
+  .encgrid:not(.wide) #encSel{grid-column:1;grid-row:5}.encgrid:not(.wide) #encSel .encsels{grid-template-columns:minmax(0,1fr)}
   .encgrid:not(.wide) .encpick{max-height:46vh}
 }
 
