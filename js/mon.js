@@ -3,8 +3,7 @@
 (function () {
   'use strict';
   var KIND = 'dnd4e_mon', PACK_KEY = 'd4e_monpack';
-  var $ = function (id) { return document.getElementById(id); };
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var $ = D4EUtil.$, esc = D4EUtil.esc;
   var ROLES = ['Skirmisher', 'Brute', 'Soldier', 'Lurker', 'Controller', 'Artillery'];
   var ROLE_KO = { Skirmisher: '척후', Brute: '맹수', Soldier: '병사', Lurker: '잠복', Controller: '제어', Artillery: '포격', Minion: '하수인', Blaster: '폭발형', Obstacle: '장애형', Warder: '수비형' };
   var TRAP_KO = { Trap: '함정', Hazard: '위험 요소', Terrain: '지형' };
@@ -463,7 +462,7 @@
     zip.file('assets/' + hash + '.png', img.bytes); zip.file('thumbnail', img.bytes); zip.file('thumbnail_large', img.bytes);
     return await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }); }
   function fileName(n) { return String(n || 'monster').replace(/[\\/:*?"'<>|\s]+/g, '_'); }
-  function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
+  var download = D4EUtil.download;
   async function saveMonToken(m) { download(await monTokenBlob(m), fileName(m.n) + '.rptok'); }
   /* 끌어다 놓은 것에서 그림 얻기: 파일이 먼저, 없으면 다른 창에서 끌어온 그림 주소 */
   function dragOk(ev) { var ts = Array.prototype.slice.call((ev.dataTransfer && ev.dataTransfer.types) || []); return ts.indexOf('Files') >= 0 || ts.indexOf('text/uri-list') >= 0 || ts.indexOf('text/html') >= 0; }

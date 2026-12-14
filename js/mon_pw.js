@@ -3,11 +3,7 @@
  * 새 틀 · 새 효과는 아래 표(PRESETS · HITS · DURS)에 한 줄을 더한다. 글 모양은 mon.js 의 pwJoin 이 만드는 것과 같아야 칸으로 열린다. */
 (function () {
   'use strict';
-  var esc = function (s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
-  };
+  var esc = D4EUtil.esc;
 
   /* 레벨대(영웅 · 패러곤 · 에픽)에 따라 커지는 값: 지속 피해 · 오라 피해 · 재생 */
   function tier(lv) {

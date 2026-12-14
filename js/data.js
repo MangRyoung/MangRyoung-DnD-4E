@@ -131,9 +131,7 @@
     if (!d) throw new Error('이 브라우저에 보관한 룰 데이터가 없어요.');
     var st = new Blob([JSON.stringify({ v: 1, groups: d.groups })]).stream().pipeThrough(new CompressionStream('gzip'));
     var blob = await new Response(st).blob();
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = PACK;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    D4EUtil.download(blob, PACK, 60000);
     return blob.size;
   }
   async function storePack(pack, name) {

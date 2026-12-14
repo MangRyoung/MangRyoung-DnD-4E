@@ -4,8 +4,7 @@
 (function () {
   'use strict';
   var KIND = 'dnd4e_enc', MAPKIND = 'dnd4e_encmap';
-  var $ = function (id) { return document.getElementById(id); };
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var $ = D4EUtil.$, esc = D4EUtil.esc;
   var M = function () { return window.D4EMon; };
   var TPLKIND = 'dnd4e_enctpl', myTpl = [], tplForm = null; /* 내 틀: 팀 공유 DB 에 둔다 */
   var list = [], enc = null, mapUrl = '', mapDirty = false, selTok = -1, zoom = 1, loaded = false, view = localStorage.getItem('d4e_monview') || 'list', pickQ = '', pickLo = '', pickHi = '', pickRole = '', pickSrc = '', pickAuto = true, wide = false, monEdit = false, dirty = false;

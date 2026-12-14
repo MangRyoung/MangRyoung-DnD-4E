@@ -4,7 +4,7 @@
  * 여기 들어가는 것은 팀이 직접 적은 내용뿐이다. */
 (function () {
   'use strict';
-  var $ = function (id) { return document.getElementById(id); };
+  var $ = D4EUtil.$;
   var A = function () { return window.D4EApp; };
   var KIND = (window.D4E_CONFIG || {}).houseKind || 'dnd4e_house';
   var docs = {}, orig = {};

@@ -28,7 +28,7 @@
   var FLAGS = [['', '없음 (이름만 걸림)'], ['life', '생명선 — 피해로 HP 가 1 아래로 내려가지 않음'], ['smash', '강타 — 내 다음 명중 대상이 기절(내성 · 정예 · 단독은 내 다음 턴 끝까지) + 추가 피해 식, 쓰면 풀림'], ['hammer', '망치질 — 건 사람이 이 대상을 근접 공격하면 풀리고 그 턴 명중 +1 · 피해 +5'], ['sure', '필중 — 내 「맹세 표적」 에게는 반드시 명중'], ['oath', '맹세 표적 — 건 사람의 근접 공격은 두 번 굴려 높은 쪽, 「필중」 도 통함'], ['quarry', '사냥감 — 건 사람이 맞히면 라운드에 한 번 추가 피해(아래 식)'], ['curse', '저주 — 건 사람이 맞히면 라운드에 한 번 추가 피해(아래 식)']];
   var SLOTS = ['', '자세', '형상', '모드'];
   var desc = {}, items = [], editing = '', loaded = false;
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var esc = D4EUtil.esc;
   function gm() { try { return !!(window.D4EApp && D4EApp.isGM('statdb')); } catch (e) { return false; } }
   function durs() { return (window.D4EFx && D4EFx.durs) || ['내다음턴끝']; }
   function flagName(f) { return (FLAGS.filter(function (x) { return x[0] === f; })[0] || ['', f])[1].split(' — ')[0]; }

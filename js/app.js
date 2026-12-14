@@ -2,8 +2,7 @@
 (function () {
   'use strict';
   var E = window.D4E, $ = function (id) { return document.getElementById(id); };
-  var lc = function (s) { return String(s == null ? '' : s).trim().toLowerCase(); };
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var lc = D4EUtil.lc, esc = D4EUtil.esc;
   var db = null, chars = {}, cur = null, res = null;
   var vocabCache = {};
 
@@ -1553,7 +1552,7 @@
   }
   function savePng(el, name, btn) {
     var go = function () { var t0 = btn.textContent; btn.disabled = true; btn.textContent = '만드는 중…';
-      window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true }).then(function (cv) { cv.toBlob(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name.replace(/[\\/:*?"<>|]/g, '_'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); btn.disabled = false; btn.textContent = t0; toast('PNG 로 저장했어요'); }, 'image/png'); })
+      window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true }).then(function (cv) { cv.toBlob(function (b) { D4EUtil.download(b, name.replace(/[\\/:*?"<>|]/g, '_'), 4000); btn.disabled = false; btn.textContent = t0; toast('PNG 로 저장했어요'); }, 'image/png'); })
         .catch(function (e) { btn.disabled = false; btn.textContent = t0; toast('PNG 를 만들지 못했어요: ' + e.message, true); }); };
     if (window.html2canvas) return go();
     var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'; sc.onload = go; sc.onerror = function () { toast('그림 도구를 불러오지 못했어요', true); }; document.head.appendChild(sc);

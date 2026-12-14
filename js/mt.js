@@ -167,7 +167,7 @@
     zip.file('assets/' + mainHash, '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' + mainHash + '</id>\n  </id>\n  <name>' + xe(name) + '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>');
     zip.file('assets/' + mainHash + '.png', mainBytes); zip.file('thumbnail', mainBytes); zip.file('thumbnail_large', mainBytes);
   }
-  function downloadBlob(blob, fileName) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName.replace(/[\\/:*?"'<>|\s]+/g, '_'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
+  function downloadBlob(blob, fileName) { D4EUtil.download(blob, D4EUtil.safeName(fileName)); }
   /* 컷신 보관 토큰(.rptok) — 컷신이 다른 그림일 때만. 없으면 null */
   async function saveKeeper() {
     var d = A().mtData(); await loadZip(); var img = await tokenImage(d), hash = md5(img.bytes), extra = {}, kinds = ['face', 'stand', 'cut'], cutBytes = null;
@@ -187,8 +187,7 @@
     zip.file('properties.xml', '<map>\n  <entry>\n    <string>version</string>\n    <string>' + T().version + '</string>\n  </entry>\n</map>');
     zip.file('assets/' + hash, '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' + hash + '</id>\n  </id>\n  <name>' + xe(d.name) + '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>');
     zip.file('assets/' + hash + '.png', img.bytes); zip.file('thumbnail', img.bytes); zip.file('thumbnail_large', img.bytes);
-    var blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = (d.name || 'token').replace(/[\\/:*?"'<>|\s]+/g, '_') + '.rptok'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), (d.name || 'token') + '.rptok');
     return d;
   }
   /* 붙여 넣기용 글: 맵툴의 decode() 로 풀 수 있게 주소 인코딩 */

@@ -1,9 +1,7 @@
 /* 도감: 「데이터」 탭에서 룰 요소(파워 · 재주 · 클래스 특성 · 마법 물품 …)를 종류별로 찾아보고 걸러 본다. 고르는 창과 달리 캐릭터와 상관없이 전체를 본다. */
 (function () {
   'use strict';
-  var $ = function (id) { return document.getElementById(id); };
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var lc = function (s) { return String(s == null ? '' : s).toLowerCase(); };
+  var $ = D4EUtil.$, esc = D4EUtil.esc, lc = D4EUtil.lc;
   /* 종류: [데이터의 type 들], 이름, 걸러 보기 칸([이름, 값을 꺼내는 함수]) */
   var cls = function (e) { var d = (e.sp || {})['Display'] || ''; var m = /^(.*?) (?:Attack|Utility|Feature|Racial Power|Racial Utility|Pact Boon)\b/.exec(d); return m ? m[1] : (d || ''); };
   var sp = function (k) { return function (e) { return (e.sp || {})[k] || ''; }; };

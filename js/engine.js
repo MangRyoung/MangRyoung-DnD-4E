@@ -7,7 +7,7 @@
   'use strict';
 
   var ABILITIES = ['Strength', 'Constitution', 'Dexterity', 'Intelligence', 'Wisdom', 'Charisma'];
-  var lc = function (s) { return String(s == null ? '' : s).trim().toLowerCase(); };
+  var lc = D4EUtil.lc;
 
   function Db() { this.byId = {}; this.byName = {}; this.byType = {}; this.catName = {}; }
   Db.prototype.add = function (arr) {
