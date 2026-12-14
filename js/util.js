@@ -11,7 +11,9 @@
     });
   }
   function lc(s) {
-    return String(s == null ? '' : s).trim().toLowerCase();
+    return String(s == null ? '' : s)
+      .trim()
+      .toLowerCase();
   }
   /* blob 을 파일로 내려받기. 이름은 부르는 쪽에서 다듬는다. 주소는 조금 뒤에 거둔다(긴 파일은 더 늦게) */
   function download(blob, fileName, keepMs) {

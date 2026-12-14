@@ -81,7 +81,11 @@
     return (
       '<div class="crop-box" role="dialog" aria-label="그림 자르기">' +
       '<b>토큰으로 쓸 곳을 맞춰 주세요</b>' +
-      '<div class="crop-stage"><canvas width="' + VIEW + '" height="' + VIEW + '"></canvas><i class="crop-ring"></i></div>' +
+      '<div class="crop-stage"><canvas width="' +
+      VIEW +
+      '" height="' +
+      VIEW +
+      '"></canvas><i class="crop-ring"></i></div>' +
       '<div class="crop-row"><span>작게</span><input type="range" min="0" max="1" step="0.005" value="0" aria-label="크기"><span>크게</span></div>' +
       '<div class="crop-row"><button class="mini ghost" data-crop="top">위쪽 맞춤</button><button class="mini ghost" data-crop="mid">가운데</button><button class="mini ghost" data-crop="all">전체 보이게</button></div>' +
       '<p class="hint">끌어서 옮기고, 휠이나 막대로 크기를 바꿔요. 동그라미 안이 맵툴 토큰에 보이는 곳이에요.</p>' +
@@ -144,7 +148,17 @@
       box.className = 'crop-back';
       box.innerHTML = html();
       document.body.appendChild(box);
-      state = { im: im, box: box, done: done, cv: box.querySelector('canvas'), range: box.querySelector('input[type=range]'), min: containScale(im), scale: 1, x: 0, y: 0 };
+      state = {
+        im: im,
+        box: box,
+        done: done,
+        cv: box.querySelector('canvas'),
+        range: box.querySelector('input[type=range]'),
+        min: containScale(im),
+        scale: 1,
+        x: 0,
+        y: 0
+      };
       state.onKey = function (ev) {
         if (ev.key === 'Escape') {
           ev.stopPropagation();

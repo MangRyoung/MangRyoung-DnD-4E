@@ -32,60 +32,219 @@
       strong: roll(r.dmgLim),
       step: 5 * tier(m.lv),
       stepObj: withObj(5 * tier(m.lv)),
-      extra: tier(m.lv) + 'd6',
+      extra: tier(m.lv) + 'd6'
     };
   }
 
   /* 자주 쓰는 파워 틀: [열쇠, 묶음, 단추 글, 풀이, 만드는 함수(n = numbers)] */
   var PRESETS = [
-    ['push', '공격', '밀치는 일격', '명중하면 1칸 밀친다', function (n) {
-      return { n: '밀치는 일격', k: 'm', act: '표준', use: '무제한', kw: '', t: n.ac + '; ' + n.hit + ' 피해, 대상을 1칸 밀친다.' };
-    }],
-    ['trip', '공격', '넘어뜨리기', '명중하면 넘어진다', function (n) {
-      return { n: '넘어뜨리기', k: 'M', act: '표준', use: '무제한', kw: '', t: n.fort + '; ' + n.hit + ' 피해, 대상은 넘어진다.' };
-    }],
-    ['grab', '공격', '붙잡기', '약한 피해 + 붙잡힘', function (n) {
-      return { n: '움켜쥐기', k: 'M', act: '표준', use: '무제한', kw: '', t: n.ref + '; ' + n.weak + ' 피해, 대상은 붙잡힌다 (탈출할 때까지).' };
-    }],
-    ['poison', '공격', '독 이빨', '약한 피해 + 지속 독성 피해', function (n) {
-      return { n: '독 이빨', k: 'M', act: '표준', use: '무제한', kw: '독성', t: n.ac + '; ' + n.weak + ' 피해, 대상은 지속 독성 피해 ' + n.stepObj + ' 받는다 (내성 종료).' };
-    }],
-    ['slow', '공격', '둔화 사격', '원거리 + 둔화', function (n) {
-      return { n: '발 묶는 사격', k: 'r', act: '표준', use: '무제한', kw: '', t: '원거리 10; ' + n.ac + '; ' + n.hit + ' 피해, 대상은 둔화 상태가 된다 (내성 종료).' };
-    }],
-    ['daze', '공격', '멍하게 하는 일격', '조우 · 강한 피해 + 멍해짐', function (n) {
-      return { n: '머리를 울리는 일격', k: 'M', act: '표준', use: '조우', kw: '', t: n.ac + '; ' + n.strong + ' 피해, 대상은 멍해짐 상태가 된다 (내성 종료).' };
-    }],
-    ['double', '공격', '두 번 공격', '기본 공격을 두 번', function () {
-      return { n: '연속 공격', k: 'M', act: '표준', use: '무제한', kw: '', t: '이 몬스터는 기본 공격을 두 번 한다.' };
-    }],
-    ['breath', '범위', '브레스', '근거리 분사 5 · 재충전 5 6 · 빗나가면 절반', function (n) {
-      return { n: '브레스', k: 'C', act: '표준', use: '재충전 5 6', kw: '화염', t: '근거리 분사 5; ' + n.ref + '; ' + n.area + ' 화염 피해.\n빗나감: 절반 피해.' };
-    }],
-    ['burst', '범위', '폭발', '범위 폭발 1 · 조우 · 빗나가면 절반', function (n) {
-      return { n: '폭발', k: 'A', act: '표준', use: '조우', kw: '', t: '범위 폭발 1 (10칸 안); ' + n.ref + '; ' + n.area + ' 피해.\n빗나감: 절반 피해.' };
-    }],
-    ['sweep', '범위', '휩쓸기', '근거리 폭발 1 · 주변의 적 모두', function (n) {
-      return { n: '휩쓸기', k: 'C', act: '표준', use: '조우', kw: '', t: '근거리 폭발 1; 대상: 범위 내 모든 적; ' + n.ac + '; ' + n.hit + ' 피해.' };
-    }],
-    ['punish', '반응', '응징', '즉각 반응 · 옆의 적이 다른 대상을 칠 때', function (n) {
-      return { n: '응징', k: 'M', act: '즉각 반응', use: '무제한', kw: '', t: '유발 조건: 인접한 적이 이 몬스터가 아닌 대상을 공격한다.\n' + n.ac + '; ' + n.hit + ' 피해.' };
-    }],
-    ['shift', '이동', '재빠른 발놀림', '이동 행동으로 2칸 시프트', function () {
-      return { n: '재빠른 발놀림', k: '', act: '이동', use: '무제한', kw: '', t: '이 몬스터는 2칸 시프트한다.' };
-    }],
-    ['ca', '특성', '전투 우위', '전투 우위일 때 추가 피해', function (n) {
-      return { n: '전투 우위', k: '', act: '', use: '', kw: '', t: '이 몬스터는 전투 우위를 가진 대상에게 ' + n.extra + '의 추가 피해를 준다.' };
-    }],
-    ['regen', '특성', '재생', '턴을 시작할 때 HP 회복', function (n) {
-      return { n: '재생', k: '', act: '', use: '', kw: '치유', t: '이 몬스터는 자신의 턴을 시작할 때 HP가 1 이상이면 HP ' + n.stepObj + ' 회복한다.' };
-    }],
-    ['reach', '특성', '위협 간격', '도달 2칸 안에 기회 공격', function () {
-      return { n: '위협 간격', k: '', act: '', use: '', kw: '', t: '이 몬스터는 2칸 안의 적에게 기회 공격을 할 수 있다.' };
-    }],
-    ['aura', '특성', '피해 오라', '오라 안에서 턴을 시작하면 피해', function (n) {
-      return { n: '타오르는 기운', k: 'aura', act: '', use: '오라 1', kw: '화염', t: '오라 안에서 턴을 시작하는 적은 ' + n.step + ' 화염 피해를 받는다.' };
-    }],
+    [
+      'push',
+      '공격',
+      '밀치는 일격',
+      '명중하면 1칸 밀친다',
+      function (n) {
+        return { n: '밀치는 일격', k: 'm', act: '표준', use: '무제한', kw: '', t: n.ac + '; ' + n.hit + ' 피해, 대상을 1칸 밀친다.' };
+      }
+    ],
+    [
+      'trip',
+      '공격',
+      '넘어뜨리기',
+      '명중하면 넘어진다',
+      function (n) {
+        return { n: '넘어뜨리기', k: 'M', act: '표준', use: '무제한', kw: '', t: n.fort + '; ' + n.hit + ' 피해, 대상은 넘어진다.' };
+      }
+    ],
+    [
+      'grab',
+      '공격',
+      '붙잡기',
+      '약한 피해 + 붙잡힘',
+      function (n) {
+        return { n: '움켜쥐기', k: 'M', act: '표준', use: '무제한', kw: '', t: n.ref + '; ' + n.weak + ' 피해, 대상은 붙잡힌다 (탈출할 때까지).' };
+      }
+    ],
+    [
+      'poison',
+      '공격',
+      '독 이빨',
+      '약한 피해 + 지속 독성 피해',
+      function (n) {
+        return {
+          n: '독 이빨',
+          k: 'M',
+          act: '표준',
+          use: '무제한',
+          kw: '독성',
+          t: n.ac + '; ' + n.weak + ' 피해, 대상은 지속 독성 피해 ' + n.stepObj + ' 받는다 (내성 종료).'
+        };
+      }
+    ],
+    [
+      'slow',
+      '공격',
+      '둔화 사격',
+      '원거리 + 둔화',
+      function (n) {
+        return {
+          n: '발 묶는 사격',
+          k: 'r',
+          act: '표준',
+          use: '무제한',
+          kw: '',
+          t: '원거리 10; ' + n.ac + '; ' + n.hit + ' 피해, 대상은 둔화 상태가 된다 (내성 종료).'
+        };
+      }
+    ],
+    [
+      'daze',
+      '공격',
+      '멍하게 하는 일격',
+      '조우 · 강한 피해 + 멍해짐',
+      function (n) {
+        return {
+          n: '머리를 울리는 일격',
+          k: 'M',
+          act: '표준',
+          use: '조우',
+          kw: '',
+          t: n.ac + '; ' + n.strong + ' 피해, 대상은 멍해짐 상태가 된다 (내성 종료).'
+        };
+      }
+    ],
+    [
+      'double',
+      '공격',
+      '두 번 공격',
+      '기본 공격을 두 번',
+      function () {
+        return { n: '연속 공격', k: 'M', act: '표준', use: '무제한', kw: '', t: '이 몬스터는 기본 공격을 두 번 한다.' };
+      }
+    ],
+    [
+      'breath',
+      '범위',
+      '브레스',
+      '근거리 분사 5 · 재충전 5 6 · 빗나가면 절반',
+      function (n) {
+        return {
+          n: '브레스',
+          k: 'C',
+          act: '표준',
+          use: '재충전 5 6',
+          kw: '화염',
+          t: '근거리 분사 5; ' + n.ref + '; ' + n.area + ' 화염 피해.\n빗나감: 절반 피해.'
+        };
+      }
+    ],
+    [
+      'burst',
+      '범위',
+      '폭발',
+      '범위 폭발 1 · 조우 · 빗나가면 절반',
+      function (n) {
+        return {
+          n: '폭발',
+          k: 'A',
+          act: '표준',
+          use: '조우',
+          kw: '',
+          t: '범위 폭발 1 (10칸 안); ' + n.ref + '; ' + n.area + ' 피해.\n빗나감: 절반 피해.'
+        };
+      }
+    ],
+    [
+      'sweep',
+      '범위',
+      '휩쓸기',
+      '근거리 폭발 1 · 주변의 적 모두',
+      function (n) {
+        return {
+          n: '휩쓸기',
+          k: 'C',
+          act: '표준',
+          use: '조우',
+          kw: '',
+          t: '근거리 폭발 1; 대상: 범위 내 모든 적; ' + n.ac + '; ' + n.hit + ' 피해.'
+        };
+      }
+    ],
+    [
+      'punish',
+      '반응',
+      '응징',
+      '즉각 반응 · 옆의 적이 다른 대상을 칠 때',
+      function (n) {
+        return {
+          n: '응징',
+          k: 'M',
+          act: '즉각 반응',
+          use: '무제한',
+          kw: '',
+          t: '유발 조건: 인접한 적이 이 몬스터가 아닌 대상을 공격한다.\n' + n.ac + '; ' + n.hit + ' 피해.'
+        };
+      }
+    ],
+    [
+      'shift',
+      '이동',
+      '재빠른 발놀림',
+      '이동 행동으로 2칸 시프트',
+      function () {
+        return { n: '재빠른 발놀림', k: '', act: '이동', use: '무제한', kw: '', t: '이 몬스터는 2칸 시프트한다.' };
+      }
+    ],
+    [
+      'ca',
+      '특성',
+      '전투 우위',
+      '전투 우위일 때 추가 피해',
+      function (n) {
+        return { n: '전투 우위', k: '', act: '', use: '', kw: '', t: '이 몬스터는 전투 우위를 가진 대상에게 ' + n.extra + '의 추가 피해를 준다.' };
+      }
+    ],
+    [
+      'regen',
+      '특성',
+      '재생',
+      '턴을 시작할 때 HP 회복',
+      function (n) {
+        return {
+          n: '재생',
+          k: '',
+          act: '',
+          use: '',
+          kw: '치유',
+          t: '이 몬스터는 자신의 턴을 시작할 때 HP가 1 이상이면 HP ' + n.stepObj + ' 회복한다.'
+        };
+      }
+    ],
+    [
+      'reach',
+      '특성',
+      '위협 간격',
+      '도달 2칸 안에 기회 공격',
+      function () {
+        return { n: '위협 간격', k: '', act: '', use: '', kw: '', t: '이 몬스터는 2칸 안의 적에게 기회 공격을 할 수 있다.' };
+      }
+    ],
+    [
+      'aura',
+      '특성',
+      '피해 오라',
+      '오라 안에서 턴을 시작하면 피해',
+      function (n) {
+        return {
+          n: '타오르는 기운',
+          k: 'aura',
+          act: '',
+          use: '오라 1',
+          kw: '화염',
+          t: '오라 안에서 턴을 시작하는 적은 ' + n.step + ' 화염 피해를 받는다.'
+        };
+      }
+    ]
   ];
 
   /* 효과가 이어지는 기간 */
@@ -107,7 +266,7 @@
     ['grab', '붙잡힘', '대상은 붙잡힌다 (탈출할 때까지)'],
     ['push', '밀치기 1', '대상을 1칸 밀친다'],
     ['pull', '끌어당기기 1', '대상을 1칸 끌어당긴다'],
-    ['slide', '옮기기 1', '대상을 1칸 옮긴다'],
+    ['slide', '옮기기 1', '대상을 1칸 옮긴다']
   ];
 
   function find(table, key) {
@@ -150,9 +309,25 @@
       return '<option' + (d === cur ? ' selected' : '') + '>' + esc(d) + '</option>';
     });
     var chips = HITS.map(function (row) {
-      return '<button class="chipb" data-mchip="' + i + ':' + row[0] + '" title="' + esc(row[2].replace('%d', cur).replace('%n', 'N을')) + '">' + esc(row[1]) + '</button>';
+      return (
+        '<button class="chipb" data-mchip="' +
+        i +
+        ':' +
+        row[0] +
+        '" title="' +
+        esc(row[2].replace('%d', cur).replace('%n', 'N을')) +
+        '">' +
+        esc(row[1]) +
+        '</button>'
+      );
     });
-    return '<div class="pw-chips"><select data-mf="px._dur" title="눌러 넣는 효과가 이어지는 기간">' + opts.join('') + '</select>' + chips.join('') + '</div>';
+    return (
+      '<div class="pw-chips"><select data-mf="px._dur" title="눌러 넣는 효과가 이어지는 기간">' +
+      opts.join('') +
+      '</select>' +
+      chips.join('') +
+      '</div>'
+    );
   }
 
   /* 명중 효과 글 뒤에 칩의 문장을 잇는다 */
@@ -160,7 +335,9 @@
     var row = find(HITS, key);
     if (!row) return hit;
     var text = row[2].replace('%d', DURS.indexOf(dur) >= 0 ? dur : DURS[0]).replace('%n', withObj(5 * tier(lv)));
-    var before = String(hit || '').trim().replace(/[.]\s*$/, '');
+    var before = String(hit || '')
+      .trim()
+      .replace(/[.]\s*$/, '');
     return before ? before + ', ' + text : text;
   }
 
@@ -187,13 +364,21 @@
   /* 다른 몬스터의 파워 찾기: 몬스터 이름(key)이나 파워 이름에 q 가 들어간 것. list = [{ key: 찾을 이름(소문자), raw: 몬스터 }] */
   function search(list, q, max) {
     var out = [];
-    var needle = String(q || '').trim().toLowerCase();
+    var needle = String(q || '')
+      .trim()
+      .toLowerCase();
     if (!needle) return out;
     for (var i = 0; i < list.length && out.length < max; i++) {
       var monHit = list[i].key.indexOf(needle) >= 0;
       var pws = list[i].raw.pw || [];
       for (var j = 0; j < pws.length && out.length < max; j++) {
-        if (monHit || String(pws[j].n || '').toLowerCase().indexOf(needle) >= 0) out.push({ raw: list[i].raw, pi: j });
+        if (
+          monHit ||
+          String(pws[j].n || '')
+            .toLowerCase()
+            .indexOf(needle) >= 0
+        )
+          out.push({ raw: list[i].raw, pi: j });
       }
     }
     return out;
@@ -205,8 +390,18 @@
       .map(function (f, i) {
         var body = String(f.p.t || '').replace(/\s+/g, ' ');
         return (
-          '<div class="pw-brow" data-mborrow="' + i + '" title="눌러서 이 몬스터에 넣기"><b>' + esc(f.p.n || '이름 없음') + '</b><em>' + esc(f.mon.n) + ' · ' + esc(f.mon.lv || 1) + '레벨</em>' +
-          '<span>' + esc(body.length > 110 ? body.slice(0, 110) + '…' : body) + '</span></div>'
+          '<div class="pw-brow" data-mborrow="' +
+          i +
+          '" title="눌러서 이 몬스터에 넣기"><b>' +
+          esc(f.p.n || '이름 없음') +
+          '</b><em>' +
+          esc(f.mon.n) +
+          ' · ' +
+          esc(f.mon.lv || 1) +
+          '레벨</em>' +
+          '<span>' +
+          esc(body.length > 110 ? body.slice(0, 110) + '…' : body) +
+          '</span></div>'
         );
       })
       .join('');
