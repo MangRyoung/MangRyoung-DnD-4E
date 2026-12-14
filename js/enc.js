@@ -187,7 +187,7 @@
     return { blob: await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), n: parts.length, map: !!mapHash }; }
   function addMon(mid, like) { var mi; if (like != null) mi = +like; else { var m = M().all().filter(function (x) { return x.id === mid; })[0]; if (!m) return; var snap = M().clean(M().shown(m)); delete snap.id; var key = JSON.stringify([snap.n, snap.lv, snap.hp, snap.xp]);
       mi = enc.mons.findIndex(function (x) { return JSON.stringify([x.n, x.lv, x.hp, x.xp]) === key; }); if (mi < 0) { enc.mons.push(snap); mi = enc.mons.length - 1; } }
-    var s = sizeOf(enc.mons[mi]), c = Math.max(8, +enc.cell || 50), cols = gridN().x, rows = gridN().y, occ = {};
+    var s = sizeOf(enc.mons[mi]), cols = gridN().x, rows = gridN().y, occ = {};
     enc.toks.forEach(function (t) { for (var a = 0; a < (t.s || 1); a++) for (var b = 0; b < (t.s || 1); b++) occ[(t.x + a) + ',' + (t.y + b)] = 1; });
     var free = function (x, y) { for (var a = 0; a < s; a++) for (var b = 0; b < s; b++) if (occ[(x + a) + ',' + (y + b)]) return false; return true; }, px = 1, py = 1, found = false;
     for (var y = 1; y < rows - s && !found; y++) for (var x = 1; x < cols - s && !found; x++) if (free(x, y)) { px = x; py = y; found = true; }
@@ -261,7 +261,7 @@
       else if (t.id === 'encMapOut') { t.disabled = true; msg('맵 파일을 만드는 중…');
         try { var out = await mapBlob(); M().download(out.blob, M().fileName(enc.name || '조우') + '.rpmap'); msg((pcFail.length ? '일행 중 못 넣은 것: ' + pcFail.join(', ') + ' · ' : '') + '맵 파일을 받았어요. 토큰 ' + out.n + '개' + (out.map ? '와 맵 그림' : '(맵 그림 없음)') + '이 들어 있어요. 맵툴에서 「맵 → 맵 가져오기」로 열어 주세요.'); } catch (e) { msg(''); alert('맵 파일을 만들지 못했어요: ' + e.message); } t.disabled = false; }
       else if (t.id === 'encTok') { if (!enc.toks.length) { msg('판에 올린 몬스터가 없어요.'); return; } t.disabled = true; msg('토큰을 만드는 중…');
-        try { await window.D4EMt.loadZip(); var zip = new window.JSZip(), used = {}; for (var i = 0; i < enc.toks.length; i++) { var nm = label(i), fn = M().fileName(nm), k = fn, c = 2; while (used[k]) k = fn + '_' + (c++); used[k] = 1; zip.file(k + '.rptok', await M().tokenBlob(enc.mons[enc.toks[i].m], nm, enc.toks[i].f || Math.max(1, Math.min(4, enc.toks[i].s || 1)), enc.toks[i].ov ? 1 : 0, enc.toks[i].ovsz || '')); }
+        try { await window.D4EMt.loadZip(); var zip = new window.JSZip(), used = {}; for (var ti = 0; ti < enc.toks.length; ti++) { var tok = enc.toks[ti], nm = label(ti), fname = M().fileName(nm), k = fname, c = 2; while (used[k]) k = fname + '_' + (c++); used[k] = 1; zip.file(k + '.rptok', await M().tokenBlob(enc.mons[tok.m], nm, tok.f || Math.max(1, Math.min(4, tok.s || 1)), tok.ov ? 1 : 0, tok.ovsz || '')); }
           M().download(await zip.generateAsync({ type: 'blob' }), M().fileName(enc.name || 'encounter') + '_tokens.zip'); msg('토큰 ' + enc.toks.length + '개를 묶어서 받았어요. 압축을 풀어 맵 위로 끌어다 놓으면 돼요.'); } catch (e) { msg('만들지 못했어요: ' + e.message); } t.disabled = false; } });
     root.addEventListener('change', function (ev) { var t = ev.target; if (!enc || !t.closest || !t.closest('#encWrap')) return;
       if (t.hasAttribute && t.hasAttribute('data-tov')) { var ot = enc.toks[+t.getAttribute('data-tov')]; if (!ot) return; delete ot.ov; delete ot.ovsz; if (t.value) { ot.ov = 1; if (t.value !== '보통') ot.ovsz = t.value; } touch(); drawBoard(); return; }

@@ -7,7 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var A = function () { return window.D4EApp; };
   var KIND = (window.D4E_CONFIG || {}).houseKind || 'dnd4e_house';
-  var docs = {}, orig = {}, editing = null;
+  var docs = {}, orig = {};
   /* 세팅(룰 세트): 캠페인마다 메이킹 룰과 하우스룰이 다를 수 있다. kind dnd4e_cfg 의 set_* 문서 = {name, points, level, memo}.
    * 하우스룰 문서의 set 이 비어 있으면 모든 세팅 공통, 있으면 그 세팅에서만 적용된다. */
   var CFG = 'dnd4e_cfg', PRESETS = window.D4E_PRESETS || {}, sets = presetSets(), glossary = (window.D4E_GLOSSARY || []).slice(), presetIds = {}, gmDoc = { hashes: [], names: [] }, teams = {}, viewSet = localStorage.getItem('d4e_set') || 'set_bidan', appliedSet = null;
@@ -124,7 +124,7 @@
   function blank() { return { id: '', n: '', t: 'Feat', src: ['하우스룰'], sp: {}, r: [], body: '' }; }
 
   function edit(el, isNew, common) {
-    var app = A(), db = app.db(); editing = el; el.sp = el.sp || {}; el.r = el.r || [];
+    var app = A(), db = app.db(); el.sp = el.sp || {}; el.r = el.r || [];
     var over = !isNew && el.id && (orig[el.id] || (!docs[el.id] && db.byId[el.id]));
     var box = $('hEdit'), types = Object.keys(db.byType).sort();
     var h = '<h3 style="margin-top:0">' + (isNew ? '새 요소' : over ? '공식 요소 고치기' : '고치기') + (el.id ? ' <span class="hint">' + app.esc(el.id) + '</span>' : '') + '</h3><div class="form">';
@@ -234,7 +234,7 @@
     $('hfRAdd').onclick = function () { el.r.push(['statadd', {}]); drawR(); };
     $('hfQAdd').onclick = function () { var u = $('hfQU').value, lv = $('hfQL').value.split(/[,\s|]+/).filter(function (x) { return /^\d+$/.test(x); });
       el.r.push(['select', { type: 'Power', number: '1', name: ($('hfN').value.trim() || '홈브류') + ' 파워', category: '$$CLASS,' + u + (lv.length ? ',' + lv.join('|') : '') }]); drawR(); };
-    $('hfCancel').onclick = function () { editing = null; box.innerHTML = '<p class="hint">왼쪽에서 고르거나 위 버튼으로 새로 만들어 주세요.</p>'; };
+    $('hfCancel').onclick = function () { box.innerHTML = '<p class="hint">왼쪽에서 고르거나 위 버튼으로 새로 만들어 주세요.</p>'; };
     function collect() {
       var list = function (v) { return v.split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
       var out = { id: el.id, n: $('hfN').value.trim(), t: $('hfT').value.trim() };

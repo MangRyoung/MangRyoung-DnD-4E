@@ -4,7 +4,7 @@
   var E = window.D4E, $ = function (id) { return document.getElementById(id); };
   var lc = function (s) { return String(s == null ? '' : s).trim().toLowerCase(); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var db = null, chars = {}, cur = null, res = null, viewing = null;
+  var db = null, chars = {}, cur = null, res = null;
   var vocabCache = {};
 
   var TYPE_KO = { 'Race': '종족', 'Class': '클래스', 'Feat': '재주', 'Power': '파워', 'Skill Training': '기술 숙련', 'Class Feature': '클래스 특성',
@@ -176,17 +176,17 @@
   var lastSync = 0;
   async function syncDown(force) {
     if (!ME.hash || !D4EShare.ready() || syncing || (!force && Date.now() - lastSync < 20000)) return; syncing = true; lastSync = Date.now();
-    try { var rows = await D4EShare.list(undefined, ME.hash), got = 0, changedCur = false;
-      rows.forEach(function (row) { var d = row.data || {}, at = d.at || 0, loc = chars[row.id]; REMOTE[row.id] = { ownerHash: d.ownerHash, at: at }; if (restoreImg(loc, d) && loc === cur) changedCur = true;
+    try { var rows = await D4EShare.list(undefined, ME.hash), got = 0;
+      rows.forEach(function (row) { var d = row.data || {}, at = d.at || 0, loc = chars[row.id]; REMOTE[row.id] = { ownerHash: d.ownerHash, at: at }; restoreImg(loc, d);
         if (!loc) { loc = chars[row.id] = applyDoc({ id: row.id }, d); loc.mt = loc.sy = at; loc.pub = !d.priv; SNAP[row.id] = sig(loc); got++; }
-        else if (at > (loc.mt || 0) && at > (loc.sy || 0)) { applyDoc(loc, d); loc.mt = loc.sy = at; loc.pub = !d.priv; delete loc.foreign; SNAP[row.id] = sig(loc); got++; if (loc === cur) changedCur = true; }
+        else if (at > (loc.mt || 0) && at > (loc.sy || 0)) { applyDoc(loc, d); loc.mt = loc.sy = at; loc.pub = !d.priv; delete loc.foreign; SNAP[row.id] = sig(loc); got++; }
         else if (loc.pub == null) loc.pub = !d.priv; });
       /* 남의 시트를 가져와 둔 것(foreign): 팀 판이 새로우면 따라간다. 내가 고치지 않았으면 통째로, 고쳤으면 팀에만 있는 홈브류 · 구문 · 개인 상태만 합친다 (2026-11-29) */
       var fl = Object.keys(chars).filter(function (k) { return chars[k] && (chars[k].foreign || chars[k]._img); });
-      if (fl.length) { var all = await D4EShare.list(); all.forEach(function (row) { var loc = chars[row.id], d = row.data || {}, at = d.at || 0; if (restoreImg(loc, d) && loc === cur) changedCur = true; if (!loc || !loc.foreign || at <= (loc.fat || 0)) return;
+      if (fl.length) { var all = await D4EShare.list(); all.forEach(function (row) { var loc = chars[row.id], d = row.data || {}, at = d.at || 0; restoreImg(loc, d); if (!loc || !loc.foreign || at <= (loc.fat || 0)) return;
           var edited = loc.fat ? (loc.mt || 0) !== (loc.fmt || 0) : true;
-          if (!edited) { applyDoc(loc, d); loc.fat = at; loc.fmt = loc.mt || 0; SNAP[row.id] = sig(loc); got++; if (loc === cur) changedCur = true; }
-          else { var sy0 = loc.sy; loc.sy = 0; var mg = mergeRemote(loc, d); loc.sy = sy0; loc.fat = at; SNAP[row.id] = sig(loc); if (mg) { got++; if (loc === cur) changedCur = true; } } }); }
+          if (!edited) { applyDoc(loc, d); loc.fat = at; loc.fmt = loc.mt || 0; SNAP[row.id] = sig(loc); got++; }
+          else { var sy0 = loc.sy; loc.sy = 0; var mg = mergeRemote(loc, d); loc.sy = sy0; loc.fat = at; SNAP[row.id] = sig(loc); if (mg) { got++; } } }); }
       saveRaw(); if (got) { if (db && !$('tab-edit').hidden) renderEdit(); toast('다른 기기에서 저장한 시트 ' + got + '개를 가져왔어요'); }
       syncing = false; if (cur && canAuto(cur) && (cur.mt || 0) > (cur.sy || 0)) queueUp(); else if (cur && canAuto(cur) && cur.sy) syncNote('저장됨 · ' + (cur.pub ? '팀에 보임' : '내 보관용')); else queueUp();
     } catch (e) { syncing = false; syncNote('내 시트를 맞추지 못했어요 (' + e.message + ')', true); }
@@ -476,7 +476,7 @@
     if (enh) A.push({ v: enh, label: '강화 · ' + (itemEnh >= inh && itemEnh ? enhItem.n : '내재 보너스'), type: 'Enhancement' });
     A = A.concat(ga.rows);
     var atk = half + mod(am[1]) + prof + enh + ga.sum + flat; if (flat) A.push({ v: flat, label: '파워 자체 보정 · ' + p.n });
-    var hit = hitText || '', dm = /(\d+)\[W\]/.exec(hit), dice = '', mmh = /\+\s*(half |one-half )?(?:your )?(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma) modifier/i.exec(hit), mm = mmh && [mmh[0], mmh[2]], mmHalf = !!(mmh && mmh[1]), Dp = [];
+    var hit = hitText || '', dice = '', mmh = /\+\s*(half |one-half )?(?:your )?(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma) modifier/i.exec(hit), mm = mmh && [mmh[0], mmh[2]], mmHalf = !!(mmh && mmh[1]), Dp = [];
     var die = /(\d+)d(\d+)/.exec(wsp['Damage'] || '1d4') || [0, 1, 4];
     var cut = hit.search(/damage/i), head = cut >= 0 ? hit.slice(0, cut) : hit, terms = [], maxDice = 0, tk, tre = /(\d+)\[W\]|(\d+)d(\d+)/g;
     var rawTerms = [];
@@ -600,7 +600,7 @@
     /* 장비의 속성 · 파워와 홈브류 특성도 버튼으로: 굴림 없이 내용만 찍는 비공격 틀을 쓴다 */
     var clean = function (x) { return String(x || '').replace(/[\"';]/g, '').trim(); }, blankArgs = function (name, kind, usage, action, range, eff, special, group) {
       return { nonatk: 1, group: group, args: { group: '', pname: clean(name), pkind: safe(kind), usage: usage, keyword: '', action: action, range: range || '-', Trigger: '', Target: '-', Effect: eff, Special: special || '', A_Memo: '', submit: '' } }; };
-    (r.worn || []).forEach(function (e) { if (e.t !== 'Magic Item') return; var sp = e.sp || {}, t = T[e.id] || {}, nm0 = t.n || e.n, done = false;
+    (r.worn || []).forEach(function (e) { if (e.t !== 'Magic Item') return; var sp = e.sp || {}, t = T[e.id] || {}, nm0 = t.n || e.n;
       Object.keys(sp).forEach(function (k) { if (!/^(Power|Utility Power|Attack Power)/.test(k) || !sp[k]) return; var raw = String(sp[k]), u = /Daily/i.test(raw.slice(0, 40) + k) ? '#404040' : /Encounter/i.test(raw.slice(0, 40) + k) ? '#704040' : '#407040';
         var am = /(Standard|Move|Minor|Free|Immediate Interrupt|Immediate Reaction|Opportunity|No) Action|Immediate (Interrupt|Reaction)/i.exec(raw), act = am ? (MT_ACT[lc(am[0])] || MT_ACT[lc(am[0]) + ' action'] || MT_ACT[lc(am[0]).replace(' action', '')] || '-') : '-';
         var ipx = blankArgs(nm0, '장비 파워', u, act, '-', txt(e, k), sp['Property'] ? '속성: ' + txt(e, 'Property') : '', act === '-' ? '0. 장비' : ''); var ifx = (ch.fx || {})[e.id]; if (ifx && window.D4EFx) { var ifo = D4EFx.compile(D4EFx.parse(ifx, false).ops, { str: P.strmod, con: P.conmod, dex: P.dexmod, int: P.intmod, wis: P.wismod, cha: P.chamod, lv: P.Level }); if (ifo.length) ipx.args.fx = ifo; }
@@ -636,7 +636,7 @@
   var ITEMPW = {};
   function itemPowersOf(e) { if (ITEMPW[e.id]) return ITEMPW[e.id]; var P = String((e.sp || {})['Power'] || '').trim(), out = []; if (!P) return (ITEMPW[e.id] = out);
     var parts = P.split(/\n(?=(?:(?:Attack|Utility) )?(?:Power\s*\(|Utility \())/).filter(function (x) { return /^(?:(?:Attack|Utility) )?(?:Power|Utility)\b/.test(x.trim()); });
-    parts.forEach(function (tx0, i) { tx0 = tx0.trim(); var nl = tx0.search(/[:\n]/), hm = /^[^\n]*?\)\s*(?:[:*]\s*)?(?:(?:Daily|Encounter|At-Will)\s*)?(?:\([^)]*\))?/.exec(tx0), head = tx0.split('\n')[0];
+    parts.forEach(function (tx0, i) { tx0 = tx0.trim(); var head = tx0.split('\n')[0];
       var u = /\b(Daily|Encounter|At-Will|Consumable)\b/i.exec(head), use = u ? u[1].replace(/^./, function (c) { return c.toUpperCase(); }) : 'Daily';
       var am = /\b((?:Standard|Move|Minor|Free|No|Opportunity) Action|Immediate (?:Interrupt|Reaction))\b/i.exec(tx0), act = am ? am[1].replace(/\b\w/g, function (c) { return c.toUpperCase(); }).replace(/ Action$/, ' Action') : '';
       var kw = []; var pm = /\(([^)]*)\)/.exec(head); if (pm) pm[1].split(/[•✦,*]/).forEach(function (k) { k = k.trim(); if (k && !/^(Daily|Encounter|At-Will|Consumable)$/i.test(k) && !/Action$/i.test(k)) kw.push(k); });
@@ -729,10 +729,6 @@
     h += '<div class="vit def">' + st('ac', 'AC') + st('fortitude defense', 'Fort') + st('reflex defense', 'Ref') + st('will defense', 'Will') + '</div></div></div>';
     if (s['inherent attack'] || s['inherent defense']) h += '<p class="inh">내재 보너스 · 공격 굴림과 피해 굴림 +' + (s['inherent attack'] || 0) + ' · 방어 +' + (s['inherent defense'] || 0) + ' <span class="hint">강화 보너스라 마법 장비의 강화와는 큰 쪽만 적용돼요. 치명타 주사위는 마법 무기 · 도구의 치명타 속성으로 붙어요</span></p>';
     h += '<div class="why" id="why" hidden></div>';
-    var ab = '<table class="tbl"><tr><th></th><th class="n">값</th><th class="n">수정치</th><th class="n">+½레벨</th></tr>';
-    E.ABILITIES.forEach(function (a) { var v = s[lc(a)] || 10, m = Math.floor((v - 10) / 2);
-      ab += '<tr data-why="' + lc(a) + '"><td><b>' + a.slice(0, 3).toUpperCase() + '</b> <span class="hint">' + AB_KO[a] + '</span></td><td class="n">' + v + '</td><td class="n">' + (m >= 0 ? '+' : '') + m + '</td><td class="n">' + (m + half >= 0 ? '+' : '') + (m + half) + '</td></tr>'; });
-    ab += '</table>';
     var skl = '<div class="skills">';
     (db.byType['Skill'] || []).slice().sort(function (a, b) { return a.n < b.n ? -1 : 1; }).forEach(function (sk) {
       var v = s[lc(sk.n)] || 0, tr = (s[lc(sk.n + ' trained')] || 0) > 0;
@@ -761,7 +757,7 @@
         (mine && x ? '<span class="ft-a"><i>' + esc(fwhere(x)) + '</i><button class="mini ghost" data-fsel="' + esc(x.key) + '">바꾸기</button><button class="mini ghost" data-fdel="' + esc(x.key) + '" data-fid="' + esc(e.id) + '" title="빼기">×</button></span>' : '') + '</div>'; }).join('') +
       (mine ? fopen.map(function (x) { return '<div class="ftile todo" data-fsel="' + esc(x.key) + '"><b>+ 재주 고르기</b><small>' + esc(fwhere(x)) + ' · 비어 있어요</small></div>'; }).join('') : '') + '</div>');
     /* 그 밖의 보정: 계산은 됐지만 위에 자리가 없는 값들 + 조건부 보정 */
-    var OTH = { 'saving throws': '내성 굴림', 'death saving throws': '죽음 내성 굴림', 'attack rolls': '공격 굴림', 'damage rolls': '피해 굴림', 'damage': '피해', 'inherent attack': '내재 공격 · 피해', 'action points': '액션 포인트' }, oth = '', cond = '';
+    var OTH = { 'saving throws': '내성 굴림', 'death saving throws': '죽음 내성 굴림', 'attack rolls': '공격 굴림', 'damage rolls': '피해 굴림', 'damage': '피해', 'inherent attack': '내재 공격 · 피해', 'action points': '액션 포인트' }, oth = '';
     Object.keys(s).sort().forEach(function (k) { if (!s[k]) return; var lab = OTH[k], m;
       if (!lab && (m = /^resist:(.+)$/.exec(k))) lab = '저항 ' + (gloss(m[1]) || m[1]);
       if (!lab && (m = /^(.+):(attack|damage)$/.exec(k))) lab = (m[2] === 'attack' ? '공격' : '피해') + ' (' + m[1].split(',').map(function (x) { x = x.trim(); var e2 = db.byId[x.toUpperCase()]; return e2 ? e2.n : gloss(x.replace(/ group$/, '')) || x; }).join(' · ') + ')';
@@ -777,7 +773,7 @@
   function fxTab() {
     var F = window.D4EFx, bx = document.createElement('div'); bx.className = 'hbpick'; if (!F) { bx.textContent = '구문 도구를 읽지 못했어요.'; return bx; } cur.fx = cur.fx || {};
     var MK = markPlan(cur, res), list = fxPowers(), T = cur.tr || {}, nSug = 0, nErr = 0, actx = { r: res, ch: cur }, txt = function (p, k) { var t = T[p.id], f = (t && t.f) || {}, sp = p.sp || {}; return String(f[k] || (glossAuto ? gsub(sp[k] || '') : sp[k] || '')); };
-    var SUG = {}, cards = list.map(function (p0) { var p = eff(p0, cur), sp = p.sp || {}, isAtk = !!attackInfo(p, actx), have = cur.fx[p.id] || '', mk = MK.fx(p0.n), sug = SUG[p.id] = mk ? mk.split('\n') : F.suggest(p0.sp || {}, isAtk), pr = F.parse(have, isAtk), u = usageClass(p), same = have && sug.join('\n') === F.str(pr.ops, isAtk);
+    var SUG = {}, cards = list.map(function (p0) { var p = eff(p0, cur), isAtk = !!attackInfo(p, actx), have = cur.fx[p.id] || '', mk = MK.fx(p0.n), sug = SUG[p.id] = mk ? mk.split('\n') : F.suggest(p0.sp || {}, isAtk), pr = F.parse(have, isAtk), u = usageClass(p), same = have && sug.join('\n') === F.str(pr.ops, isAtk);
       if (sug.length && !have) nSug++; if (pr.errs.length) nErr++;
       var rows = [['명중', 'Hit'], ['빗나감', 'Miss'], ['효과', 'Effect']].map(function (k) { var t = txt(p, k[1]); return t ? '<div class="fx-src"><b>' + k[0] + '</b> ' + esc(t) + '</div>' : ''; }).join('');
       return '<div class="fx-card' + (pr.errs.length ? ' bad' : have ? ' on' : '') + '"><div class="fx-h"><b>' + esc((T[p.id] && T[p.id].n) || p.n) + '</b> <span class="hint">' + (u === 'day' ? '일일' : u === 'enc' ? '조우' : '상시') + (isAtk ? ' · 공격' : '') + '</span></div>' + rows +
@@ -943,7 +939,7 @@
     $('abMode').onclick = function () { cur.abMode = free ? 'buy' : 'free'; saveChars(); renderAbil(); };
     if ($('abReset')) $('abReset').onclick = function () { cur.abilities = { Strength: 10, Constitution: 10, Dexterity: 10, Intelligence: 10, Wisdom: 10, Charisma: 8 }; rebuild(); renderAbil(); };
     E.ABILITIES.forEach(function (a) {
-      var v = cur.abilities[a], fin = res ? (res.stats[lc(a)] || v) : v, l = document.createElement('div'); l.className = 'ab';
+      var v = cur.abilities[a], l = document.createElement('div'); l.className = 'ab';
       l.innerHTML = '<span class="an"><b>' + a.slice(0, 3).toUpperCase() + '</b> <span class="hint">' + AB_KO[a] + '</span></span>';
       if (free) {
         var i = document.createElement('input'); i.type = 'number'; i.min = 3; i.max = 20; i.value = v;
@@ -1595,7 +1591,6 @@
     cur.eq.main = e.id; if (g.n) { cur.tr = cur.tr || {}; cur.tr[e.id] = Object.assign({}, cur.tr[e.id] || {}, { n: g.n }); } syncEquip(); }
   function hxOpt(x) { var o = (x && x.opts) || []; for (var i = 0; i < o.length; i++) if (o[i].id === x.pick) return o[i]; return null; }
   /* 카드 요약: 선택지가 있으면 고른 것의 글, 안 골랐으면 선택지 이름들 (본문이 각주뿐일 때 각주가 보이던 것) */
-  function hxSum(x) { var ol = x.opts || []; if (!ol.length) return x.text || ''; var po = hxOpt(x); if (po) return po.text || po.n; return ol.map(function (o) { return o.n; }).join(' · ') + ' 가운데 하나'; }
   function hxOptRow(o, fxv) { return '<div class="hxo-row" data-oid="' + esc(o.id) + '"><div class="hx-r"><input type="text" data-ho="n" placeholder="선택지 이름" value="' + esc(o.n || '') + '"><button type="button" class="mini ghost" data-hxodel="1" title="이 선택지 지우기">×</button></div><input type="text" data-ho="flav" placeholder="분위기 글 (없어도 돼요)" value="' + esc(o.flav || '') + '"><textarea data-ho="text" placeholder="이 선택지의 효과">' + esc(o.text || '') + '</textarea><textarea data-ho="fx" class="hxo-fxin" placeholder="자동화 구문 (없어도 돼요) — 예: 상시: 보정 명중+1 전투우위 · 반죽음: 부여 생명선 · 수치 AC+1 방패 · 얻기 파워 id" spellcheck="false">' + esc(fxv || '') + '</textarea></div>'; }
   function passiveList(ch, r) {
     var T = ch.tr || {}, out = [], g = function (x) { return glossAuto ? gsub(String(x || '')) : String(x || ''); }, nmOf = function (e) { return (T[e.id] && T[e.id].n) || e.n; };

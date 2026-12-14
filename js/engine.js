@@ -44,10 +44,10 @@
     for (var i = 0; i < ands.length; i++) {
       var ors = ands[i].split('|'), ok = false;
       for (var j = 0; j < ors.length && !ok; j++) {
-        var tk = ors[j].trim(), neg = false;
+        var tk = ors[j].trim();
         if (!tk) { ok = true; break; }
         /* "!beast form" 처럼 앞에 ! 가 붙으면 그 분류가 없어야 맞는다 (드루이드의 야수 형상이 아닌 상시 파워 칸) */
-        if (tk.charAt(0) === '!') { neg = true; tk = tk.slice(1).trim(); if (!matchCategory(db, el, tk, vars)) { ok = true; break; } continue; }
+        if (tk.charAt(0) === '!') { tk = tk.slice(1).trim(); if (!matchCategory(db, el, tk, vars)) { ok = true; break; } continue; }
         if (tk.charAt(0) === '$') tk = vars[tk] || tk;
         var cats = el.cat || [], k = lc(tk), cid = db.catName[k], named = db.byName[k] || [];
         if (el.id === tk || lc(el.n) === k) ok = true;

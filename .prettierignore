@@ -1,0 +1,10 @@
+# 정렬(prettier)은 js 코드만 — 데이터 · 만들어지는 조각 · 틀은 뺀다
+/*
+!/js
+/js/config.js
+/js/mt_tpl.js
+/js/mon_tpl.js
+/js/mon_ko.js
+/js/mon_ko_w.js
+/js/ko.js
+/js/app/
