@@ -135,13 +135,48 @@
       .replace(/<width>\d+<\/width>\s*<height>\d+<\/height>\s*<isoWidth>\d+<\/isoWidth>\s*<isoHeight>\d+<\/isoHeight>/, '<width>' + img.w + '</width>\n<height>' + img.h + '</height>\n<isoWidth>' + img.w + '</isoWidth>\n<isoHeight>' + img.h + '</isoHeight>')
       .replace('@@PROPS@@', function () { return props; }).replace('@@MACROS@@', function () { return macros + '\n'; });
   }
-  /* 조우 맵 파일에 넣을 PC 토큰 한 장: { id, name, xml, assets:[{hash,bytes,name}] } */
+  /* 12-14 감우(전체 검토): 맵툴 1.18 은 토큰의 그림 자리가 토큰 · 초상 · 스탠딩(charsheet) 셋뿐이라, 컷신 그림은 rptok 을 끌어넣을 때 읽히지 않고(loadToken 이 그 셋만 읽음) 캠페인 파일에도 안 담긴다(imageAssetMap 의 cut 항목은 버려짐).
+   * 그래서 컷신 그림을 든 GM 층 토큰 「컷인 보관 · 이름」 을 따로 만든다 — 조우 맵에는 저절로 넣고, PC 토큰 내보내기에는 단추로 받는다. Lib:4E cut_keep 과 같은 이름 규칙 */
+  function keeperName(name) { return '컷인 보관 · ' + name; }
+  function keeperXml(name, hash, img, o) {
+    var t = T(), base = t.token.replace(/<entry>\s*<int>\d+<\/int>\s*<net\.rptools\.maptool\.model\.MacroButtonProperties>[\s\S]*?<\/net\.rptools\.maptool\.model\.MacroButtonProperties>\s*<\/entry>\s*/g, '');
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + base.replace('@@ID@@', guid()).replace('@@EXP@@', guid()).replace('@@IMG@@', hash).replace('@@NAME@@', function () { return xe(keeperName(name)); })
+      .replace(/<width>\d+<\/width>\s*<height>\d+<\/height>\s*<isoWidth>\d+<\/isoWidth>\s*<isoHeight>\d+<\/isoHeight>/, '<width>' + img.w + '</width>\n<height>' + img.h + '</height>\n<isoWidth>' + img.w + '</isoWidth>\n<isoHeight>' + img.h + '</isoHeight>')
+      .replace('<tokenType>PC</tokenType>', '<tokenType>NPC</tokenType>').replace('<layer>TOKEN</layer>', '<layer>GM</layer>').replace('<hasSight>true</hasSight>', '<hasSight>false</hasSight>')
+      .replace('<notes></notes>', '<notes>' + xe('「' + name + '」 의 컷신 그림을 캠페인 파일에 같이 저장하려고 둔 토큰이에요(제작기가 만듦). 지워도 되지만, 그러면 GM 컴퓨터를 바꿀 때 컷신이 사라질 수 있어요.') + '</notes>')
+      .replace('@@PROPS@@', '<propertyMapCI>\n<store/>\n</propertyMapCI>').replace('@@MACROS@@', '')
+      .replace(/<x>-?\d+<\/x>(\s*)<y>-?\d+<\/y>(\s*)<z>-?\d+<\/z>(\s*)<lastX>-?\d+<\/lastX>(\s*)<lastY>-?\d+<\/lastY>/, function (m, a, b, c2, d2) { return o ? '<x>' + o.x + '</x>' + a + '<y>' + o.y + '</y>' + b + '<z>' + o.z + '</z>' + c2 + '<lastX>' + o.x + '</lastX>' + d2 + '<lastY>' + o.y + '</lastY>' : m; });
+  }
+  /* 컷신이 토큰 · 초상 · 스탠딩과 다른 그림일 때만 보관 토큰이 필요하다 */
+  function needKeeper(extra, hash) { return !!(extra.cut && extra.cut !== hash && extra.cut !== extra.face && extra.cut !== extra.stand); }
+  function keeperPart(d, extra, bytes, o) {
+    return new Promise(function (ok) { var im = new Image(); im.onload = function () { var w = im.width || 512, h = im.height || 512, xml = keeperXml(d.name, extra.cut, { w: w, h: h }, o).replace(/^<\?xml[^>]*\?>\s*/, ''); ok({ id: (/<baGUID>([^<]+)<\/baGUID>/.exec(xml) || [])[1], name: keeperName(d.name), xml: xml, assets: [{ hash: extra.cut, bytes: bytes, name: d.name + ' cut' }] }); }; im.onerror = function () { ok(null); }; im.src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' })); });
+  }
+  /* 조우 맵 파일에 넣을 PC 토큰 한 장: { id, name, xml, assets:[{hash,bytes,name}], keeper } */
   async function pcPart(d, o) { await loadZip(); var img = await tokenImage(d), hash = md5(img.bytes), assets = [{ hash: hash, bytes: img.bytes, name: d.name }], extra = {}, kinds = ['face', 'stand', 'cut'];
     for (var ki = 0; ki < kinds.length; ki++) { var by = await pngOf(d[kinds[ki]] || (kinds[ki] === 'stand' ? d.tok : '')); if (!by) continue; var h2 = md5(by); extra[kinds[ki]] = h2; assets.push({ hash: h2, bytes: by, name: d.name + ' ' + kinds[ki] }); }
     if (extra.cut) { d.props = Object.assign({}, d.props); d.props.cut_img = 'asset://' + extra.cut; }
     var xml = tokenXml(d, img, hash, extra).replace(/^<\?xml[^>]*\?>\s*/, ''), id = (/<baGUID>([^<]+)<\/baGUID>/.exec(xml) || [])[1];
     xml = xml.replace(/<x>-?\d+<\/x>(\s*)<y>-?\d+<\/y>(\s*)<z>-?\d+<\/z>(\s*)<lastX>-?\d+<\/lastX>(\s*)<lastY>-?\d+<\/lastY>/, '<x>' + o.x + '</x>$1<y>' + o.y + '</y>$2<z>' + o.z + '</z>$3<lastX>' + o.x + '</lastX>$4<lastY>' + o.y + '</lastY>');
-    return { id: id, name: d.name, xml: xml, assets: assets }; }
+    var keeper = null;
+    if (needKeeper(extra, hash)) { var cb = assets.filter(function (a) { return a.hash === extra.cut; })[0]; keeper = await keeperPart(d, extra, cb.bytes, { x: o.x, y: o.y, z: o.z + 1000 }); }
+    return { id: id, name: d.name, xml: xml, assets: assets, keeper: keeper }; }
+  function rptokZip(zip, xml, mainHash, mainBytes, name) {
+    zip.file('content.xml', xml);
+    zip.file('properties.xml', '<map>\n  <entry>\n    <string>version</string>\n    <string>' + T().version + '</string>\n  </entry>\n</map>');
+    zip.file('assets/' + mainHash, '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' + mainHash + '</id>\n  </id>\n  <name>' + xe(name) + '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>');
+    zip.file('assets/' + mainHash + '.png', mainBytes); zip.file('thumbnail', mainBytes); zip.file('thumbnail_large', mainBytes);
+  }
+  function downloadBlob(blob, fileName) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName.replace(/[\\/:*?"'<>|\s]+/g, '_'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
+  /* 컷신 보관 토큰(.rptok) — 컷신이 다른 그림일 때만. 없으면 null */
+  async function saveKeeper() {
+    var d = A().mtData(); await loadZip(); var img = await tokenImage(d), hash = md5(img.bytes), extra = {}, kinds = ['face', 'stand', 'cut'], cutBytes = null;
+    for (var ki = 0; ki < kinds.length; ki++) { var by = await pngOf(d[kinds[ki]] || (kinds[ki] === 'stand' ? d.tok : '')); if (!by) continue; extra[kinds[ki]] = md5(by); if (kinds[ki] === 'cut') cutBytes = by; }
+    if (!needKeeper(extra, hash)) return null;
+    var part = await keeperPart(d, extra, cutBytes, null); if (!part) return null;
+    var zip = new window.JSZip(); rptokZip(zip, '<?xml version="1.0" encoding="UTF-8"?>\n' + part.xml, extra.cut, cutBytes, part.name);
+    downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), part.name + '.rptok'); return part.name;
+  }
   async function saveToken() {
     var d = A().mtData(); await loadZip(); var img = await tokenImage(d), hash = md5(img.bytes), zip = new window.JSZip();
     var extra = {}, kinds = ['face', 'stand', 'cut'];
@@ -207,11 +242,12 @@
     if (!box) { box = document.createElement('div'); box.id = 'mtBox'; box.className = 'mtbox'; document.body.appendChild(box); }
     var atk = d.powers.filter(function (p) { return !p.nonatk; }).length, cnt = function (k) { return d.powers.filter(function (p) { return p.src === k; }).length; }, nItem = cnt('item'), nPas = cnt('pas');
     box.innerHTML = '<div class="mtin"><button class="mtx" data-mt="close" title="닫기">×</button><h3>맵툴로 내보내기</h3>' +
-      '<p class="hint">' + he(d.name) + ' · 파워 ' + cnt('power') + '개(공격 ' + atk + ') · 기술 ' + d.skills.length + '개 · 맵툴 ' + he(T().version) + ' 기준. 글은 내 번역 → 용어 자동 번역 → 원문 순으로 들어가요.</p>' +
+      '<p class="hint">' + he(d.name) + ' · 파워 ' + cnt('power') + '개(공격 ' + atk + ') · 기술 ' + d.skills.length + '개 · ' + (fmt() === 'new' ? 'Lib:4E 새 캠페인 꼴' : '맵툴 ' + he(T().version) + ' 기준') + '. 글은 내 번역 → 용어 자동 번역 → 원문 순으로 들어가요.</p>' +
       '<div class="mtwant"><b>맞출 캠페인</b><select data-mtfmt>' + FMTS.map(function (f) { return '<option value="' + f[0] + '"' + (fmt() === f[0] ? ' selected' : '') + '>' + he(f[1]) + '</option>'; }).join('') + '</select><span class="hint">' + (fmt() === 'new' ? '토큰에는 자료와 한 줄 호출만 들어가요. Lib:4E 가 있는 새 캠페인에서만 돌아요. 몬스터 · 조우 내보내기도 이 선택을 따라요.' : '매크로 글이 토큰에 통째로 들어가는 예전 꼴이에요. 몬스터 · 조우 내보내기도 이 선택을 따라요.') + '</span></div>' +
       '<div class="mtwant"><b>버튼으로 더 넣을 것</b>' + [['item', '장비 파워', nItem], ['pas', '패시브 묶음 (재주 · 특성 · 장비 속성 · 홈브류 …)', nPas]].map(function (w) { return '<label><input type="checkbox" data-mtw="' + w[0] + '"' + (want[w[0]] ? ' checked' : '') + '> ' + w[1] + ' <span class="hint">' + w[2] + '개</span></label>'; }).join('') + '<span class="hint">패시브 묶음은 시트의 「패시브 효과」에서 편집해요. 클래스 · 종족 특성이 주는 파워는 파워에 이미 들어 있어요</span></div>' +
       '<p class="hint">초상(토큰 그림) · 스탠딩 · 컷신은 「고르기」 의 「초상 · 스탠딩 · 컷신」 탭에서 넣어요. 넣어 두면 토큰 파일에 같이 들어가요.</p>' +
-      '<div class="mtrow"><div><b>가) 토큰 파일</b><p class="hint">.rptok 을 받아 맵 위로 끌어다 놓으면 돼요. 「PC 기본」 토큰의 매크로가 그대로 들어 있어요.</p><button data-mt="tok">토큰 파일 받기</button></div>' +
+      '<div class="mtrow"><div><b>가) 토큰 파일</b><p class="hint">.rptok 을 받아 맵 위로 끌어다 놓으면 돼요. ' + (fmt() === 'new' ? '파워 자료(pw4e)와 Lib:4E 를 부르는 단추가 들어 있어요.' : '「PC 기본」 토큰의 매크로가 그대로 들어 있어요.') + '</p><button data-mt="tok">토큰 파일 받기</button>' +
+      (d.cut ? ' <button data-mt="keeper" class="ghost" title="맵툴 1.18 은 컷신 그림을 토큰 파일에서 읽지 않아요. 이 토큰을 GM 층(아무 맵)에 한 번 놓아 두면 캠페인 파일에 같이 저장돼요">컷신 보관 토큰 받기</button>' : '') + '</div>' +
       '<div><b>나) 있는 토큰에 덮어쓰기</b><p class="hint">캠페인에 「시트 불러오기」 매크로를 한 번 넣어 두고, 토큰을 고른 뒤 그 매크로에 글을 붙여 넣어요. 수치와 능력 버튼만 바뀌어요.</p><button data-mt="copy">시트 글 복사</button> <button data-mt="loader">불러오기 매크로 복사</button></div></div>' +
       '<details><summary>수치 미리 보기</summary><div class="mtprev">' + Object.keys(d.props).map(function (k) { return '<span>' + he(k) + ' <b>' + he(d.props[k]) + '</b></span>'; }).join('') + '</div>' +
       '<table class="mttab"><tr><th>능력</th><th>공격</th><th>피해</th></tr>' + d.powers.filter(function (p) { return p.src === 'power'; }).map(function (p) { var a = p.args; return '<tr><td>' + he(a.pname) + '</td><td>' + (p.nonatk ? '—' : '1d20 + ' + (+a.Amod + d.props[a.AHit === 'Hit' ? 'hit' : 'Hit2']) + ' vs ' + he(a.Attack)) + '</td><td>' + (p.nonatk || !a.Damage ? '—' : he(a.Damage) + ' + ' + he(a.ADM)) + '</td></tr>'; }).join('') + '</table></details>' +
@@ -222,7 +258,8 @@
     box.onchange = function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-mtfmt')) { setFmt(e.target.value); open(); return; } var w = e.target.getAttribute && e.target.getAttribute('data-mtw'); if (w) { want[w] = e.target.checked; localStorage.setItem('d4e_mtwant', JSON.stringify(want)); } };
     box.onclick = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-mt');
       if (e.target === box || k === 'close') box.style.display = 'none';
-      else if (k === 'tok') { msg('만드는 중…'); saveToken().then(function () { msg('토큰 파일을 받았어요. 맵툴 맵 위로 끌어다 놓아 보세요.'); }, function (er) { msg('만들지 못했어요: ' + er.message); }); }
+      else if (k === 'tok') { msg('만드는 중…'); saveToken().then(function () { msg('토큰 파일을 받았어요. 맵툴 맵 위로 끌어다 놓아 보세요.' + (d.cut ? ' 컷신이 토큰 · 초상 · 스탠딩과 다른 그림이면 「컷신 보관 토큰」 도 받아 GM 층에 놓아 두세요.' : '')); }, function (er) { msg('만들지 못했어요: ' + er.message); }); }
+      else if (k === 'keeper') { msg('만드는 중…'); saveKeeper().then(function (nm) { msg(nm ? '「' + nm + '」 토큰을 받았어요. 맵툴 아무 맵의 GM 층에 놓고 캠페인을 저장하면 컷신 그림이 파일에 남아요.' : '컷신이 토큰 · 초상 · 스탠딩 중 하나와 같은 그림이라 보관 토큰이 필요 없어요.'); }, function (er) { msg('만들지 못했어요: ' + er.message); }); }
       else if ((k === 'copy' || k === 'loader') && fmt() === 'new') msg('「Test : 망령 뉴 캠페인」 꼴은 토큰 파일로만 내보낼 수 있어요. (있는 토큰에 덮어쓰기는 기존 캠페인 꼴에서만)');
       else if (k === 'copy') copy(pasteText(), '시트 글을 복사했어요. 맵툴에서 토큰을 고르고 「시트 불러오기」에 붙여 넣으세요.');
       else if (k === 'loader') copy(LOADER, '매크로를 복사했어요. 캠페인 매크로 창에서 새 매크로를 만들고 붙여 넣으세요(이름은 「시트 불러오기」).'); };
