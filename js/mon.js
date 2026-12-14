@@ -815,6 +815,14 @@
     '범위 내 모든 아군',
     '범위 내 자신과 모든 아군'
   ];
+  /* 12-14 감우 「조우 제작기 몬스터 추출 신버전 호환 시험」: 공격 굴림(「+10 vs AC」) 앞의 「;」 조각이 사거리 · 대상 · 설명문 중 무엇인지.
+   * 「…만 · only」 로 끝나면 대상, 사거리 낱말로 시작하거나 짧으면 사거리, 그 밖의 문장(「놀 청소부는 돌진하여 … 공격을 한다」 — 자료집 671개)은 효과로. 전엔 전부 사거리로 들어가 토큰의 「사거리」 에 문장이 나왔다 */
+  var RANGE_WORD = /^(Reach|Ranged|Close|Area|Melee|간격|도달|원거리|근거리|범위|근접|오라|aura)/i;
+  function preSegKind(x) {
+    if (/^(targets?)\b|대상|\bonly\s*[.:]?$|만$/i.test(x)) return 'target';
+    if (RANGE_WORD.test(x) || x.length <= 12) return 'range';
+    return 'effect';
+  }
   function pwSplit(p) {
     var x = { trigger: '', range: '', target: '', bonus: '', vs: 'AC', dice: '', dtype: '', hit: '', miss: '', effect: '' },
       main = [];
@@ -850,9 +858,11 @@
       })
       .filter(Boolean)
       .forEach(function (y) {
-        if (/^(targets?|대상)\s*:?\s+/i.test(y)) x.target = y.replace(/^(targets?|대상)\s*:?\s*/i, '');
-        else if (!x.range) x.range = y;
-        else x.target = x.target ? x.target + '; ' + y : y;
+        var kind = preSegKind(y);
+        if (kind === 'effect') x.effect = x.effect ? y + ' ' + x.effect : y;
+        else if (kind === 'target' || x.range)
+          x.target = x.target ? x.target + '; ' + y.replace(/^(targets?|대상)\s*:?\s*/i, '') : y.replace(/^(targets?|대상)\s*:?\s*/i, '');
+        else x.range = y;
       });
     var rest = t.slice(am.index + am[0].length).replace(/^\s*[;,.]\s*/, ''),
       dm = /^(\d+d\d+(?:\s*[+\-]\s*\d+)?|\d+)\s+((?:[^,.;(]*?\s)?)(?:damage|피해)/i.exec(rest);
@@ -2055,9 +2065,11 @@
       })
       .filter(Boolean)
       .forEach(function (x) {
-        if (/^targets?\b|대상/i.test(x)) o.target = x.replace(/^(targets?|대상)\s*:?\s*/i, '');
-        else if (!o.range) o.range = x;
-        else o.trigger = o.trigger || x;
+        /* 설명문 조각은 pwSplit 이 이미 effect 로 담아 fin 이 붙이므로 여기선 건너뜀 */
+        var kind = preSegKind(x);
+        if (kind === 'target') o.target = x.replace(/^(targets?|대상)\s*:?\s*/i, '');
+        else if (kind === 'range' && !o.range) o.range = x;
+        else if (kind === 'range') o.trigger = o.trigger || x;
       });
     if (!o.range) o.range = p.k === 'm' || p.k === 'M' ? '근접 1' : p.k === 'r' || p.k === 'R' ? '원거리 10' : '';
     if (!o.target && /^[CcAa]$/.test(p.k || '')) o.target = '범위 내 모든 크리처';
