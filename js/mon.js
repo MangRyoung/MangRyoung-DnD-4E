@@ -65,7 +65,19 @@
     /* 사이트 기본 자료집(data/monster-pack.json) + 이 브라우저에 불러온 자료집. 같은 이름이 둘 다 있으면 사이트 것(새 자료 기준, 2026-11-17 망령 님) */
     pack = []; site.forEach(function (m) { seen[key(m)] = 1; pack.push(m); }); localPack.forEach(function (m) { if (!seen[key(m)]) pack.push(m); });
     packFrom = localPack.length && site.length ? 'both' : localPack.length ? 'local' : site.length ? 'site' : '';
-    pack.forEach(function (m, i) { m.id = m.id || 'pk' + i; m._pack = 1; }); koCache = {}; koN = {}; borrowIndex = null; }
+    pack.forEach(function (m, i) { m.id = m.id || 'pk' + i; m._pack = 1; (m.pw || []).forEach(fixPackPw); }); koCache = {}; koN = {}; borrowIndex = null; }
+  /* 12-14 감우(전체 검토): 자료집 247개 파워가 행동 · 사용 조건을 kw 에 「standard, recharge 6」 꼴로 담고 act · use 는 비어 있다(컴펜디엄 ✦ 줄). 그대로 두면 맵툴에서 「상시 · 행동 없음」 에 재충전도 안 되므로 자리를 바로잡는다 */
+  function fixPackPw(p) {
+    if (p.act || p.use || !p.kw) return;
+    var parts = String(p.kw).split(/\s*[,;]\s*/), rest = [];
+    parts.forEach(function (x) {
+      var l = x.toLowerCase();
+      if (!p.act && /^(standard|minor|move|free|immediate (interrupt|reaction)|opportunity)( action)?$/.test(l)) p.act = x;
+      else if (!p.use && /^(at-will|encounter|daily|recharge\b.*)$/.test(l)) p.use = x;
+      else rest.push(x);
+    });
+    if (p.act || p.use) p.kw = rest.join(', ');
+  }
   async function readPackFile(f) { var text = /\.gz$/i.test(f.name) ? await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await f.text(); var a = JSON.parse(text); if (!Array.isArray(a)) throw new Error('몬스터 목록 파일이 아니에요.'); return a; }
   var packFrom = '';
   async function loadSitePack() { if (sitePack !== null) return; sitePack = false; try { var r = await fetch(PACK_URL + '?v=' + (document.querySelector('meta[name=d4e-version]') || {}).content, { cache: 'no-cache' }); if (r.ok) { var a = await r.json(); if (Array.isArray(a) && a.length) sitePack = a; } } catch (e) {} }
