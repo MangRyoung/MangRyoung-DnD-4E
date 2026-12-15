@@ -72,6 +72,15 @@
   function xpOf(m) {
     return +String(m.xp || '').replace(/[^\d]/g, '') || 0;
   }
+  /* 판 위의 물체(수문 · 우리 · 등불 …): 장애형이고 XP 가 0 인 것. 몬스터 수에 세지 않는다 */
+  function isProp(m) {
+    return !!m && m.role === 'Obstacle' && !xpOf(m);
+  }
+  function foeCount(e) {
+    return (e.toks || []).filter(function (t) {
+      return !isProp(e.mons[t.m]);
+    }).length;
+  }
   /* 조우 XP 합계 · 조우 레벨(일행 인원으로 나눈 몫이 표준 몬스터 XP 의 어느 레벨에 닿는지) · 난이도 */
   function budget() {
     return budgetOf(enc);
@@ -857,11 +866,12 @@
         })
         .join('') +
       '</select></div><div id="encPick" class="encpick"></div><p class="hint encpickhint">누르면 빈칸에 올라가고, 판 위로 끌어다 놓으면 그 칸에 올라가요.</p></div><div id="encRoster" class="encroster"></div>' +
-      noteHtml() +
       '</div>' +
       '<div class="encmain">' +
       zoomBarHtml() +
-      '<div class="encboardwrap"><div id="encBoard" class="encboard"></div></div><div id="encSel"></div></div></div>';
+      '<div class="encboardwrap"><div id="encBoard" class="encboard"></div></div>' +
+      D4EEncMemo.html(enc.note) +
+      '<div id="encSel"></div></div></div>';
     box.innerHTML = h;
     var gr = box.querySelector('.encgrid');
     if (gr) gr.classList.toggle('wide', wide);
@@ -897,7 +907,7 @@
           ')</b></span>'
         : '') +
       '<span><small>몬스터</small><b>' +
-      enc.toks.length +
+      foeCount(enc) +
       '마리</b></span>' +
       xpExtra(b);
   }
@@ -1528,6 +1538,11 @@
       }
       if (!t.closest('#encWrap')) return;
       if (!enc && FOLD.handle(t)) return;
+      var memo = t.closest('[data-memo]');
+      if (memo) {
+        D4EEncMemo.toggle(memo);
+        return;
+      }
       var tdel = t.closest('[data-tsdel]');
       if (tdel) {
         if (!Array.isArray(enc.tsl)) tplCopy();
@@ -2342,7 +2357,7 @@
   var DIFF_CLASS = { '쉬움': 'easy', '보통': 'std', '어려움': 'hard', '매우 위험': 'dead' };
   function listCard(e) {
     var b = budgetOf(e);
-    var meta = '일행 ' + (e.pn || 4) + '명 · ' + (e.plv || 1) + '레벨 · 몬스터 ' + (e.toks || []).length + '마리';
+    var meta = '일행 ' + (e.pn || 4) + '명 · ' + (e.plv || 1) + '레벨 · 몬스터 ' + foeCount(e) + '마리';
     var thumb = e.th
       ? '<img src="' + esc(e.th) + '" alt="" draggable="false">'
       : '<span>' + (e.hasMap ? '저장하면 그림이 생겨요' : '맵 없음') + '</span>';
@@ -2434,8 +2449,9 @@
       order = [];
     enc.toks.forEach(function (t) {
       var m = enc.mons[t.m] || {};
-      var key =
-        m.tier === 'Minion' || m.role === 'Minion'
+      var key = isProp(m)
+        ? '물체'
+        : m.tier === 'Minion' || m.role === 'Minion'
           ? '하수인'
           : (m.tier === 'Elite' ? '정예 ' : m.tier === 'Solo' ? '단독 ' : '') + (M().ROLE_KO[m.role] || m.role || '?');
       if (!cnt[key]) order.push(key);
@@ -2457,14 +2473,6 @@
       (pct < 75 ? 'easy' : pct <= 125 ? 'std' : pct <= 175 ? 'hard' : 'dead') +
       '"></u></i></span>' +
       (mix ? '<span class="encmix"><small>구성</small><b>' + esc(mix) + '</b></span>' : '')
-    );
-  }
-
-  function noteHtml() {
-    return (
-      '<div class="encmemo"><b>조우 메모</b><textarea id="encNote" rows="3" placeholder="전술 · 지형 효과 · 증원 시점 같은 것 (GM만 봐요)">' +
-      esc(enc.note || '') +
-      '</textarea></div>'
     );
   }
 
@@ -2807,7 +2815,7 @@
       ' / ' +
       b.target.toLocaleString() +
       ' · ' +
-      enc.toks.length +
+      foeCount(enc) +
       '마리 <i>' +
       (xpOpen ? '▴' : '▾') +
       '</i></button>'

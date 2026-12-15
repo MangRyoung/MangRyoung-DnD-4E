@@ -675,7 +675,7 @@ body.noscroll{overflow:hidden}
 .encbar i::after{content:'';position:absolute;left:66.6%;top:0;bottom:0;width:2px;background:var(--ink);opacity:.55}
 .encbar u{display:block;height:100%;border-radius:4px}.encbar u.easy{background:#3f7d4e}.encbar u.std{background:#3d6a8a}.encbar u.hard{background:#a8661c}.encbar u.dead{background:#93283a}
 .encxp .encmix{flex:1 1 200px}.encxp .encmix b{font-size:13.5px;font-weight:600}
-.encmemo{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px}.encmemo b{display:block;margin-bottom:4px}
+.encmemo{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;margin-top:12px}
 .encmemo textarea{width:100%;box-sizing:border-box;resize:vertical;font-family:inherit;line-height:1.5}
 .encpickhint{margin:4px 0 0}.encpick .mrow{cursor:grab}.encpick .mrow-img{pointer-events:none}
 .encghost{position:fixed;z-index:95;pointer-events:none;background:var(--acc);color:#fff;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap}
@@ -684,7 +684,7 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
   .encgrid:not(.wide){display:grid;grid-template-columns:clamp(290px,28vw,350px) minmax(0,1fr);align-items:start}
   /* 12-15: 왼쪽 칸(올리기 · 올린 몬스터 · 메모 · 맵)은 화면에 붙어 따라오고, 오른쪽은 판 + 그 아래 스탯 블록 탭 */
   .encgrid:not(.wide)>.encside{display:flex;flex-direction:column;gap:10px;grid-column:1;grid-row:1;position:sticky;top:64px;max-height:calc(100vh - 76px);overflow:auto;overscroll-behavior:contain;padding-right:2px}
-  .encgrid:not(.wide) .encside>*{flex-shrink:0}.encgrid:not(.wide) .encadd{order:1}.encgrid:not(.wide) .encroster{order:2}.encgrid:not(.wide) .encmemo{order:3}.encgrid:not(.wide) .encmap{order:4}
+  .encgrid:not(.wide) .encside>*{flex-shrink:0}.encgrid:not(.wide) .encadd{order:1}.encgrid:not(.wide) .encroster{order:2}.encgrid:not(.wide) .encmap{order:4}
   .encgrid:not(.wide) .encside>.encmap,.encgrid:not(.wide) .encside>.encadd,.encgrid:not(.wide) .encside>.encroster{min-height:0}
   .encgrid:not(.wide)>.encmain{grid-column:2;grid-row:1;order:0}
   .encgrid:not(.wide) .encpick{max-height:38vh}
@@ -724,7 +724,7 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .enccard-f{display:flex;align-items:center;gap:8px;margin-top:4px}.enccard-f small{color:var(--sub);flex:1}.enccard-f button{font-size:12px}
 @media (max-width:999px){
   /* 판 → 올리기 · 올린 몬스터 → 스탯 블록 차례로(스탯이 길어 올리기 칸을 밀어내지 않게) */
-  .encgrid>.encmain{display:contents}.encgrid>.encmain>.enczoom{order:-2}.encgrid>.encmain>.encboardwrap{order:-1;min-width:0;max-width:100%}.encgrid>.encside{order:0}.encside>.encadd{order:1}.encside>.encroster{order:2}.encside>.encmemo{order:3}.encside>.encmap{order:4}.encgrid>.encmain>#encSel{order:1;margin-top:0}
+  .encgrid>.encmain{display:contents}.encgrid>.encmain>.enczoom{order:-2}.encgrid>.encmain>.encboardwrap{order:-1;min-width:0;max-width:100%}.encgrid>.encmain>.encmemo{order:-1;margin-top:0}.encgrid>.encside{order:0}.encside>.encadd{order:1}.encside>.encroster{order:2}.encside>.encmap{order:4}.encgrid>.encmain>#encSel{order:1;margin-top:0}
 }
 /* 12-15 몬스터 파워 · 특성 자동화 칸(js/mon_fx.js) */
 .mfx{margin:6px 10px 8px;border:1px dashed var(--line);border-radius:8px;padding:5px 8px;background:var(--bg)}.mfx.on{border-style:solid;border-color:color-mix(in srgb,var(--util) 45%,var(--line))}.mfx.bad{border-color:var(--enc)}
@@ -760,3 +760,17 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
   .encfold-f{flex-wrap:wrap}.encfold-f .encfold-mv{flex:1 1 100%;max-width:none}
   .encfold-th,.encfold-th img{height:60px}
 }
+/* 12-15 조우 메모 읽는 화면 (js/enc_memo.js) */
+.encmemo-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.encmemo-v{display:none;columns:2 320px;column-gap:22px;font-size:14px;line-height:1.6}
+.encmemo.read .encmemo-v{display:block}
+.encmemo.read textarea{display:none}
+.encmemo .mm{break-inside:avoid;margin:0 0 10px}
+.encmemo .mm p{margin:0}
+.encmemo .mm>b{display:block;font-size:12.5px;color:var(--sub)}
+.encmemo .mm.lead{font-weight:700;column-span:all}
+.encmemo .mm.gim{border:1px solid var(--line);background:var(--acc2);border-radius:9px;padding:8px 11px}
+.encmemo .mm.gim>b{color:var(--acc);font-size:13.5px}
+.encmemo .mm ul{margin:4px 0 0;padding-left:16px}
+.encmemo .mm li{margin:2px 0}
+.encmemo .mm em{font-style:normal;font-weight:700}

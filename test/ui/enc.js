@@ -42,6 +42,12 @@ const H = require('./h');
   await p.screenshot({ path: 'shots/' + tag + 'enc_list.png' });
   await p.click('.enccard >> nth=1');
   out.reopen = await p.inputValue('#encNote');
+  /* 메모 읽는 화면: 메모가 있으면 읽는 꼴로 열리고, 고치기로 글 칸을 편다 */
+  out.memoRead = await p.$eval('.encmemo', (e) => [e.classList.contains('read'), e.querySelector('.encmemo-v').innerText]);
+  await p.click('[data-memo]');
+  await p.fill('#encNote', '첫 줄\n[목표] 문을 연다\n[기믹 · 포격] 라운드 끝마다 떨어진다\n 전진: 다가온다');
+  await p.click('[data-memo]');
+  out.memo = await p.$$eval('.encmemo .mm', (L) => L.map((x) => x.className + '|' + x.innerText.replace(/\n/g, '/')));
   console.log(JSON.stringify(out, null, 1)); console.log('errors', t.errors);
   await t.close();
 })().catch((e) => { console.error(e); process.exit(1); });
