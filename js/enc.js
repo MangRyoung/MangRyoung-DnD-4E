@@ -6,7 +6,8 @@
   var KIND = 'dnd4e_enc',
     MAPKIND = 'dnd4e_encmap';
   var $ = D4EUtil.$,
-    esc = D4EUtil.esc;
+    esc = D4EUtil.esc,
+    FOLD = window.D4EEncFold; /* 폴더(js/enc_fold.js) */
   var M = function () {
     return window.D4EMon;
   };
@@ -31,7 +32,22 @@
     monEdit = false,
     dirty = false;
   function blank() {
-    return { id: '', name: '새 조우', plv: 10, pn: 4, cell: 50, ox: 0, oy: 0, w: 1000, h: 700, mons: [], toks: [], note: '', hasMap: false };
+    return {
+      id: '',
+      name: '새 조우',
+      plv: 10,
+      pn: 4,
+      cell: 50,
+      ox: 0,
+      oy: 0,
+      w: 1000,
+      h: 700,
+      mons: [],
+      toks: [],
+      note: '',
+      hasMap: false,
+      fold: FOLD.cur()
+    };
   }
   /* 맵툴 크기 단계(2026-11-24): T 초소형 · S 소형 은 1칸이지만 맵툴 발자국이 다르다. t.f 에 적는다 */
   var SIZES = [
@@ -649,6 +665,7 @@
         d.id = r.id;
         return d;
       });
+      await FOLD.load();
     } catch (e) {
       list = [];
       msg('조우 목록을 읽지 못했어요: ' + e.message);
@@ -765,7 +782,7 @@
     if (!enc) {
       box.innerHTML =
         '<div class="mbar"><button id="encNew">+ 새 조우</button><button id="encMapIn" class="ghost" title="맵툴 맵 파일(.rpmap)을 읽어 맵 · 격자 · 놓인 몬스터를 새 조우로 만들어요. 여기에 파일을 끌어다 놓아도 돼요">맵툴 맵 불러오기</button><input type="file" id="encMapInFile" accept=".rpmap" hidden><span class="hint" id="encMsg"></span></div>' +
-        listHtml();
+        FOLD.listHtml(list, listCard);
       return;
     }
     var h =
@@ -1499,6 +1516,7 @@
     var root = $('tab-mon');
     if (!root || root._ew) return;
     root._ew = 1;
+    FOLD.wire($('encWrap'), foldHost);
     root.addEventListener('click', async function (ev) {
       var t = ev.target,
         mv = t.closest('[data-mview]');
@@ -1509,6 +1527,7 @@
         return;
       }
       if (!t.closest('#encWrap')) return;
+      if (!enc && FOLD.handle(t)) return;
       var tdel = t.closest('[data-tsdel]');
       if (tdel) {
         if (!Array.isArray(enc.tsl)) tplCopy();
@@ -2324,9 +2343,11 @@
   function listCard(e) {
     var b = budgetOf(e);
     var meta = '일행 ' + (e.pn || 4) + '명 · ' + (e.plv || 1) + '레벨 · 몬스터 ' + (e.toks || []).length + '마리';
-    var thumb = e.th ? '<img src="' + esc(e.th) + '" alt="">' : '<span>' + (e.hasMap ? '저장하면 그림이 생겨요' : '맵 없음') + '</span>';
+    var thumb = e.th
+      ? '<img src="' + esc(e.th) + '" alt="" draggable="false">'
+      : '<span>' + (e.hasMap ? '저장하면 그림이 생겨요' : '맵 없음') + '</span>';
     return (
-      '<div class="enccard" data-eid="' +
+      '<div class="enccard" draggable="true" data-eid="' +
       esc(e.id) +
       '"><div class="enccard-th">' +
       thumb +
@@ -2341,15 +2362,26 @@
       (e.by ? ' ' + esc(e.by) : '') +
       '</span><span class="enccard-f"><small>' +
       whenText(e.at) +
-      '</small><button class="mini ghost" data-edel="' +
+      '</small>' +
+      FOLD.moveHtml(e) +
+      '<button class="mini ghost" data-edel="' +
       esc(e.id) +
       '" title="이 조우 지우기">지우기</button></span></div></div>'
     );
   }
-  function listHtml() {
-    if (!list.length) return '<p class="hint">아직 저장한 조우가 없어요. 「+ 새 조우」로 시작해 보세요.</p>';
-    return '<div class="enccards">' + list.map(listCard).join('') + '</div>';
-  }
+  /* 폴더 화면(js/enc_fold.js)이 목록을 읽고 고칠 때 쓰는 것 */
+  var foldHost = {
+    list: function () {
+      return list;
+    },
+    replace: function (d) {
+      list = list.map(function (x) {
+        return x.id === d.id ? d : x;
+      });
+    },
+    render: render,
+    msg: msg
+  };
 
   /* 맵과 토큰 자리를 320px 그림으로(목록 카드용). 맵이 없으면 격자 바탕 */
   function makeThumb() {

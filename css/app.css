@@ -731,3 +731,31 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .mfx-h{display:flex;align-items:center;gap:6px;font-size:12.5px;margin-bottom:3px}.mfx-h b{color:var(--util)}.mfx-h .sp{flex:1}
 .mfx textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:13px;line-height:1.45;resize:vertical}.mfx-err{color:var(--enc);font-size:12px;margin-top:2px}
 .mb-fx{padding-left:10px;font-size:11.5px;color:#35648f;margin-top:1px}
+/* ── 12-15 조우 폴더(js/enc_fold.js): 자리 줄 · 폴더 카드 · 이름 칸 ── */
+.encfold-path{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-top:10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.encfold-path>i{font-style:normal;color:var(--sub)}
+.encfold-path>.sp{flex:1}
+.encfold-path>[data-fgo]{background:none;border:1px dashed transparent;border-radius:8px;color:var(--sub);padding:4px 9px}
+.encfold-path>[data-fgo].on{color:var(--ink);font-weight:700}
+.encfold-path>[data-fgo]:hover{background:var(--acc2);color:var(--ink)}
+.encfold-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.encfold-form input{flex:1 1 200px;min-width:0;max-width:340px}
+.encfolds{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px 12px;margin-top:20px}
+.encfold{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:0 12px 12px 12px;background:var(--card);cursor:pointer;min-width:0}
+.encfold::before{content:'';position:absolute;left:-1px;top:-10px;width:76px;height:10px;border:1px solid var(--line);border-bottom:0;border-radius:8px 12px 0 0;background:var(--acc2)}
+.encfold:hover,.encfold:focus-visible{border-color:var(--acc)}
+.encfold-th{height:84px;display:grid;gap:1px;overflow:hidden;background:var(--acc2);border-radius:0 11px 0 0}
+.encfold-th.n2,.encfold-th.n3,.encfold-th.n4{grid-auto-flow:column;grid-auto-columns:1fr}
+.encfold-th img{width:100%;height:84px;object-fit:cover;display:block;min-width:0}
+.encfold-b{padding:8px 12px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.encfold-b>b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.encfold-b>span{color:var(--sub);font-size:12.5px}
+.encfold-f{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:4px}
+.encfold-mv{flex:0 1 110px;min-width:0;max-width:110px;font-size:12px;padding:2px 4px;margin-right:auto}
+.enccard-f{flex-wrap:wrap}.enccard-f small{flex:1 1 100%}.enccard-f button{margin-left:auto}
+.encfold.fdrop,.encfold-path>.fdrop{outline:2px solid var(--acc);outline-offset:2px;background:var(--acc2)}
+@media (max-width:640px){
+  .encfolds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .encfold-f{flex-wrap:wrap}.encfold-f .encfold-mv{flex:1 1 100%;max-width:none}
+  .encfold-th,.encfold-th img{height:60px}
+}
