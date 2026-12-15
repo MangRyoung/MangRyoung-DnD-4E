@@ -870,7 +870,7 @@
       '<div class="encmain">' +
       zoomBarHtml() +
       '<div class="encboardwrap"><div id="encBoard" class="encboard"></div></div>' +
-      D4EEncMemo.html(enc.note) +
+      D4EEncMemo.html(enc.note, enc.id || 'new') +
       '<div id="encSel"></div></div></div>';
     box.innerHTML = h;
     var gr = box.querySelector('.encgrid');
@@ -1538,11 +1538,7 @@
       }
       if (!t.closest('#encWrap')) return;
       if (!enc && FOLD.handle(t)) return;
-      var memo = t.closest('[data-memo]');
-      if (memo) {
-        D4EEncMemo.toggle(memo);
-        return;
-      }
+      if (enc && D4EEncMemo.handle(t, enc)) return;
       var tdel = t.closest('[data-tsdel]');
       if (tdel) {
         if (!Array.isArray(enc.tsl)) tplCopy();

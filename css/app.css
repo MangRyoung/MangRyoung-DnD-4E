@@ -774,3 +774,18 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .encmemo .mm ul{margin:4px 0 0;padding-left:16px}
 .encmemo .mm li{margin:2px 0}
 .encmemo .mm em{font-style:normal;font-weight:700}
+.encmemo-g{display:none}
+.encmemo.read .encmemo-g{display:block}
+.gzs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 12px}
+.gz{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--bg)}
+.gz-n{font-weight:700;font-size:13.5px}.gz-n em{font-style:normal;font-weight:400;color:var(--sub);font-size:12px}
+.gz-cs{display:flex;flex-wrap:wrap;gap:6px}
+.gz-c{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.gz-c i{font-style:normal;font-size:11px;color:var(--sub);padding-left:7px}
+.gz-c b{min-width:26px;text-align:center;font-variant-numeric:tabular-nums}
+.gz-c button{border:0;background:none;color:var(--ink);font-size:16px;line-height:1;width:30px;height:30px;padding:0;cursor:pointer}
+.gz-c button:hover{background:var(--acc2)}
+.gz-c.full{border-color:var(--acc);background:var(--acc2)}
+.gz small{font-size:12px;color:var(--sub);white-space:nowrap}
+.gz small.on{color:var(--acc);font-weight:700}
+@media (max-width:640px){.gz{width:100%;box-sizing:border-box}.gz-c button{width:36px;height:36px}.gz small{white-space:normal}}

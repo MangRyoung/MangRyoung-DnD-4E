@@ -48,6 +48,18 @@ const H = require('./h');
   await p.fill('#encNote', '첫 줄\n[목표] 문을 연다\n[기믹 · 포격] 라운드 끝마다 떨어진다\n 전진: 다가온다');
   await p.click('[data-memo]');
   out.memo = await p.$$eval('.encmemo .mm', (L) => L.map((x) => x.className + '|' + x.innerText.replace(/\n/g, '/')));
+  /* 눈금: 글에 적으면 칸이 생기고, 눌러서 세고, 닿은 값이 켜지고, 처음으로 되돌린다 */
+  await p.click('[data-memo]');
+  await p.fill('#encNote', '[눈금] 졸음 0/6 (2 명중 -2; 6 잠든다) | 소란×3 0/5 | 남은 실 4/4 (3 하나 끊김)');
+  await p.click('[data-memo]');
+  const gz = () => p.$$eval('.gz', (L) => L.map((g) => g.querySelector('.gz-n').textContent + ':' + [...g.querySelectorAll('.gz-c b')].map((b) => b.textContent).join(',') + ':' + [...g.querySelectorAll('small.on')].map((x) => x.textContent).join('+')));
+  for (let i = 0; i < 2; i++) await p.click('[data-gn="졸음"] [data-gz="1"]');
+  await p.click('[data-gn="소란"] [data-gi="1"][data-gz="1"]');
+  await p.click('[data-gn="남은 실"] [data-gz="-1"]');
+  out.gauge = await gz();
+  await p.screenshot({ path: 'shots/' + tag + 'enc_gauge.png' });
+  await p.click('[data-gzreset]');
+  out.gaugeReset = await gz();
   console.log(JSON.stringify(out, null, 1)); console.log('errors', t.errors);
   await t.close();
 })().catch((e) => { console.error(e); process.exit(1); });
