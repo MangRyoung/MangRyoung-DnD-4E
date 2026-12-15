@@ -751,6 +751,7 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .encfold-b>b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .encfold-b>span{color:var(--sub);font-size:12.5px}
 .encfold-f{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:4px}
+.encfold-f button,.enccard-f button{white-space:nowrap;flex:none}
 .encfold-mv{flex:0 1 110px;min-width:0;max-width:110px;font-size:12px;padding:2px 4px;margin-right:auto}
 .enccard-f{flex-wrap:wrap}.enccard-f small{flex:1 1 100%}.enccard-f button{margin-left:auto}
 .encfold.fdrop,.encfold-path>.fdrop{outline:2px solid var(--acc);outline-offset:2px;background:var(--acc2)}
