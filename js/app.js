@@ -1015,7 +1015,7 @@
     return c;
   }
   /* 12-16 망령 「세션 노트 4판 버전 — 제작기랑 연동되도록」: 룰 데이터가 없는 세션 노트가 그대로 보여 줄 한국어 이름표
-     pw = [{n 이름, u 'at'|'enc'|'day'|'util', l 레벨}] · ab = 능력치 여섯 · sk = [{k 영어 이름, n 이름, v 보너스, t 숙련}] */
+     pw = [{n 이름, u 'at'|'enc'|'day'|'util', w 다시 차는 때(활용도 at|enc|day), l 레벨}] · ab = 능력치 여섯 · sk = [{k 영어 이름, n 이름, v 보너스, t 숙련}] */
   function summaryKo(ch, r) {
     var tr = shTr(ch.tr);
     var name = function (e) {
@@ -1041,7 +1041,7 @@
           return p.sp && p.sp['Power Usage'] && !/^ID_INTERNAL/.test(p.id) && !isChildOwned(r, p) && (ch.hidePw || []).indexOf(p.id) < 0;
         })
         .map(function (p) {
-          return { n: name(p), u: usageClass(p), l: parseInt(p.sp['Level'], 10) || 0 };
+          return { n: name(p), u: usageClass(p), w: USE_CL[usageOrder(p)], l: parseInt(p.sp['Level'], 10) || 0 };
         }),
       ab: E.ABILITIES.map(function (a) {
         return r.stats[lc(a)] || 10;
