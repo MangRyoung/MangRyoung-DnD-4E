@@ -726,3 +726,8 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
   /* 판 → 올리기 · 올린 몬스터 → 스탯 블록 차례로(스탯이 길어 올리기 칸을 밀어내지 않게) */
   .encgrid>.encmain{display:contents}.encgrid>.encmain>.enczoom{order:-2}.encgrid>.encmain>.encboardwrap{order:-1;min-width:0;max-width:100%}.encgrid>.encside{order:0}.encside>.encadd{order:1}.encside>.encroster{order:2}.encside>.encmemo{order:3}.encside>.encmap{order:4}.encgrid>.encmain>#encSel{order:1;margin-top:0}
 }
+/* 12-15 몬스터 파워 · 특성 자동화 칸(js/mon_fx.js) */
+.mfx{margin:6px 10px 8px;border:1px dashed var(--line);border-radius:8px;padding:5px 8px;background:var(--bg)}.mfx.on{border-style:solid;border-color:color-mix(in srgb,var(--util) 45%,var(--line))}.mfx.bad{border-color:var(--enc)}
+.mfx-h{display:flex;align-items:center;gap:6px;font-size:12.5px;margin-bottom:3px}.mfx-h b{color:var(--util)}.mfx-h .sp{flex:1}
+.mfx textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:13px;line-height:1.45;resize:vertical}.mfx-err{color:var(--enc);font-size:12px;margin-top:2px}
+.mb-fx{padding-left:10px;font-size:11.5px;color:#35648f;margin-top:1px}

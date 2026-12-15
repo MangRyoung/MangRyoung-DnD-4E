@@ -58,8 +58,33 @@
     return /^\d+$/.test(String(dice || '')) ? { dt: +dice, dd: 'd1' } : { dt: 0, dd: '' };
   }
 
+  /* 12-15 자동화(js/mon_fx.js compileAll 의 한 칸): 공격 파워는 w.fx, 공격이 아니면 단추를 누를 때 찍는 w.pfx(PC 패시브 단추와 같은 꼴) */
+  function addFx(w, name, fx) {
+    if (!fx || !fx.fx.length) return;
+    if (fx.atk) {
+      w.fx = fx.fx;
+      if (
+        fx.fx.some(function (x) {
+          return x.k === 'half';
+        })
+      )
+        w.half = 1;
+      return;
+    }
+    w.pfx = [
+      {
+        n: name,
+        fx: fx.fx,
+        ft: fx.fx.some(function (x) {
+          return x.to === 't';
+        })
+          ? 1
+          : 0
+      }
+    ];
+  }
   /* 파워 하나 → pw4e 자료(Lib:4E pw_use 가 읽는 꼴) + 단추 */
-  function power(M, p, i) {
+  function power(M, p, i, fx) {
     var a = M.parsePw(p),
       miss = (M.pwSplit(p) || {}).miss || '',
       act = ACT[a.act[0]] || ACT['-'],
@@ -88,6 +113,7 @@
     };
     var rc = rechargeMin(a.recharge);
     if (rc) w.rc = rc;
+    addFx(w, a.name, fx);
     if (a.bonus !== '') {
       var d = splitDice(a.dice);
       w.vs = a.vs;
@@ -131,9 +157,10 @@
   function pack(m, props) {
     var M = window.D4EMon,
       pw = [],
-      pwMacros = [];
+      pwMacros = [],
+      fx = window.D4EMonFx ? D4EMonFx.compileAll(m) : { pw: [], pm: [], tr: [] };
     (m.pw || []).forEach(function (p, i) {
-      var x = power(M, p, i);
+      var x = power(M, p, i, fx.pw[i]);
       pw.push(x.data);
       pwMacros.push(x.macro);
     });
@@ -149,7 +176,15 @@
       base.push(RECHARGE_BTN);
     if (+props.AP > 0) base.push(AP_BTN);
     base.push(BASE[6]);
-    var out = Object.assign({}, props, { pw4e: JSON.stringify(pw), pw_used: '[]', sk4e: JSON.stringify(sk), mhit: '0', Temp_HP: '0' });
+    var out = Object.assign({}, props, {
+      pw4e: JSON.stringify(pw),
+      pw_used: '[]',
+      sk4e: JSON.stringify(sk),
+      mhit: '0',
+      Temp_HP: '0',
+      pm4e: JSON.stringify(fx.pm),
+      tr4e: JSON.stringify(fx.tr)
+    });
     return {
       props: out,
       macros: base.map(button).concat(pwMacros),

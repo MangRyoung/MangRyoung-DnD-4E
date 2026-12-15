@@ -61,6 +61,14 @@
     }
     return c;
   }
+  /* 12-15 몬스터 자동화(js/mon_fx.js): 번역한 사본에도 영어 원문(추천을 읽는 곳)과 적어 둔 구문을 그대로 */
+  function keepPwFx(m, o) {
+    (o.pw || []).forEach(function (q, i) {
+      var p = (m.pw || [])[i] || {};
+      q.t_en = p.t;
+      if (typeof p.fx === 'string') q.fx = p.fx;
+    });
+  }
   function ko(m) {
     if (!isEn(m) || !window.D4E_MONKO) return m;
     if (!koCache[m.id]) {
@@ -72,6 +80,7 @@
             p.t = g(p.t);
           } catch (e) {}
         });
+      keepPwFx(m, o);
       koCache[m.id] = o;
     }
     return koCache[m.id];
@@ -485,7 +494,8 @@
           esc(p.use || '오라') +
           '; ' +
           esc(p.t) +
-          '</div>';
+          '</div>' +
+          (window.D4EMonFx ? D4EMonFx.blockLine(m, p) : '');
       });
     if (!m.trap || m.hp)
       h +=
@@ -532,6 +542,7 @@
           (p.kw ? ' <em>✦ ' + esc(p.kw) + '</em>' : '') +
           '</div>' +
           (p.t ? '<div class="mb-pt">' + esc(p.t).replace(/\n/g, '<br>') + '</div>' : '') +
+          (window.D4EMonFx ? D4EMonFx.blockLine(m, p) : '') +
           '</div>';
       });
     h +=
@@ -922,6 +933,21 @@
       '<option value="__">직접 적기…</option>'
     );
   }
+  /* 자동화 칸의 「추천으로」 · 「끄기」 */
+  function fxButton(t) {
+    readForm();
+    var row = t.closest('[data-pi]'),
+      p = row && editing.pw[+row.getAttribute('data-pi')];
+    if (!p) return;
+    if (t.closest('[data-mfxsug]')) delete p.fx;
+    else p.fx = '';
+    renderView();
+  }
+  /* 파워 카드 맨 아래(카드를 닫는 </div> 앞)에 자동화 칸(js/mon_fx.js) */
+  function pwCardFx(m, p, i) {
+    var h = pwCard(m, p, i);
+    return window.D4EMonFx ? h.slice(0, -'</div>'.length) + D4EMonFx.rowHtml(m, p) + '</div>' : h;
+  }
   function pwCard(m, p, i) {
     var kind = p.k === 'c' ? 'C' : p.k === 'a' ? 'A' : p.k || '',
       atk = kind && kind !== 'aura',
@@ -1285,7 +1311,7 @@
     h +=
       (m.pw || [])
         .map(function (p, i) {
-          return pwCard(m, p, i);
+          return pwCardFx(m, p, i);
         })
         .join('') || '<p class="hint">위 단추로 공격이나 특성을 넣어 주세요. 명중과 피해는 표준 수치로 미리 채워져요.</p>';
     h +=
@@ -1353,6 +1379,7 @@
         } else if (kk === 'usesel') {
           if (x.value !== '__') p.use = x.value;
         } else if (kk === 'aur') p.use = '오라 ' + Math.max(1, +x.value || 1);
+        else if (kk === 'fx') D4EMonFx.readInput(p, x);
         else p[kk] = x.value;
         return;
       }
@@ -1784,6 +1811,10 @@
         readForm();
         borrowTake(+bor.getAttribute('data-mborrow'));
         renderView();
+        return;
+      }
+      if (t.closest('[data-mfxsug],[data-mfxoff]') && editing) {
+        fxButton(t);
         return;
       }
       if (fold && editing && !t.closest('select,input')) {
