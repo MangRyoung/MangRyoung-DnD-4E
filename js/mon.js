@@ -449,12 +449,19 @@
     var x = Math.floor((v - 10) / 2) + Math.floor((+lv || 0) / 2);
     return v + ' (' + (x >= 0 ? '+' : '') + x + ')';
   }
+  /* 등급 · 역할 이름표: ['정예 ', '병사'] */
+  function tierRole(m) {
+    return [
+      m.tier && m.tier !== 'Standard' && m.tier !== 'Minion' ? TIER_KO[m.tier] + ' ' : '',
+      m.role === 'Minion' || m.tier === 'Minion'
+        ? '하수인' + (m.role !== 'Minion' ? ' ' + (ROLE_KO[m.role] || m.role) : '')
+        : ROLE_KO[m.role] || m.role
+    ];
+  }
   function block(m) {
-    var tier = m.tier && m.tier !== 'Standard' && m.tier !== 'Minion' ? TIER_KO[m.tier] + ' ' : '',
-      role =
-        m.role === 'Minion' || m.tier === 'Minion'
-          ? '하수인' + (m.role !== 'Minion' ? ' ' + (ROLE_KO[m.role] || m.role) : '')
-          : ROLE_KO[m.role] || m.role;
+    var names = tierRole(m),
+      tier = names[0],
+      role = names[1];
     var ln = function (a, b) {
         return b ? '<div class="mb-l"><b>' + a + '</b> ' + esc(b) + '</div>' : '';
       },
@@ -2689,6 +2696,7 @@
     XP: XP,
     ROLE_COL: ROLE_COL,
     ROLE_KO: ROLE_KO,
+    tierRole: tierRole,
     TIER_KO: TIER_KO,
     tokenData: monTokenData,
     tokenXml: monTokenXml,

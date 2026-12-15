@@ -98,6 +98,23 @@
       lab = !tot ? '' : d <= -2 ? '쉬움' : d <= 1 ? '보통' : d <= 3 ? '어려움' : '매우 위험';
     return { tot: tot, lv: lv, diff: d, lab: lab, target: (XP[Math.min(30, Math.max(1, +enc.plv || 1))] || 0) * n };
   }
+  /* 12-16 망령 「세션 노트 4판 버전 — 제작기랑 연동되도록」: 노트가 조우 본문을 받지 않고 카드를 그리는 요약
+     {xp, lv 조우 레벨, lab 난이도, n 마리, ms: [{n 이름, c 수, lv, k 역할 열쇠, r 등급 · 역할 이름, prop 판 위의 물체}]} */
+  function sumOf(e) {
+    var b = budgetOf(e),
+      count = {};
+    (e.toks || []).forEach(function (t) {
+      count[t.m] = (count[t.m] || 0) + 1;
+    });
+    var ms = (e.mons || [])
+      .map(function (m, i) {
+        return { n: m.n || '', c: count[i] || 0, lv: +m.lv || 0, k: m.role || '', r: M().tierRole(m).join(''), prop: isProp(m) };
+      })
+      .filter(function (x) {
+        return x.c;
+      });
+    return { xp: b.tot, lv: b.lv, lab: b.lab, n: foeCount(e), ms: ms };
+  }
   function label(i) {
     var t = enc.toks[i],
       m = enc.mons[t.m] || {},
@@ -721,6 +738,7 @@
     } catch (e) {
       delete enc.th;
     }
+    enc.sum = sumOf(enc);
     var d = JSON.parse(JSON.stringify(enc));
     await D4EShare.put(enc.id, d, KIND);
     if (mapDirty) {
@@ -2865,5 +2883,5 @@
       '</i></button>'
     );
   }
-  window.D4EEnc = { sync: sync, fromUrl: fromUrl, wantsImg: wantsImg, giveImg: giveImg };
+  window.D4EEnc = { sync: sync, fromUrl: fromUrl, sumOf: sumOf, wantsImg: wantsImg, giveImg: giveImg };
 })();

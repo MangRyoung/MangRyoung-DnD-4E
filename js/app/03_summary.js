@@ -12,6 +12,43 @@
     });
     return c;
   }
+  /* 12-16 망령 「세션 노트 4판 버전 — 제작기랑 연동되도록」: 룰 데이터가 없는 세션 노트가 그대로 보여 줄 한국어 이름표
+     pw = [{n 이름, u 'at'|'enc'|'day'|'util', l 레벨}] · ab = 능력치 여섯 · sk = [{k 영어 이름, n 이름, v 보너스, t 숙련}] */
+  function summaryKo(ch, r) {
+    var tr = shTr(ch.tr);
+    var name = function (e) {
+      var t = e && tr[e.id];
+      return e ? (t && t.n) || koName(e.t, e.n) || e.n : '';
+    };
+    var one = function (type) {
+      return name(ownedOf(r, type)[0]);
+    };
+    var cls = ownedOf(r, 'Class')[0],
+      role = String((cls && cls.sp && cls.sp['Role']) || '')
+        .split(/[.:]/)[0]
+        .trim();
+    return {
+      race: one('Race'),
+      cls: one('Class'),
+      path: one('Paragon Path'),
+      epic: one('Epic Destiny'),
+      role: role ? koName('Role', role) || role : '',
+      feats: ownedOf(r, 'Feat').map(name),
+      pw: ownedOf(r, 'Power')
+        .filter(function (p) {
+          return p.sp && p.sp['Power Usage'] && !/^ID_INTERNAL/.test(p.id) && !isChildOwned(r, p) && (ch.hidePw || []).indexOf(p.id) < 0;
+        })
+        .map(function (p) {
+          return { n: name(p), u: usageClass(p), l: parseInt(p.sp['Level'], 10) || 0 };
+        }),
+      ab: E.ABILITIES.map(function (a) {
+        return r.stats[lc(a)] || 10;
+      }),
+      sk: (db.byType['Skill'] || []).map(function (sk) {
+        return { k: sk.n, n: koName('Skill', sk.n) || sk.n, v: r.stats[lc(sk.n)] || 0, t: (r.stats[lc(sk.n + ' trained')] || 0) > 0 ? 1 : 0 };
+      })
+    };
+  }
   function summary(ch, r) {
     var one = function (t) {
       var a = ownedOf(r, t);
@@ -48,7 +85,8 @@
       hsv: Math.floor((s['hit points'] || 0) / 4) + (s['healing surge value'] || 0),
       role: ((ownedOf(r, 'Class')[0] || {}).sp || {})['Role'] || '',
       path: one('Paragon Path'),
-      epic: one('Epic Destiny')
+      epic: one('Epic Destiny'),
+      ko: summaryKo(ch, r)
     };
   }
 

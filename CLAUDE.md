@@ -17,7 +17,7 @@
 7. **기능 고치기와 정리를 한 커밋에 섞지 않는다.** 정리 커밋은 「동작 그대로」여야 하고, 그렇다고 커밋 글에 적는다.
 
 ### 큰 파일은 조각에서 고친다
-- `js/app/` (21 조각) → `js/app.js`. **조각 폴더에서 고치고** `node tools/parts.js` 로 합친 파일을 다시 만든다. **합친 파일을 직접 고치지 않는다**(다음에 만들 때 사라진다). 첫 줄에 「⚠ 만들어지는 파일」 이라고 적혀 있다.
+- `js/app/` (22 조각) → `js/app.js`. **조각 폴더에서 고치고** `node tools/parts.js` 로 합친 파일을 다시 만든다. **합친 파일을 직접 고치지 않는다**(다음에 만들 때 사라진다). 첫 줄에 「⚠ 만들어지는 파일」 이라고 적혀 있다.
 - 조각은 이름 순서대로 그대로 이어 붙을 뿐이다. 조각 하나는 온전한 js 가 아닐 수 있다(00 이 IIFE 를 열고 20 이 닫는다). 문장 중간에서 조각을 가르지 않는다.
 - 조각 첫 줄의 `── 조각 이름.js — 설명 ──` 주석은 지우지 않는다. 새 영역이 생기면 번호 붙은 새 조각을 만든다(한 조각이 4,000줄을 넘기면 가른다). `mon.js` · `enc.js` 가 4,000줄을 넘기면 같은 방식으로(`tools/parts.js` 의 `TARGETS` 에 한 줄).
 - 합친 파일을 통째로 정렬했을 때만 `node tools/parts.js --split` 으로 조각에 되돌린다.
@@ -27,10 +27,14 @@
 1. `node tools/parts.js` → `node tools/parts.js --check`
 2. 바뀐 js 마다 `node --check`
 3. `npx prettier@3 --check .` · `npx eslint@9 js` (새 경고 없음)
-4. 화면 시험: `node test/ui/pw.js` · `node test/ui/enc.js` · `node test/ui/fold.js` (+ `m` = 모바일) · `node test/ui/ov.js` · `node test/ui/modal.js` — 전부 `errors []`. 계산 · 내보내기를 건드렸으면 같은 캐릭터를 처음부터 만들어 시트 · 한 장 요약 · rptok · 조우 맵이 뜻한 대로만 달라졌는지 본다(12-14 노트 745 · 748 의 golden 대조 방식).
+4. 화면 시험: `node test/ui/pw.js` · `node test/ui/enc.js` · `node test/ui/fold.js` (+ `m` = 모바일) · `node test/ui/ov.js` · `node test/ui/modal.js` · `node test/ui/notes.js` — 전부 `errors []`. 계산 · 내보내기를 건드렸으면 같은 캐릭터를 처음부터 만들어 시트 · 한 장 요약 · rptok · 조우 맵이 뜻한 대로만 달라졌는지 본다(12-14 노트 745 · 748 의 golden 대조 방식).
 5. `sh tools/bump.sh` 로 판 번호를 올린다(`index.html` 의 `?v=` · meta · `version.json`).
 6. push → 라이브(mangryoung.github.io/MangRyoung-DnD-4E)에서 데스크톱 · 모바일 둘 다 확인(콘솔 오류 없음 · 고친 화면을 실제로 열어 봄).
 
 ### 맵툴과 맞물리는 곳
 - 토큰 내보내기(`js/mt.js` · `js/mon_mt.js`)의 속성 이름 · `pw4e` 꼴 · 단추 한 줄 호출은 4판 맵툴 캠페인의 `Lib:4E` 와 짝이다. 바꾸면 Lib:4E 쪽(알짜 노트의 조각 폴더)도 같이 본다.
 - 맵툴 1.18 은 토큰 그림 자리가 토큰 · 초상 · 스탠딩 셋뿐이다. 컷신은 「컷인 보관 · 이름」 GM 층 토큰으로 나간다(`keeperXml`).
+
+## 세션 노트와의 연동 (2026-12-16)
+- 세션 노트(MangRyoung/mangketmon-notes · `js/d4_*.js`)의 룰 시스템 「D&D 4판」 캠페인이 이 제작기의 시트 · 팀 · 조우를 읽는다. 들어오는 주소는 `js/app/20_from_notes.js` 머리글에.
+- 노트는 룰 데이터를 받지 않는다. 시트 요약 `sum`(+ `sum.ko` 한국어 이름표 · `js/app/03_summary.js`)과 조우 요약 `sum`(`js/enc.js` `sumOf`)만 읽으므로, 이 두 모양을 바꾸면 노트의 `js/d4_maker.js` 도 같이 고친다.

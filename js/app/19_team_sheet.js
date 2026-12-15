@@ -70,6 +70,127 @@
     }
     btn.disabled = false;
   }
+  /* 올라온 시트 한 줄(row)로 캐릭터와 계산 결과를 만든다 */
+  function teamBuilt(row) {
+    var d = row.data || {};
+    if (d.set) D4EHouse.apply(db, d.set);
+    var ch = {
+        id: row.id,
+        name: d.name,
+        port: d.port || '',
+        tok: d.tok || '',
+        face: d.face || '',
+        stand: d.stand || '',
+        cut: d.cut || '',
+        hidePw: d.hidePw || [],
+        fx: d.fx || {},
+        level: d.level || 1,
+        abilities: d.abilities || {},
+        choices: d.choices || {},
+        equip: d.equip || [],
+        grants: d.grants || [],
+        tr: d.tr || {},
+        ed: d.ed || {},
+        hb: d.hb || [],
+        hbx: d.hbx || [],
+        st: d.st || [],
+        pg: d.pg || {},
+        bio: d.bio || {},
+        set: d.set || ''
+      },
+      r = E.build(db, ch);
+    ch.eq = d.eq || {};
+    return { ch: ch, r: r };
+  }
+  /* 이 시트를 고칠 수 있는 사람: 주인 · GM (주인이 안 적힌 옛 시트는 누구나) */
+  function teamCanEdit(row) {
+    var d = row.data || {};
+    return !!(ME.gm || (d.ownerHash ? d.ownerHash === ME.hash : chars[row.id] || (d.owner && d.owner === ME.name) || !d.ownerHash));
+  }
+  /* 팀에 올라온 시트를 만들기 화면으로 가져와 고친다 */
+  function teamEditSheet(row) {
+    var d = row.data || {};
+    var loc = chars[row.id];
+    var ask = '내 브라우저에 이 캐릭터가 이미 있어요.\n확인 = 팀에 올라온 판으로 덮어쓰고 고치기\n취소 = 내 브라우저의 판을 그대로 열기';
+    if (loc && !confirm(ask)) {
+      cur = loc;
+      saveChars();
+      tab('edit');
+      return;
+    }
+    var n = loc || newChar();
+    if (!loc) {
+      delete chars[n.id];
+      n.id = row.id;
+      chars[n.id] = n;
+    }
+    applyDoc(n, d);
+    n.pub = !d.priv;
+    if (d.ownerHash === ME.hash && ME.hash) {
+      delete n.foreign;
+      n.mt = n.sy = d.at || Date.now();
+      REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 };
+    } else {
+      n.foreign = true;
+      n.fat = d.at || 0;
+      n.fmt = n.mt || 0;
+    }
+    SNAP[n.id] = sig(n);
+    cur = n;
+    saveChars();
+    tab('edit');
+    toast(
+      n.foreign
+        ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요'
+        : '만들기 화면으로 가져왔어요. 고치면 저절로 저장돼요'
+    );
+  }
+  /* 팀 시트 보기: 아래 칸(teamSheet)에 온 시트를 펼친다 */
+  function teamOpenSheet(row, onClose) {
+    if (!db) {
+      alert('전체 시트는 룰 데이터를 불러온 뒤에 볼 수 있어요. 「데이터」 탭을 확인해 주세요.');
+      return;
+    }
+    var d = row.data || {},
+      canEdit = teamCanEdit(row),
+      bb = teamBuilt(row),
+      ch = bb.ch,
+      r = bb.r;
+    var ts = $('teamSheet');
+    ts.hidden = false;
+    ts.innerHTML =
+      '<div class="tsbar"><b>' +
+      esc(d.name || '이름 없음') +
+      '</b><span class="hint">' +
+      (canEdit ? '주인이나 GM 은 「이 시트 고치기」로 만들기 화면에서 고친 뒤 다시 올릴 수 있어요' : '보기 전용이에요') +
+      '</span>' +
+      '<button class="mini ghost" data-ts="one">한 장 요약</button>' +
+      (canEdit ? '<button class="mini" data-ts="edit">이 시트 고치기</button>' : '') +
+      '<button class="mini ghost" data-ts="close">닫기 ×</button></div>' +
+      sheetHtml(ch, r, d.owner);
+    teamCtx = { map: shTr(ch.tr), edit: false };
+    teamCalc = { r: r, ch: ch };
+    wireSheet(ts, r);
+    ts.scrollIntoView({ behavior: 'smooth' });
+    ts.querySelector('[data-ts=close]').onclick = function (ev) {
+      ev.stopPropagation();
+      ts.hidden = true;
+      ts.innerHTML = '';
+      if (onClose) onClose();
+    };
+    ts.querySelector('[data-ts=one]').onclick = function (ev) {
+      ev.stopPropagation();
+      trCtx = teamCtx;
+      calcCtx = teamCalc;
+      openOnePage(ch, r, d.owner);
+    };
+    var eb = ts.querySelector('[data-ts=edit]');
+    if (eb)
+      eb.onclick = function (ev) {
+        ev.stopPropagation();
+        teamEditSheet(row);
+      };
+  }
   async function renderTeam() {
     var box = $('teamList');
     box.innerHTML = '<p class="hint">읽는 중이에요.</p>';
@@ -207,34 +328,7 @@
         };
       c = acts;
       var built = function () {
-        if (d.set) D4EHouse.apply(db, d.set);
-        var ch = {
-            id: row.id,
-            name: d.name,
-            port: d.port || '',
-            tok: d.tok || '',
-            face: d.face || '',
-            stand: d.stand || '',
-            cut: d.cut || '',
-            hidePw: d.hidePw || [],
-            fx: d.fx || {},
-            level: d.level || 1,
-            abilities: d.abilities || {},
-            choices: d.choices || {},
-            equip: d.equip || [],
-            grants: d.grants || [],
-            tr: d.tr || {},
-            ed: d.ed || {},
-            hb: d.hb || [],
-            hbx: d.hbx || [],
-            st: d.st || [],
-            pg: d.pg || {},
-            bio: d.bio || {},
-            set: d.set || ''
-          },
-          r = E.build(db, ch);
-        ch.eq = d.eq || {};
-        return { ch: ch, r: r };
+        return teamBuilt(row);
       };
       /* 파워 가짓수 칸을 누르면 그 묶음의 파워 이름이 펼쳐지고, 이름을 누르면 파워 카드가 뜬다 */
       var pwBox = card0().querySelector('.tc-pw'),
@@ -285,87 +379,13 @@
             });
           };
         });
-      var canEdit = !!(ME.gm || (d.ownerHash ? d.ownerHash === ME.hash : chars[row.id] || (d.owner && d.owner === ME.name) || !d.ownerHash));
       var b1 = document.createElement('button');
       b1.className = 'mini';
       b1.textContent = '시트 보기';
       b1.onclick = function () {
-        if (!db) {
-          alert('전체 시트는 룰 데이터를 불러온 뒤에 볼 수 있어요. 「데이터」 탭을 확인해 주세요.');
-          return;
-        }
-        var bb = built(),
-          ch = bb.ch,
-          r = bb.r;
-        var ts = $('teamSheet');
-        ts.hidden = false;
-        ts.innerHTML =
-          '<div class="tsbar"><b>' +
-          esc(d.name || '이름 없음') +
-          '</b><span class="hint">' +
-          (canEdit ? '주인이나 GM 은 「이 시트 고치기」로 만들기 화면에서 고친 뒤 다시 올릴 수 있어요' : '보기 전용이에요') +
-          '</span>' +
-          '<button class="mini ghost" data-ts="one">한 장 요약</button>' +
-          (canEdit ? '<button class="mini" data-ts="edit">이 시트 고치기</button>' : '') +
-          '<button class="mini ghost" data-ts="close">닫기 ×</button></div>' +
-          sheetHtml(ch, r, d.owner);
-        teamCtx = { map: shTr(ch.tr), edit: false };
-        teamCalc = { r: r, ch: ch };
-        wireSheet(ts, r);
-        ts.scrollIntoView({ behavior: 'smooth' });
-        ts.querySelector('[data-ts=close]').onclick = function (ev) {
-          ev.stopPropagation();
-          ts.hidden = true;
-          ts.innerHTML = '';
+        teamOpenSheet(row, function () {
           card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        };
-        ts.querySelector('[data-ts=one]').onclick = function (ev) {
-          ev.stopPropagation();
-          trCtx = teamCtx;
-          calcCtx = teamCalc;
-          openOnePage(ch, r, d.owner);
-        };
-        var eb = ts.querySelector('[data-ts=edit]');
-        if (eb)
-          eb.onclick = function (ev) {
-            ev.stopPropagation();
-            var loc = chars[row.id];
-            if (
-              loc &&
-              !confirm('내 브라우저에 이 캐릭터가 이미 있어요.\n확인 = 팀에 올라온 판으로 덮어쓰고 고치기\n취소 = 내 브라우저의 판을 그대로 열기')
-            ) {
-              cur = loc;
-              saveChars();
-              tab('edit');
-              return;
-            }
-            var n = loc || newChar();
-            if (!loc) {
-              delete chars[n.id];
-              n.id = row.id;
-              chars[n.id] = n;
-            }
-            applyDoc(n, d);
-            n.pub = !d.priv;
-            if (d.ownerHash === ME.hash && ME.hash) {
-              delete n.foreign;
-              n.mt = n.sy = d.at || Date.now();
-              REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 };
-            } else {
-              n.foreign = true;
-              n.fat = d.at || 0;
-              n.fmt = n.mt || 0;
-            }
-            SNAP[n.id] = sig(n);
-            cur = n;
-            saveChars();
-            tab('edit');
-            toast(
-              n.foreign
-                ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요'
-                : '만들기 화면으로 가져왔어요. 고치면 저절로 저장돼요'
-            );
-          };
+        });
       };
       var b2 = document.createElement('button');
       b2.className = 'mini ghost';

@@ -685,6 +685,11 @@
         }
       },
       teamPcs: teamPcs,
+      /* 올라온 시트 한 줄의 요약을 지금 룰 데이터로 다시 낸다(옛 시트에 한국어 이름표 sum.ko 채우기) */
+      sumOfRow: function (row) {
+        var b = teamBuilt(row);
+        return summary(b.ch, b.r);
+      },
       mtDataOf: mtDataOf,
       onePage: function () {
         if (db && cur && res) openOnePage(cur, res, ME.name);
@@ -772,7 +777,7 @@
     if (d) {
       useData(d);
       await loadHouse();
-      tab('edit');
+      if (!fromNotes()) tab('edit');
       if (window.D4EEnc) D4EEnc.fromUrl();
       if (!ME.hash) queueUp();
       syncDown(true);

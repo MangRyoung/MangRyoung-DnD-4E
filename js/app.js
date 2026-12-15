@@ -1014,6 +1014,43 @@
     });
     return c;
   }
+  /* 12-16 망령 「세션 노트 4판 버전 — 제작기랑 연동되도록」: 룰 데이터가 없는 세션 노트가 그대로 보여 줄 한국어 이름표
+     pw = [{n 이름, u 'at'|'enc'|'day'|'util', l 레벨}] · ab = 능력치 여섯 · sk = [{k 영어 이름, n 이름, v 보너스, t 숙련}] */
+  function summaryKo(ch, r) {
+    var tr = shTr(ch.tr);
+    var name = function (e) {
+      var t = e && tr[e.id];
+      return e ? (t && t.n) || koName(e.t, e.n) || e.n : '';
+    };
+    var one = function (type) {
+      return name(ownedOf(r, type)[0]);
+    };
+    var cls = ownedOf(r, 'Class')[0],
+      role = String((cls && cls.sp && cls.sp['Role']) || '')
+        .split(/[.:]/)[0]
+        .trim();
+    return {
+      race: one('Race'),
+      cls: one('Class'),
+      path: one('Paragon Path'),
+      epic: one('Epic Destiny'),
+      role: role ? koName('Role', role) || role : '',
+      feats: ownedOf(r, 'Feat').map(name),
+      pw: ownedOf(r, 'Power')
+        .filter(function (p) {
+          return p.sp && p.sp['Power Usage'] && !/^ID_INTERNAL/.test(p.id) && !isChildOwned(r, p) && (ch.hidePw || []).indexOf(p.id) < 0;
+        })
+        .map(function (p) {
+          return { n: name(p), u: usageClass(p), l: parseInt(p.sp['Level'], 10) || 0 };
+        }),
+      ab: E.ABILITIES.map(function (a) {
+        return r.stats[lc(a)] || 10;
+      }),
+      sk: (db.byType['Skill'] || []).map(function (sk) {
+        return { k: sk.n, n: koName('Skill', sk.n) || sk.n, v: r.stats[lc(sk.n)] || 0, t: (r.stats[lc(sk.n + ' trained')] || 0) > 0 ? 1 : 0 };
+      })
+    };
+  }
   function summary(ch, r) {
     var one = function (t) {
       var a = ownedOf(r, t);
@@ -1050,7 +1087,8 @@
       hsv: Math.floor((s['hit points'] || 0) / 4) + (s['healing surge value'] || 0),
       role: ((ownedOf(r, 'Class')[0] || {}).sp || {})['Role'] || '',
       path: one('Paragon Path'),
-      epic: one('Epic Destiny')
+      epic: one('Epic Destiny'),
+      ko: summaryKo(ch, r)
     };
   }
 
@@ -8700,6 +8738,127 @@
     }
     btn.disabled = false;
   }
+  /* 올라온 시트 한 줄(row)로 캐릭터와 계산 결과를 만든다 */
+  function teamBuilt(row) {
+    var d = row.data || {};
+    if (d.set) D4EHouse.apply(db, d.set);
+    var ch = {
+        id: row.id,
+        name: d.name,
+        port: d.port || '',
+        tok: d.tok || '',
+        face: d.face || '',
+        stand: d.stand || '',
+        cut: d.cut || '',
+        hidePw: d.hidePw || [],
+        fx: d.fx || {},
+        level: d.level || 1,
+        abilities: d.abilities || {},
+        choices: d.choices || {},
+        equip: d.equip || [],
+        grants: d.grants || [],
+        tr: d.tr || {},
+        ed: d.ed || {},
+        hb: d.hb || [],
+        hbx: d.hbx || [],
+        st: d.st || [],
+        pg: d.pg || {},
+        bio: d.bio || {},
+        set: d.set || ''
+      },
+      r = E.build(db, ch);
+    ch.eq = d.eq || {};
+    return { ch: ch, r: r };
+  }
+  /* 이 시트를 고칠 수 있는 사람: 주인 · GM (주인이 안 적힌 옛 시트는 누구나) */
+  function teamCanEdit(row) {
+    var d = row.data || {};
+    return !!(ME.gm || (d.ownerHash ? d.ownerHash === ME.hash : chars[row.id] || (d.owner && d.owner === ME.name) || !d.ownerHash));
+  }
+  /* 팀에 올라온 시트를 만들기 화면으로 가져와 고친다 */
+  function teamEditSheet(row) {
+    var d = row.data || {};
+    var loc = chars[row.id];
+    var ask = '내 브라우저에 이 캐릭터가 이미 있어요.\n확인 = 팀에 올라온 판으로 덮어쓰고 고치기\n취소 = 내 브라우저의 판을 그대로 열기';
+    if (loc && !confirm(ask)) {
+      cur = loc;
+      saveChars();
+      tab('edit');
+      return;
+    }
+    var n = loc || newChar();
+    if (!loc) {
+      delete chars[n.id];
+      n.id = row.id;
+      chars[n.id] = n;
+    }
+    applyDoc(n, d);
+    n.pub = !d.priv;
+    if (d.ownerHash === ME.hash && ME.hash) {
+      delete n.foreign;
+      n.mt = n.sy = d.at || Date.now();
+      REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 };
+    } else {
+      n.foreign = true;
+      n.fat = d.at || 0;
+      n.fmt = n.mt || 0;
+    }
+    SNAP[n.id] = sig(n);
+    cur = n;
+    saveChars();
+    tab('edit');
+    toast(
+      n.foreign
+        ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요'
+        : '만들기 화면으로 가져왔어요. 고치면 저절로 저장돼요'
+    );
+  }
+  /* 팀 시트 보기: 아래 칸(teamSheet)에 온 시트를 펼친다 */
+  function teamOpenSheet(row, onClose) {
+    if (!db) {
+      alert('전체 시트는 룰 데이터를 불러온 뒤에 볼 수 있어요. 「데이터」 탭을 확인해 주세요.');
+      return;
+    }
+    var d = row.data || {},
+      canEdit = teamCanEdit(row),
+      bb = teamBuilt(row),
+      ch = bb.ch,
+      r = bb.r;
+    var ts = $('teamSheet');
+    ts.hidden = false;
+    ts.innerHTML =
+      '<div class="tsbar"><b>' +
+      esc(d.name || '이름 없음') +
+      '</b><span class="hint">' +
+      (canEdit ? '주인이나 GM 은 「이 시트 고치기」로 만들기 화면에서 고친 뒤 다시 올릴 수 있어요' : '보기 전용이에요') +
+      '</span>' +
+      '<button class="mini ghost" data-ts="one">한 장 요약</button>' +
+      (canEdit ? '<button class="mini" data-ts="edit">이 시트 고치기</button>' : '') +
+      '<button class="mini ghost" data-ts="close">닫기 ×</button></div>' +
+      sheetHtml(ch, r, d.owner);
+    teamCtx = { map: shTr(ch.tr), edit: false };
+    teamCalc = { r: r, ch: ch };
+    wireSheet(ts, r);
+    ts.scrollIntoView({ behavior: 'smooth' });
+    ts.querySelector('[data-ts=close]').onclick = function (ev) {
+      ev.stopPropagation();
+      ts.hidden = true;
+      ts.innerHTML = '';
+      if (onClose) onClose();
+    };
+    ts.querySelector('[data-ts=one]').onclick = function (ev) {
+      ev.stopPropagation();
+      trCtx = teamCtx;
+      calcCtx = teamCalc;
+      openOnePage(ch, r, d.owner);
+    };
+    var eb = ts.querySelector('[data-ts=edit]');
+    if (eb)
+      eb.onclick = function (ev) {
+        ev.stopPropagation();
+        teamEditSheet(row);
+      };
+  }
   async function renderTeam() {
     var box = $('teamList');
     box.innerHTML = '<p class="hint">읽는 중이에요.</p>';
@@ -8837,34 +8996,7 @@
         };
       c = acts;
       var built = function () {
-        if (d.set) D4EHouse.apply(db, d.set);
-        var ch = {
-            id: row.id,
-            name: d.name,
-            port: d.port || '',
-            tok: d.tok || '',
-            face: d.face || '',
-            stand: d.stand || '',
-            cut: d.cut || '',
-            hidePw: d.hidePw || [],
-            fx: d.fx || {},
-            level: d.level || 1,
-            abilities: d.abilities || {},
-            choices: d.choices || {},
-            equip: d.equip || [],
-            grants: d.grants || [],
-            tr: d.tr || {},
-            ed: d.ed || {},
-            hb: d.hb || [],
-            hbx: d.hbx || [],
-            st: d.st || [],
-            pg: d.pg || {},
-            bio: d.bio || {},
-            set: d.set || ''
-          },
-          r = E.build(db, ch);
-        ch.eq = d.eq || {};
-        return { ch: ch, r: r };
+        return teamBuilt(row);
       };
       /* 파워 가짓수 칸을 누르면 그 묶음의 파워 이름이 펼쳐지고, 이름을 누르면 파워 카드가 뜬다 */
       var pwBox = card0().querySelector('.tc-pw'),
@@ -8915,87 +9047,13 @@
             });
           };
         });
-      var canEdit = !!(ME.gm || (d.ownerHash ? d.ownerHash === ME.hash : chars[row.id] || (d.owner && d.owner === ME.name) || !d.ownerHash));
       var b1 = document.createElement('button');
       b1.className = 'mini';
       b1.textContent = '시트 보기';
       b1.onclick = function () {
-        if (!db) {
-          alert('전체 시트는 룰 데이터를 불러온 뒤에 볼 수 있어요. 「데이터」 탭을 확인해 주세요.');
-          return;
-        }
-        var bb = built(),
-          ch = bb.ch,
-          r = bb.r;
-        var ts = $('teamSheet');
-        ts.hidden = false;
-        ts.innerHTML =
-          '<div class="tsbar"><b>' +
-          esc(d.name || '이름 없음') +
-          '</b><span class="hint">' +
-          (canEdit ? '주인이나 GM 은 「이 시트 고치기」로 만들기 화면에서 고친 뒤 다시 올릴 수 있어요' : '보기 전용이에요') +
-          '</span>' +
-          '<button class="mini ghost" data-ts="one">한 장 요약</button>' +
-          (canEdit ? '<button class="mini" data-ts="edit">이 시트 고치기</button>' : '') +
-          '<button class="mini ghost" data-ts="close">닫기 ×</button></div>' +
-          sheetHtml(ch, r, d.owner);
-        teamCtx = { map: shTr(ch.tr), edit: false };
-        teamCalc = { r: r, ch: ch };
-        wireSheet(ts, r);
-        ts.scrollIntoView({ behavior: 'smooth' });
-        ts.querySelector('[data-ts=close]').onclick = function (ev) {
-          ev.stopPropagation();
-          ts.hidden = true;
-          ts.innerHTML = '';
+        teamOpenSheet(row, function () {
           card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        };
-        ts.querySelector('[data-ts=one]').onclick = function (ev) {
-          ev.stopPropagation();
-          trCtx = teamCtx;
-          calcCtx = teamCalc;
-          openOnePage(ch, r, d.owner);
-        };
-        var eb = ts.querySelector('[data-ts=edit]');
-        if (eb)
-          eb.onclick = function (ev) {
-            ev.stopPropagation();
-            var loc = chars[row.id];
-            if (
-              loc &&
-              !confirm('내 브라우저에 이 캐릭터가 이미 있어요.\n확인 = 팀에 올라온 판으로 덮어쓰고 고치기\n취소 = 내 브라우저의 판을 그대로 열기')
-            ) {
-              cur = loc;
-              saveChars();
-              tab('edit');
-              return;
-            }
-            var n = loc || newChar();
-            if (!loc) {
-              delete chars[n.id];
-              n.id = row.id;
-              chars[n.id] = n;
-            }
-            applyDoc(n, d);
-            n.pub = !d.priv;
-            if (d.ownerHash === ME.hash && ME.hash) {
-              delete n.foreign;
-              n.mt = n.sy = d.at || Date.now();
-              REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 };
-            } else {
-              n.foreign = true;
-              n.fat = d.at || 0;
-              n.fmt = n.mt || 0;
-            }
-            SNAP[n.id] = sig(n);
-            cur = n;
-            saveChars();
-            tab('edit');
-            toast(
-              n.foreign
-                ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요'
-                : '만들기 화면으로 가져왔어요. 고치면 저절로 저장돼요'
-            );
-          };
+        });
       };
       var b2 = document.createElement('button');
       b2.className = 'mini ghost';
@@ -9076,6 +9134,75 @@
       };
       box.appendChild(card);
     });
+  }
+
+  /* ── 조각 20_from_notes.js — 세션 노트에서 들어오기 ── */
+  /* ---------- 세션 노트에서 들어오기 ----------
+     12-16 망령 「세션 노트 4판 버전도 만들자. 이건 제작기랑 연동되도록」: 노트(mangketmon-notes · js/d4_ui.js)가 쓰는 주소
+       ?sheet=<시트 id>&embed=1        그 시트만 액자 안에 보여 준다(머리 · 탭 없이)
+       ?sheet=<시트 id>[&edit=1]       팀 시트에서 그 시트를 펴거나, 바로 고치기로 연다
+       ?newch=1&team=<팀 id>&name=     그 팀의 새 시트를 만들어 만들기 화면으로 연다 */
+  function fromNotes() {
+    var q = new URLSearchParams(location.search),
+      id = q.get('sheet'),
+      embed = q.get('embed') === '1';
+    if (!id && !q.get('newch')) return false;
+    if (!embed) history.replaceState(null, '', location.pathname);
+    if (id) openNoteSheet(id, embed, q.get('edit') === '1');
+    else newNoteChar(q.get('team') || '', q.get('name') || '');
+    return true;
+  }
+  async function openNoteSheet(id, embed, edit) {
+    var box = $('teamSheet');
+    var say = function (t) {
+      box.hidden = false;
+      box.innerHTML = '<p class="hint">' + esc(t) + '</p>';
+    };
+    if (embed) {
+      document.body.classList.add('embed');
+      ['edit', 'house', 'data', 'req', 'mon'].forEach(function (t) {
+        $('tab-' + t).hidden = true;
+      });
+      $('tab-team').hidden = false;
+      say('시트를 펴는 중이에요.');
+    } else tab('team');
+    var row;
+    try {
+      row = await D4EShare.get(id);
+    } catch (e) {
+      return say('시트를 읽지 못했어요: ' + e.message);
+    }
+    if (!row) return say('이 시트가 제작기에 없어요. 지워졌거나 다른 시트로 바뀌었어요.');
+    var hidden = row.data && row.data.priv && !teamCanEdit(row);
+    if (hidden) return say('주인이 아직 팀에 올리지 않은 시트예요.');
+    if (edit && teamCanEdit(row)) return teamEditSheet(row);
+    await Promise.all([loadShTr(), loadTrPack()]);
+    teamOpenSheet(row);
+    if (embed) embedFit(id);
+  }
+  /* 액자: 고치기 · 닫기는 노트 쪽 단추가 맡고, 높이가 바뀔 때마다 노트에 알린다 */
+  function embedFit(id) {
+    ['edit', 'close'].forEach(function (k) {
+      var b = $('teamSheet').querySelector('[data-ts=' + k + ']');
+      if (b) b.remove();
+    });
+    var tell = function () {
+      parent.postMessage({ d4e: 'size', id: id, h: Math.ceil($('teamSheet').getBoundingClientRect().height) + 24 }, location.origin);
+    };
+    new ResizeObserver(tell).observe($('teamSheet'));
+    tell();
+  }
+  function newNoteChar(team, name) {
+    cur = newChar();
+    if (name) cur.name = name;
+    if (D4EHouse.teams()[team]) cur.team = team;
+    saveChars();
+    tab('edit');
+    toast(
+      ME.hash
+        ? '새 시트를 만들었어요. 다 짜면 「팀에 올리기」를 눌러 주세요 — 세션 노트에서 고를 수 있게 돼요'
+        : '새 시트를 만들었어요. 먼저 「서명하기」를 하고 「팀에 올리기」를 눌러야 세션 노트에 떠요'
+    );
   }
 
   /* ── 조각 20_req_start.js — 버그 · 개선 요청 · 탭 · 시작 ── */
@@ -9765,6 +9892,11 @@
         }
       },
       teamPcs: teamPcs,
+      /* 올라온 시트 한 줄의 요약을 지금 룰 데이터로 다시 낸다(옛 시트에 한국어 이름표 sum.ko 채우기) */
+      sumOfRow: function (row) {
+        var b = teamBuilt(row);
+        return summary(b.ch, b.r);
+      },
       mtDataOf: mtDataOf,
       onePage: function () {
         if (db && cur && res) openOnePage(cur, res, ME.name);
@@ -9852,7 +9984,7 @@
     if (d) {
       useData(d);
       await loadHouse();
-      tab('edit');
+      if (!fromNotes()) tab('edit');
       if (window.D4EEnc) D4EEnc.fromUrl();
       if (!ME.hash) queueUp();
       syncDown(true);

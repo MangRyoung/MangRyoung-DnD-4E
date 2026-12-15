@@ -789,3 +789,9 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .gz small{font-size:12px;color:var(--sub);white-space:nowrap}
 .gz small.on{color:var(--acc);font-weight:700}
 @media (max-width:640px){.gz{width:100%;box-sizing:border-box}.gz-c button{width:36px;height:36px}.gz small{white-space:normal}}
+/* 세션 노트 액자(?sheet=…&embed=1 · js/app/20_from_notes.js): 시트만 남긴다 */
+body.embed{background:transparent}
+body.embed .top,body.embed #tab-team>.card.bar,body.embed #teamList{display:none}
+body.embed main{max-width:none;margin:0;padding:0}
+body.embed #teamSheet{margin:0}
+body.embed .tsbar{position:static}
