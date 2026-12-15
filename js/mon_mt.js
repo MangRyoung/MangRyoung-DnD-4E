@@ -33,6 +33,15 @@
   var SKILL_BTN = ['기능', '0. 행동판', 'blue', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|skill"]', '기능 판정'];
   var RECHARGE_BTN = ['재충전', '0. 차례', 'red', 'white', '[macro("m_recharge@Lib:4E"): ""]', '쓴 재충전 파워마다 1d6 을 굴려 되살려요'];
   var AP_BTN = ['행동점 사용', '0. 차례', 'yellow', 'black', '[h, macro("st_do@Lib:4E"): json.set("{}", "op", "ap")]', '행동점을 하나 써요'];
+  var PASSIVE_BTN = [
+    '패시브',
+    '0. 행동판',
+    'gray25',
+    'white',
+    '[h, macro("sheet@Lib:4E"): currentToken() + "|passive"]',
+    '특성 · 오라 모음(자동으로 걸리는 것은 ⚙)'
+  ];
+  var CHAT_BTN = ['채팅 열기', '0. 채팅', 'yellow', 'black', '[h, macro("input_coco@Lib:Coco"): ""]', '이 몬스터로 말하기(코코챗 입력창)'];
 
   function button(row) {
     return { label: row[0], group: row[1], color: row[2], font: row[3], sort: '', command: row[4], tip: row[5] };
@@ -154,28 +163,115 @@
   }
 
   /* 몬스터 하나 → 새 꼴 토큰의 속성 · 단추. props 는 mon.js 가 만든 기본 속성(HP · 방어 · Level …) */
-  function pack(m, props) {
-    var M = window.D4EMon,
-      pw = [],
-      pwMacros = [],
-      fx = window.D4EMonFx ? D4EMonFx.compileAll(m) : { pw: [], pm: [], tr: [] };
-    (m.pw || []).forEach(function (p, i) {
-      var x = power(M, p, i, fx.pw[i]);
-      pw.push(x.data);
-      pwMacros.push(x.macro);
-    });
-    var sk = skills(m.skills),
-      base = BASE.slice(0, 4);
+  /* 12-15 망령 「몬스터 매크로를 더 세련되게」: 행동 없는 특성 · 오라는 단추로 늘어놓지 않고 PC 처럼 「패시브」 한 칸(행동판 패시브 탭)에 모은다.
+   * 줄마다 [이름 (조건) 글 · ⚙ 자동] 이고, 단추로 걸 효과가 있는 줄만 pfx 에 「발동」 이 붙는다 */
+  function isTrait(M, p) {
+    if (p.k && p.k !== 'aura') return false;
+    var act = M.parsePw(p).act[0];
+    return !act || act === '-';
+  }
+  function esc(t) {
+    return String(t == null ? '' : t)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+  /* 번역표에 없는 특성 조건 글(자료집 영어 그대로 남는 것) */
+  var TRAIT_USE_KO = [
+    [/^while bloodied$/i, '반죽음일 때'],
+    [/^when first bloodied/i, '처음 반죽음이 될 때'],
+    [/^only while bloodied$/i, '반죽음일 때만']
+  ];
+  function useKo(u) {
+    var row = TRAIT_USE_KO.filter(function (r) {
+      return r[0].test(u);
+    })[0];
+    return row ? String(u).replace(row[0], row[1]) : u;
+  }
+  function traitLine(p, auto) {
+    var cond = p.k === 'aura' ? p.use || '오라' : useKo(p.use || '');
+    return (
+      '<b>' +
+      esc(p.n) +
+      '</b>' +
+      (cond ? ' (' + esc(cond) + ')' : '') +
+      ' ' +
+      esc(String(p.t || '').replace(/\s+/g, ' ')) +
+      (auto && auto.length ? " <font color='#8fd0ff'>⚙ " + esc(auto.join(' · ')) + '</font>' : '')
+    );
+  }
+  /* 걸 효과가 하나도 없으면 pfx 를 비워 둔다(PC 패시브 단추와 같게 — 비어 있지 않은 칸만 「발동」) */
+  function passiveEntry(lines, pfx) {
+    return {
+      n: '패시브 · 특성',
+      k: '패시브 효과 ' + lines.length + '개',
+      kw: '',
+      u: 0,
+      act: '행동 없음',
+      rng: '',
+      trg: '',
+      tgt: '',
+      eff: lines.join('<br>'),
+      spc: '',
+      hit: '',
+      miss: '',
+      vs: '',
+      dm: 0,
+      half: 0,
+      dty: '',
+      mob: 1,
+      pfx: pfx.some(Boolean) ? pfx : []
+    };
+  }
+  function baseButtons(pw, sk, ap, hasPassive) {
+    var base = BASE.slice(0, 1);
     if (sk.length) base.push(SKILL_BTN);
-    base = base.concat(BASE.slice(4, 6));
+    base.push(BASE[1]);
+    if (hasPassive) base.push(PASSIVE_BTN);
+    base = base.concat(BASE.slice(2, 6));
     if (
       pw.some(function (w) {
         return w.rc;
       })
     )
       base.push(RECHARGE_BTN);
-    if (+props.AP > 0) base.push(AP_BTN);
+    if (+ap > 0) base.push(AP_BTN);
+    base.push(CHAT_BTN);
     base.push(BASE[6]);
+    return base;
+  }
+  function pack(m, props) {
+    var M = window.D4EMon,
+      pw = [],
+      pwMacros = [],
+      lines = [],
+      pfx = [],
+      fx = window.D4EMonFx ? D4EMonFx.compileAll(m) : { pw: [], pm: [], tr: [] };
+    (m.pw || []).forEach(function (p, i) {
+      var f = fx.pw[i];
+      if (isTrait(M, p)) {
+        lines.push(traitLine(p, f && f.auto));
+        pfx.push(
+          f && f.fx.length
+            ? {
+                n: p.n,
+                fx: f.fx,
+                ft: f.fx.some(function (x) {
+                  return x.to === 't';
+                })
+                  ? 1
+                  : 0
+              }
+            : null
+        );
+        return;
+      }
+      var x = power(M, p, pw.length, f);
+      pw.push(x.data);
+      pwMacros.push(x.macro);
+    });
+    if (lines.length) pw.push(passiveEntry(lines, pfx));
+    var sk = skills(m.skills);
     var out = Object.assign({}, props, {
       pw4e: JSON.stringify(pw),
       pw_used: '[]',
@@ -187,7 +283,9 @@
     });
     return {
       props: out,
-      macros: base.map(button).concat(pwMacros),
+      macros: baseButtons(pw, sk, props.AP, lines.length > 0)
+        .map(button)
+        .concat(pwMacros),
       attacks: pw.filter(function (w) {
         return w.vs;
       }).length

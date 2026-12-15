@@ -230,10 +230,14 @@
       var atk = isAtk(p),
         tx = textOf(m, p),
         ops = tx ? F().compile(F().parse(tx, atk).ops, ctx) : [],
-        nm = String(p.nk || p.n || '');
+        nm = String(p.nk || p.n || ''),
+        auto = [];
       var keep = ops.filter(function (q) {
         if (q.w === 'p') {
-          if (q.k === 'pm') out.pm.push({ n: nm, hit: q.hit, dmg: q.dmg, c: q.c, lab: q.lab });
+          if (q.k === 'pm') {
+            out.pm.push({ n: nm, hit: q.hit, dmg: q.dmg, c: q.c, lab: q.lab });
+            auto.push(q.lab);
+          }
           return false;
         }
         if ((q.w === 'b' || q.w === 'i') && q.k === 'fx') {
@@ -242,11 +246,12 @@
           delete tf.to;
           delete tf.k;
           out.tr.push({ tr: q.w === 'b' ? 'bl' : 'init', n: nm, fx: tf });
+          auto.push((q.w === 'b' ? '반죽음이 되면 ' : '우선권 때 ') + (q.lab || '효과'));
           return false;
         }
         return q.w !== 'b' && q.w !== 'i';
       });
-      out.pw.push({ atk: atk, fx: keep });
+      out.pw.push({ atk: atk, fx: keep, auto: auto });
     });
     return out;
   }
