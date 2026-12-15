@@ -2398,8 +2398,28 @@
     msg: msg
   };
 
-  /* 맵과 토큰 자리를 320px 그림으로(목록 카드용). 맵이 없으면 격자 바탕 */
-  function makeThumb() {
+  /* 토큰 그림을 미리 읽어 둔다: 몬스터 번호 → 그림. 바깥 주소 그림은 캔버스를 못 쓰게 만들어서 빼고 점으로 그린다 */
+  function tokenPics() {
+    var pics = {};
+    return Promise.all(
+      enc.mons.map(function (m, i) {
+        if (!/^data:image\//.test(m.img || '')) return null;
+        var im = new Image();
+        im.src = m.img;
+        return im.decode().then(
+          function () {
+            pics[i] = im;
+          },
+          function () {}
+        );
+      })
+    ).then(function () {
+      return pics;
+    });
+  }
+  /* 맵과 토큰 자리를 320px 그림으로(목록 카드용). 토큰 그림이 있으면 얼굴을, 없으면 역할 색 점을. 맵이 없으면 격자 바탕 */
+  async function makeThumb() {
+    var pics = await tokenPics();
     return new Promise(function (done) {
       var W = bw(),
         H = bh(),
@@ -2410,11 +2430,18 @@
       cv.width = 320;
       cv.height = Math.max(120, Math.min(320, Math.round(H * k)));
       var finish = function () {
-        var dot = function (cx, cy, size, color) {
+        var dot = function (cx, cy, size, color, pic) {
+          var rad = Math.max(pic ? 9 : 3, (size * cell * k) / 2);
           x.beginPath();
-          x.arc(cx, cy, Math.max(3, (size * cell * k) / 2), 0, 7);
+          x.arc(cx, cy, rad, 0, 7);
           x.fillStyle = color;
           x.fill();
+          if (pic) {
+            x.save();
+            x.clip();
+            x.drawImage(pic, cx - rad, cy - rad, rad * 2, rad * 2);
+            x.restore();
+          }
           x.lineWidth = 1;
           x.strokeStyle = '#fff';
           x.stroke();
@@ -2422,7 +2449,7 @@
         enc.toks.forEach(function (t) {
           var s = t.s || 1,
             m = enc.mons[t.m] || {};
-          dot(((enc.ox || 0) + (t.x + s / 2) * cell) * k, ((enc.oy || 0) + (t.y + s / 2) * cell) * k, s, M().ROLE_COL[m.role] || '#555');
+          dot(((enc.ox || 0) + (t.x + s / 2) * cell) * k, ((enc.oy || 0) + (t.y + s / 2) * cell) * k, s, M().ROLE_COL[m.role] || '#555', pics[t.m]);
         });
         (enc.pcs || []).forEach(function (pc) {
           dot(((enc.ox || 0) + (pc.x + 0.5) * cell) * k, ((enc.oy || 0) + (pc.y + 0.5) * cell) * k, 1, '#2f6aa3');
