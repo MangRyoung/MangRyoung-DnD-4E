@@ -73,6 +73,7 @@
   /* 올라온 시트 한 줄(row)로 캐릭터와 계산 결과를 만든다 */
   function teamBuilt(row) {
     var d = row.data || {};
+    ensureBuiltins(); /* 12-16: 만들기 화면을 거치지 않고 바로 열면(노트의 액자) 내재 보너스 · 기술 특화가 빠져 방어가 2 낮게 나오던 것 */
     if (d.set) D4EHouse.apply(db, d.set);
     var ch = {
         id: row.id,
