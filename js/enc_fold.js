@@ -316,16 +316,21 @@
       ev.dataTransfer.effectAllowed = 'move';
       ev.dataTransfer.setData('text/plain', drag.id);
     });
-    root.addEventListener('dragover', function (ev) {
-      var el = target(ev);
-      mark(el);
-      if (el) ev.preventDefault();
+    /* 끄는 동안은 어디서든 받겠다고 해 둔다. 폴더 위에서만 받으면, 휙 던질 때 그 위의 신호가 오기 전에 손을 떼어 놓기가 취소된다.
+       폴더가 아닌 곳에 놓으면 drop 에서 아무 일도 하지 않는다 */
+    ['dragenter', 'dragover'].forEach(function (n) {
+      root.addEventListener(n, function (ev) {
+        if (!drag) return;
+        ev.preventDefault();
+        mark(target(ev));
+      });
     });
     root.addEventListener('drop', function (ev) {
-      var el = target(ev);
-      if (!el) return;
+      if (!drag) return;
       ev.preventDefault();
       ev.stopPropagation();
+      var el = target(ev);
+      if (!el) return;
       move(drag.what, drag.id, el.getAttribute('data-fdrop'));
     });
     root.addEventListener('dragend', function () {
