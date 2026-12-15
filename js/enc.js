@@ -760,6 +760,23 @@
   }
 
   /* ---------- 화면 ---------- */
+  /* 12-16 망령 「마을은 퀘스트 -> 스킬 체크나 조우로」: 세션 노트 마을 퀘스트의 「조우 판 열기」 — 주소 ?enc=<조우 id> 로 들어오면 그 조우를 바로 연다(GM 만) */
+  var wantOpen = '';
+  function fromUrl() {
+    var id = new URLSearchParams(location.search).get('enc');
+    if (!id) return;
+    history.replaceState(null, '', location.pathname);
+    var left = 40;
+    (function go() {
+      if (!M().gm()) {
+        if (left-- > 0) setTimeout(go, 250);
+        return;
+      }
+      view = 'enc';
+      wantOpen = id;
+      document.querySelector('[data-tab="mon"]').click();
+    })();
+  }
   function sync() {
     var root = $('tab-mon');
     if (!root) return;
@@ -773,7 +790,11 @@
     if (view === 'enc' && gm) {
       if (!loaded) {
         $('encBody').innerHTML = '<p class="hint">읽는 중이에요.</p>';
-        Promise.all([load(), M().load()]).then(render);
+        Promise.all([load(), M().load()]).then(function () {
+          render();
+          if (wantOpen) open(wantOpen);
+          wantOpen = '';
+        });
       } else {
         render();
         if (fitLater) fit(false);
@@ -2844,5 +2865,5 @@
       '</i></button>'
     );
   }
-  window.D4EEnc = { sync: sync, wantsImg: wantsImg, giveImg: giveImg };
+  window.D4EEnc = { sync: sync, fromUrl: fromUrl, wantsImg: wantsImg, giveImg: giveImg };
 })();

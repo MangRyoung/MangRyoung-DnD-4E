@@ -773,6 +773,7 @@
       useData(d);
       await loadHouse();
       tab('edit');
+      if (window.D4EEnc) D4EEnc.fromUrl();
       if (!ME.hash) queueUp();
       syncDown(true);
       window.addEventListener('focus', function () {
