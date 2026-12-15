@@ -769,24 +769,7 @@
       return;
     }
     var h =
-      '<div class="mbar"><button class="ghost" id="encBack">← 목록</button><input type="text" id="encName" value="' +
-      esc(enc.name) +
-      '" placeholder="조우 이름"><label>일행 <input type="number" id="encPn" min="1" max="10" value="' +
-      esc(enc.pn) +
-      '">명</label><label><input type="number" id="encPlv" min="1" max="30" value="' +
-      esc(enc.plv) +
-      '">레벨</label>' +
-      '<span class="sp"></span><button id="encSave"' +
-      (dirty ? ' class="need"' : '') +
-      '>저장</button><button id="encMapOut" title="맵 그림 · 격자 · 놓은 자리 그대로 맵툴 맵 파일(.rpmap)로 받아요. 맵툴에서 「맵 → 맵 가져오기」로 열어요">맵툴 맵 받기</button>' +
-      (window.D4EMt ? D4EMt.fmtSelect() : '') +
-      '<button class="ghost" id="encPcAdd" title="지금 보고 있는 팀의 시트를 PC 토큰으로 판에 올려요. 맵 파일로 받을 때 파워와 구문이 든 진짜 PC 토큰이 그 자리에 들어가요">일행 배치</button>' +
-      ((enc.pcs || []).length ? '<button class="ghost" id="encPcClr">일행 빼기</button>' : '') +
-      '<button class="ghost" id="encTok" title="올린 몬스터를 맵툴 토큰(.rptok) 묶음으로 받아요">토큰 묶음 받기</button><button class="ghost" id="encTokIn" title="맵툴 토큰(.rptok)을 이 조우에 올려요. 맵 파일(.rpmap)이면 새 조우로 열어요. 판 위에 끌어다 놓아도 돼요">토큰 불러오기</button><input type="file" id="encTokInFile" accept=".rptok,.rpmap" multiple hidden>' +
-      (enc.id
-        ? '<button class="ghost" id="encDup" title="이 조우를 그대로 베껴 새 조우를 만들어요(맵 · 배치 포함). 저장을 눌러야 남아요">복사해서 새로</button><button class="ghost" id="encDel">지우기</button>'
-        : '') +
-      '<input type="file" id="encTokImgFile" accept="image/*" hidden></div>' +
+      topBarHtml() +
       '<div id="encXp" class="encxp"></div><p class="hint" id="encMsg"></p>' +
       '<div class="encgrid"><div class="encside"><div class="encmap"><b>맵</b><button class="mini" id="encMapPick">그림 올리기</button>' +
       '<button class="mini ghost" id="encMapDel">빼기</button><input type="file" id="encMapFile" accept="image/*" hidden>' +
@@ -858,13 +841,10 @@
         .join('') +
       '</select></div><div id="encPick" class="encpick"></div><p class="hint encpickhint">누르면 빈칸에 올라가고, 판 위로 끌어다 놓으면 그 칸에 올라가요.</p></div><div id="encRoster" class="encroster"></div>' +
       noteHtml() +
-      '<div id="encSel"></div></div>' +
-      '<div class="encmain"><div class="enczoom"><button class="mini ghost" id="encWide" title="맵 설정 · 몬스터 올리기 · 올린 몬스터 칸을 접어 판을 넓게 보거나 다시 펴요">' +
-      (wide ? '칸 펴기' : '칸 접기') +
-      '</button><span class="sp"></span><button class="mini ghost" id="encZo" title="작게">−</button><input type="range" id="encZoom" min="0.1" max="3" step="0.05" value="' +
-      zoom +
-      '"><button class="mini ghost" id="encZi" title="크게">+</button><b id="encZv"></b><button class="mini ghost" id="encFit" title="판 너비에 맞추기">너비 맞춤</button><button class="mini ghost" id="encFitAll" title="맵 전체가 한눈에 보이게">전체 보기</button><button class="mini ghost" id="encZ1" title="원래 크기">100%</button></div>' +
-      '<div class="encboardwrap"><div id="encBoard" class="encboard"></div></div><p class="hint">휠 = 확대 · 축소, 빈 곳 끌기 = 보는 곳 옮기기, Shift + 휠 = 페이지 스크롤. 토큰을 고른 뒤 방향키 = 한 칸 옮기기, Delete = 빼기, + = 한 마리 더, Ctrl+V = 복사한 그림 넣기.</p></div></div>';
+      '</div>' +
+      '<div class="encmain">' +
+      zoomBarHtml() +
+      '<div class="encboardwrap"><div id="encBoard" class="encboard"></div></div><div id="encSel"></div></div></div>';
     box.innerHTML = h;
     var gr = box.querySelector('.encgrid');
     if (gr) gr.classList.toggle('wide', wide);
@@ -879,7 +859,9 @@
     var b = budget(),
       box = $('encXp');
     if (!box) return;
+    box.classList.toggle('open', xpOpen);
     box.innerHTML =
+      xpSumHtml(b) +
       '<span><small>XP 합계</small><b>' +
       b.tot.toLocaleString() +
       '</b></span><span><small>기준 (일행 레벨 × 인원)</small><b>' +
@@ -1006,7 +988,6 @@
           .join('')
       : '';
   }
-  /* 고른 몬스터는 최근 3마리까지 나란히 펼쳐 둔다(토큰 객체로 기억 — 순서가 바뀌어도 따라감) */
   /* 12-14 망령: 오른쪽 오버레이에 띄울지 · 카드 크기(웹툴 포켓몬 카드의 대형 · 거대 꼴). 값 '' = 안 띄움 */
   var OV_LOOK = [
     ['', '안 띄움'],
@@ -1017,76 +998,31 @@
   function ovKey(t) {
     return t.ov ? t.ovsz || '보통' : '';
   }
-  var pinned = [];
   function drawSel() {
     var box = $('encSel');
     if (!box || monEdit) return;
-    var cur = enc.toks[selTok];
-    if (cur) {
-      pinned = pinned.filter(function (x) {
-        return x !== cur;
-      });
-      pinned.unshift(cur);
-    }
-    pinned = pinned
-      .filter(function (x) {
-        return enc.toks.indexOf(x) >= 0;
-      })
-      .slice(0, 3);
-    if (!pinned.length) {
+    var kinds = selKinds();
+    if (!kinds.ks.length) {
       box.innerHTML = '';
       return;
     }
+    var cur = enc.toks[selTok],
+      curK = cur ? String(cur.m) : kinds.ks[0],
+      i = cur
+        ? selTok
+        : enc.toks.findIndex(function (x) {
+            return String(x.m) === curK;
+          }),
+      t = enc.toks[i];
     box.innerHTML =
-      '<div class="encsels n' +
-      pinned.length +
+      selTabsHtml(kinds, curK) +
+      '<div class="encsel' +
+      (cur ? ' on' : '') +
+      '" data-ti="' +
+      i +
       '">' +
-      pinned
-        .map(function (t) {
-          var i = enc.toks.indexOf(t),
-            m = enc.mons[t.m];
-          return (
-            '<div class="encsel' +
-            (t === cur ? ' on' : '') +
-            '" data-ti="' +
-            i +
-            '"><div class="mbar"><b>' +
-            esc(label(i)) +
-            '</b><span class="sp"></span><label class="hint" title="맵툴 토큰 크기 단계">크기 <select data-tsize="' +
-            i +
-            '">' +
-            SIZES.map(function (z) {
-              return (
-                '<option value="' +
-                z[0] +
-                '"' +
-                (sizeKey(t) === z[0] ? ' selected' : '') +
-                '>' +
-                z[1] +
-                (z[2] > 1 ? ' ' + z[2] + '×' + z[2] : '') +
-                '</option>'
-              );
-            }).join('') +
-            '</select></label><label class="hint" title="맵툴에서 전투 중 화면 오른쪽 오버레이에 이 적을 띄워요 (보스 등). 대형 · 초대형은 웹툴 포켓몬 카드처럼 그림을 크게">오버레이 <select data-tov="' +
-            i +
-            '">' +
-            OV_LOOK.map(function (o) {
-              return '<option value="' + o[0] + '"' + (ovKey(t) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-            }).join('') +
-            '</select></label><button class="mini ghost" data-timg="' +
-            i +
-            '" title="이 몬스터의 그림을 골라요. 복사한 그림을 Ctrl+V 로 붙여 넣어도 돼요">그림</button><button class="mini" data-tedit="' +
-            i +
-            '" title="이 조우에 올린 사본을 고쳐요">고치기</button><button class="mini ghost" data-tdel="' +
-            i +
-            '">판에서 빼기</button><button class="mini ghost" data-tclose="' +
-            i +
-            '" title="이 칸 닫기">×</button></div>' +
-            M().block(m) +
-            '</div>'
-          );
-        })
-        .join('') +
+      selToolsHtml(i, t) +
+      M().block(enc.mons[t.m]) +
       '</div>';
   }
   function drawBoard() {
@@ -1101,7 +1037,7 @@
     bd.style.marginRight = W * zoom - W + 'px';
     bd.style.marginBottom = H * zoom - H + 'px';
     bd.parentNode.style.height = Math.min(window.innerHeight * (wide ? 0.86 : 0.78), H * zoom + 4) + 'px';
-    var zv = $('encZv');
+    var zv = $('encZ1');
     if (zv) zv.textContent = Math.round(zoom * 100) + '%';
     var zr = $('encZoom');
     if (zr && +zr.value !== zoom) zr.value = zoom;
@@ -1144,11 +1080,12 @@
             '"><span' +
             (m.img ? ' class="cap"' : '') +
             '>' +
-            esc(label(i)) +
+            esc(shortLabel(i)) +
             '</span></div>'
           );
         })
-        .join('');
+        .join('') +
+      nameTagHtml();
     drawPcs();
   }
   function setZoom(z, keep) {
@@ -1671,6 +1608,16 @@
       var row = t.closest('[data-eid]'),
         am = t.closest('[data-addm]'),
         more = t.closest('[data-more]');
+      var ed = t.closest('[data-edel]');
+      if (ed) {
+        if (await delEnc(ed.getAttribute('data-edel'))) render();
+        return;
+      }
+      if (t.closest('#encXpTog')) {
+        xpOpen = !xpOpen;
+        drawXp();
+        return;
+      }
       if (t.id === 'encMapIn') {
         $('encMapInFile').click();
         return;
@@ -1728,15 +1675,6 @@
         drawTpl();
         drawRoster();
         drawBoard();
-        drawSel();
-      } else if (t.closest('[data-tclose]')) {
-        var ct = enc.toks[+t.closest('[data-tclose]').getAttribute('data-tclose')];
-        pinned = pinned.filter(function (x) {
-          return x !== ct;
-        });
-        if (enc.toks[selTok] === ct) selTok = -1;
-        drawBoard();
-        drawRoster();
         drawSel();
       } else if (t.closest('[data-tedit]')) {
         var tk = enc.toks[+t.closest('[data-tedit]').getAttribute('data-tedit')];
@@ -1808,18 +1746,9 @@
           alert('저장하지 못했어요: ' + e.message + (mapUrl ? '\n맵 그림이 너무 크면 저장이 안 될 수 있어요.' : ''));
         }
       } else if (t.id === 'encDel') {
-        if (!confirm('이 조우를 지울까요? 되돌릴 수 없어요.')) return;
-        try {
-          await D4EShare.del(enc.id, KIND);
-          await D4EShare.del(enc.id, MAPKIND).catch(function () {});
-          list = list.filter(function (x) {
-            return x.id !== enc.id;
-          });
-          enc = null;
-          render();
-        } catch (e) {
-          alert('지우지 못했어요: ' + e.message);
-        }
+        if (!(await delEnc(enc.id))) return;
+        enc = null;
+        render();
       } else if (t.id === 'encMapOut') {
         t.disabled = true;
         msg('맵 파일을 만드는 중…');
@@ -2174,6 +2103,7 @@
         x.classList.remove('on');
       });
       el.classList.add('on');
+      placeNameTag();
     });
     root.addEventListener('pointermove', function (ev) {
       if (pan) {
@@ -2219,6 +2149,7 @@
       if (!drag) return;
       if (drag.moved) touch();
       drag = null;
+      placeNameTag();
       drawSel();
       drawRoster();
     };
@@ -2408,7 +2339,11 @@
       '<span>' +
       (b.lab ? '<em class="d ' + DIFF_CLASS[b.lab] + '">' + b.lab + ' · XP ' + b.tot.toLocaleString() + '</em>' : '') +
       (e.by ? ' ' + esc(e.by) : '') +
-      '</span></div></div>'
+      '</span><span class="enccard-f"><small>' +
+      whenText(e.at) +
+      '</small><button class="mini ghost" data-edel="' +
+      esc(e.id) +
+      '" title="이 조우 지우기">지우기</button></span></div></div>'
     );
   }
   function listHtml() {
@@ -2625,6 +2560,226 @@
       } else return;
       ev.preventDefault();
     });
+  }
+  /* ---------- 12-15 망령 「조우 제작기 UI 개선 — 다 해봐」 ----------
+   * 위 단추 줄은 이름 · 일행 · 저장만 두고 맵툴 내보내기 · 불러오기는 「맵툴 ▾」, 복사 · 지우기는 「⋯」 메뉴로.
+   * 스탯 블록은 판 아래 넓은 칸에 몬스터 탭으로 한 장씩, 휴대폰 숫자 칸은 한 줄 요약, 토큰 안 글자는 짧게 */
+  function topBarHtml() {
+    return (
+      '<div class="mbar encbar1"><button class="ghost" id="encBack">← 목록</button><input type="text" id="encName" value="' +
+      esc(enc.name) +
+      '" placeholder="조우 이름"><span class="encparty"><label>일행 <input type="number" id="encPn" min="1" max="10" value="' +
+      esc(enc.pn) +
+      '">명</label><label><input type="number" id="encPlv" min="1" max="30" value="' +
+      esc(enc.plv) +
+      '">레벨</label></span>' +
+      '<button class="ghost" id="encPcAdd" title="지금 보고 있는 팀의 시트를 PC 토큰으로 판에 올려요. 맵 파일로 받을 때 파워와 구문이 든 진짜 PC 토큰이 그 자리에 들어가요">일행 배치</button>' +
+      '<span class="sp"></span><button id="encSave"' +
+      (dirty ? ' class="need"' : '') +
+      '>저장</button>' +
+      mtMenuHtml() +
+      moreMenuHtml() +
+      '<input type="file" id="encTokInFile" accept=".rptok,.rpmap" multiple hidden><input type="file" id="encTokImgFile" accept="image/*" hidden></div>'
+    );
+  }
+  function mtMenuHtml() {
+    return (
+      '<details class="encmenu"><summary class="encmenu-b">맵툴 ▾</summary><div class="encmenu-p">' +
+      '<button id="encMapOut" title="맵 그림 · 격자 · 놓은 자리 그대로 맵툴 맵 파일(.rpmap)로 받아요. 맵툴에서 「맵 → 맵 가져오기」로 열어요">맵툴 맵 받기 <small>.rpmap</small></button>' +
+      '<button class="ghost" id="encTok" title="올린 몬스터를 맵툴 토큰(.rptok) 묶음으로 받아요">토큰 묶음 받기 <small>.zip</small></button>' +
+      '<button class="ghost" id="encTokIn" title="맵툴 토큰(.rptok)을 이 조우에 올려요. 맵 파일(.rpmap)이면 새 조우로 열어요. 판 위에 끌어다 놓아도 돼요">토큰 · 맵 불러오기</button>' +
+      (window.D4EMt ? '<div class="encmenu-f">' + D4EMt.fmtSelect() + '</div>' : '') +
+      '</div></details>'
+    );
+  }
+  function moreMenuHtml() {
+    var items =
+      ((enc.pcs || []).length ? '<button class="ghost" id="encPcClr">일행 빼기</button>' : '') +
+      (enc.id
+        ? '<button class="ghost" id="encDup" title="이 조우를 그대로 베껴 새 조우를 만들어요(맵 · 배치 포함). 저장을 눌러야 남아요">복사해서 새로</button><button class="ghost danger" id="encDel">지우기</button>'
+        : '');
+    return items
+      ? '<details class="encmenu"><summary class="encmenu-b ghost" title="더 보기">⋯</summary><div class="encmenu-p">' + items + '</div></details>'
+      : '';
+  }
+  /* 메뉴 안 단추를 누르거나 메뉴 밖을 누르면 닫는다(고르는 칸은 빼고) */
+  function closeMenus(ev) {
+    document.querySelectorAll('details.encmenu[open]').forEach(function (d) {
+      var inside = ev && d.contains(ev.target);
+      if (!inside || (ev.target.closest('button') && d.querySelector('.encmenu-p').contains(ev.target))) d.removeAttribute('open');
+    });
+  }
+  document.addEventListener('click', closeMenus, true);
+
+  function zoomBarHtml() {
+    return (
+      '<div class="enczoom"><button class="mini ghost" id="encWide" title="맵 설정 · 몬스터 올리기 · 올린 몬스터 칸을 접어 판을 넓게 보거나 다시 펴요">' +
+      (wide ? '칸 펴기' : '칸 접기') +
+      '</button><span class="sp"></span><button class="mini ghost" id="encZo" title="작게">−</button><input type="range" id="encZoom" min="0.1" max="3" step="0.05" value="' +
+      zoom +
+      '"><button class="mini ghost" id="encZi" title="크게">+</button><button class="mini ghost" id="encZ1" title="눌러서 원래 크기(100%)로"></button>' +
+      '<button class="mini ghost" id="encFit" title="판 너비에 맞추기">너비 맞춤</button><button class="mini ghost" id="encFitAll" title="맵 전체가 한눈에 보이게">전체 보기</button>' +
+      '<details class="enckeys"><summary class="mini ghost" title="조작 도움말">?</summary><div class="enckeys-p">' +
+      '<p><b>휠</b> 확대 · 축소 <span>Shift + 휠 = 페이지 스크롤</span></p><p><b>빈 곳 끌기</b> 보는 곳 옮기기</p>' +
+      '<p><b>토큰 고른 뒤</b> 방향키 = 한 칸 · Delete = 빼기 · + = 한 마리 더 · Esc = 고르기 풀기</p>' +
+      '<p><b>Ctrl+V</b> 복사한 그림을 고른 토큰에 넣기</p><p><b>목록 → 판</b> 몬스터 줄을 판으로 끌어다 놓으면 그 칸에</p>' +
+      '</div></details></div>'
+    );
+  }
+
+  /* 토큰 안 글자: 그림이 없으면 이름 앞부분만(NPC 같은 머리말은 뺌) + 같은 몬스터 번호. 전체 이름은 고른 토큰 아래 이름표로 */
+  var NAME_HEAD = /^(NPC|npc)\s+/;
+  function shortLabel(i) {
+    var full = label(i),
+      num = (full.match(/ (\d+)$/) || ['', ''])[1],
+      base = (num ? full.slice(0, -num.length - 1) : full).replace(NAME_HEAD, ''),
+      word = base.split(/\s+/)[0] || base;
+    if (word.length > 4) word = word.slice(0, 3);
+    return word + (num ? ' ' + num : '');
+  }
+  function nameTagHtml() {
+    var t = enc.toks[selTok];
+    if (!t) return '';
+    var c = Math.max(8, +enc.cell || 50),
+      s = t.s || 1;
+    return (
+      '<div class="etokname" style="left:' +
+      ((enc.ox || 0) + (t.x + s / 2) * c) +
+      'px;top:' +
+      ((enc.oy || 0) + (t.y + s) * c + 3) +
+      'px">' +
+      esc(label(selTok)) +
+      '</div>'
+    );
+  }
+
+  /* 판을 다시 그리지 않고 고른 토큰이 바뀔 때(누르기 · 끌기 끝) 이름표만 옮긴다 */
+  function placeNameTag() {
+    var bd = $('encBoard');
+    if (!bd) return;
+    bd.querySelectorAll('.etokname').forEach(function (x) {
+      x.remove();
+    });
+    bd.insertAdjacentHTML('beforeend', nameTagHtml());
+  }
+
+  /* 스탯 블록 탭: 판에 올린 몬스터 종류마다 탭 하나. 고른 토큰의 종류가 열리고, 고른 게 없으면 첫 종류 */
+  function selKinds() {
+    var ks = [],
+      cnt = {};
+    enc.toks.forEach(function (t) {
+      var k = String(t.m);
+      if (!cnt[k]) ks.push(k);
+      cnt[k] = (cnt[k] || 0) + 1;
+    });
+    return { ks: ks, cnt: cnt };
+  }
+  function selTabsHtml(kinds, curK) {
+    if (kinds.ks.length < 2) return '';
+    return (
+      '<div class="enctabs">' +
+      kinds.ks
+        .map(function (k) {
+          var m = enc.mons[k] || {};
+          return (
+            '<button class="enctab' +
+            (k === curK ? ' on' : '') +
+            '" data-rsel="' +
+            k +
+            '" style="--rc:' +
+            (M().ROLE_COL[m.role] || '#555') +
+            '">' +
+            esc(m.n || '?') +
+            (kinds.cnt[k] > 1 ? ' <small>×' + kinds.cnt[k] + '</small>' : '') +
+            '</button>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  function selToolsHtml(i, t) {
+    return (
+      '<div class="mbar encseltools"><b>' +
+      esc(label(i)) +
+      '</b><span class="sp"></span><label class="hint" title="맵툴 토큰 크기 단계">크기 <select data-tsize="' +
+      i +
+      '">' +
+      SIZES.map(function (z) {
+        return (
+          '<option value="' +
+          z[0] +
+          '"' +
+          (sizeKey(t) === z[0] ? ' selected' : '') +
+          '>' +
+          z[1] +
+          (z[2] > 1 ? ' ' + z[2] + '×' + z[2] : '') +
+          '</option>'
+        );
+      }).join('') +
+      '</select></label><label class="hint" title="맵툴에서 전투 중 화면 오른쪽 오버레이에 이 적을 띄워요 (보스 등). 대형 · 초대형은 웹툴 포켓몬 카드처럼 그림을 크게">오버레이 <select data-tov="' +
+      i +
+      '">' +
+      OV_LOOK.map(function (o) {
+        return '<option value="' + o[0] + '"' + (ovKey(t) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') +
+      '</select></label><button class="mini ghost" data-timg="' +
+      i +
+      '" title="이 몬스터의 그림을 골라요. 복사한 그림을 Ctrl+V 로 붙여 넣어도 돼요">그림</button><button class="mini" data-tedit="' +
+      i +
+      '" title="이 조우에 올린 사본을 고쳐요">고치기</button><button class="mini ghost" data-tdel="' +
+      i +
+      '" title="이 토큰 하나를 판에서 빼요">빼기</button></div>'
+    );
+  }
+
+  /* 조우 목록 카드에서 바로 지우기 */
+  async function delEnc(id) {
+    var e = list.filter(function (x) {
+      return x.id === id;
+    })[0];
+    if (!confirm('「' + ((e && e.name) || '이 조우') + '」을(를) 지울까요? 되돌릴 수 없어요.')) return false;
+    try {
+      await D4EShare.del(id, KIND);
+      await D4EShare.del(id, MAPKIND).catch(function () {});
+      list = list.filter(function (x) {
+        return x.id !== id;
+      });
+      return true;
+    } catch (err) {
+      alert('지우지 못했어요: ' + err.message);
+      return false;
+    }
+  }
+  function whenText(at) {
+    if (!at) return '';
+    var d = new Date(+at),
+      now = new Date(),
+      p2 = function (n) {
+        return (n < 10 ? '0' : '') + n;
+      };
+    var day = d.toDateString() === now.toDateString() ? '오늘' : d.getMonth() + 1 + '-' + p2(d.getDate());
+    return day + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' 고침';
+  }
+
+  /* 휴대폰: 숫자 칸들을 한 줄 요약으로 접고, 누르면 펼친다 */
+  var xpOpen = false;
+  function xpSumHtml(b) {
+    return (
+      '<button class="encxpsum" id="encXpTog" aria-expanded="' +
+      xpOpen +
+      '">' +
+      (b.lab ? '<em class="d ' + (DIFF_CLASS[b.lab] || '') + '">' + b.lab + ' (' + (b.diff >= 0 ? '+' : '') + b.diff + ')</em> · ' : '') +
+      'XP ' +
+      b.tot.toLocaleString() +
+      ' / ' +
+      b.target.toLocaleString() +
+      ' · ' +
+      enc.toks.length +
+      '마리 <i>' +
+      (xpOpen ? '▴' : '▾') +
+      '</i></button>'
+    );
   }
   window.D4EEnc = { sync: sync, wantsImg: wantsImg, giveImg: giveImg };
 })();

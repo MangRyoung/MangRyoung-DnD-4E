@@ -32,6 +32,7 @@ const H = require('./h');
   await p.click('#encSave');
   await p.waitForFunction(() => /저장했어요/.test(document.getElementById('encMsg').textContent));
   out.saved = await p.evaluate(() => { const d = Object.values(window.__FAKE_DB.dnd4e_enc)[0]; return { note: d.note, th: (d.th || '').slice(0, 23), thLen: (d.th || '').length, toks: d.toks.length }; });
+  await p.click('.encmenu:has(#encDup) > summary');
   await p.click('#encDup');
   out.dupName = await p.inputValue('#encName');
   await p.click('#encSave');
