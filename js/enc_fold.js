@@ -107,7 +107,10 @@
   }
   async function submit(name) {
     name = String(name || '').trim();
-    if (form.mode !== 'del' && !name) return host.msg('폴더 이름을 적어 주세요.');
+    if (form.mode !== 'del' && !name) {
+      document.getElementById('encFoldName').focus();
+      return host.msg('폴더 이름을 적어 주세요.');
+    }
     if (form.mode === 'new') await putFold({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n: name, p: cur });
     else if (form.mode === 'ren') await putFold(Object.assign({}, byId(form.id), { n: name }));
     else await delFold(form.id);
@@ -283,6 +286,10 @@
     return true;
   }
   function move(what, id, to) {
+    var at = host.list().filter(function (e) {
+      return e.id === id;
+    })[0];
+    if ((what === 'fold' ? parentOf(byId(id)) : at && foldOf(at)) === to) return; /* 이미 거기 있으면 저장하지 않는다 */
     return run(async function () {
       await (what === 'fold' ? moveFold : moveEnc)(id, to);
       host.render();
@@ -336,9 +343,11 @@
       move(a[0], a[1], s.value);
     });
     root.addEventListener('keydown', function (ev) {
-      if (ev.target.id === 'encFoldName' && !ev.isComposing && (ev.key === 'Enter' || ev.key === 'Escape')) {
+      if (ev.isComposing) return;
+      var no = ev.key === 'Escape' && root.querySelector('[data-fno]'); /* 이름 칸 밖을 눌렀어도 Esc 로 닫힌다 */
+      if (no || (ev.key === 'Enter' && ev.target.id === 'encFoldName')) {
         ev.preventDefault();
-        root.querySelector(ev.key === 'Enter' ? '[data-fok]' : '[data-fno]').click();
+        (no || root.querySelector('[data-fok]')).click();
       } else if (ev.key === 'Enter' && ev.target.matches('.encfold')) ev.target.click();
     });
   }

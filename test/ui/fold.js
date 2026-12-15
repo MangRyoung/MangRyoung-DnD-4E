@@ -40,6 +40,25 @@ const H = require('./h');
   await p.click('[data-fok]');
   await p.waitForSelector('.encfold:has-text("첫 막")');
   out.afterDel = { cards: await names('.enccard'), folds: await folds(), left: await p.evaluate(() => Object.keys(window.__FAKE_DB.dnd4e_enc).length) };
+  /* 끌기: 폴더 → 폴더, 자리 줄로 꺼내기, 이미 있는 자리에 놓으면 저장하지 않음. 빈 이름은 칸에 머물고 Esc 로 닫힘 */
+  if (!mobile) {
+    const saves = () => p.evaluate(() => Object.values(window.__FAKE_DB.dnd4e_encfold).map((f) => f.at).join());
+    const drag = async (a, b) => { await p.dragAndDrop(a, b); await p.waitForTimeout(250); };
+    await mkFold('둘째');
+    await drag('.encfold:has(b:text-is("첫 막")) .encfold-th', '.encfold:has(b:text-is("둘째")) .encfold-th');
+    out.dragIn = await folds();
+    await p.click('.encfold b');
+    const before = await saves();
+    await drag('.encfold .encfold-th', '.encfold-path .on');
+    out.sameSkips = before === (await saves());
+    await drag('.encfold .encfold-th', '.encfold-path [data-fgo=""]');
+    out.dragOut = await folds();
+    await p.click('[data-fnew]');
+    await p.click('[data-fok]');
+    out.emptyName = [await p.$eval('#encMsg', (x) => x.textContent), await p.evaluate(() => document.activeElement.id)];
+    await p.keyboard.press('Escape');
+    out.escCloses = !(await p.$('#encFoldName'));
+  }
   out.overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   console.log(JSON.stringify(out, null, 1)); console.log('errors', t.errors);
   await t.close();
