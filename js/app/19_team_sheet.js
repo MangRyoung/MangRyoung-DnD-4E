@@ -45,7 +45,12 @@
         doc.ownerHash = ex.data.ownerHash;
       }
       await D4EShare.put(cur.id, doc);
-      if (!keep) {
+      if (keep) {
+        /* GM 이 남의 시트를 올린 뒤: 사본이 팀 판과 같아졌으니 「고친 것 없음」으로 되돌린다. 안 그러면 주인이 나중에 고친 것을 영영 안 받는다 */
+        markForeign(cur, doc.at);
+        SNAP[cur.id] = sig(cur);
+        saveRaw();
+      } else {
         cur.sy = doc.at;
         REMOTE[cur.id] = { ownerHash: ME.hash, at: doc.at };
         delete cur.foreign;
@@ -148,7 +153,7 @@
     saveChars();
     tab('edit');
     /* 만들기 화면이 처음 그리며 빠진 칸을 채운 것은 고친 것으로 치지 않는다 */
-    if (n.foreign) n.fmt = n.mt || 0;
+    if (n.foreign) markForeign(n, n.fat);
     toast(
       n.foreign
         ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요'

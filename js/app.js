@@ -265,8 +265,9 @@
     syncing = false;
   var sig = function (ch) {
     var o = Object.assign({}, ch);
-    delete o.mt;
-    delete o.sy;
+    ['mt', 'sy', 'fat', 'fmt', 'fimg'].forEach(function (k) {
+      delete o[k];
+    });
     return JSON.stringify(o);
   };
   /* 시트 보관 (2026-11-30 망령 님 「4판 제작기는 저장 공간을 분리하는 게 낫지 않아?」): localStorage 는 mangryoung.github.io 의 모든 도구가 5MB 를 나눠 쓰므로,
@@ -387,8 +388,32 @@
       if (!loc[f] && d[f]) loc[f] = d[f];
     });
     delete loc._img;
+    delete loc.fimg;
     SNAP[loc.id] = sig(loc);
     return true;
+  }
+  /* 가져온 남의 시트(foreign)의 그림: 내가 바꾸지 않았으면 팀 그림을 따라간다 (2026-12-16 — GM 브라우저에 남은 옛 사본이 흐린 옛 그림으로 내보내지던 것).
+   * loc.fimg = 가져왔을 때의 그림 표. 이 표가 없는 옛 사본은 바꾸지 않은 것으로 본다. */
+  function imgMark(c) {
+    return IMGK.map(function (f) {
+      var v = c[f] || '';
+      return v.length + ':' + v.substr(v.length >> 1, 12);
+    }).join('|');
+  }
+  function followImg(loc, d) {
+    if (loc.fimg && loc.fimg !== imgMark(loc)) return 0;
+    var before = imgMark(loc);
+    IMGK.forEach(function (f) {
+      loc[f] = d[f] || '';
+    });
+    loc.fimg = imgMark(loc);
+    return before === loc.fimg ? 0 : 1;
+  }
+  /* 남의 시트를 팀 판과 맞춘 때를 적는다. 이 뒤로 고친 것만 「고쳤다」로 친다 */
+  function markForeign(loc, at) {
+    loc.fat = at;
+    loc.fmt = loc.mt || 0;
+    loc.fimg = imgMark(loc);
   }
   var fullWarned = 0;
   var idbQ = Promise.resolve();
@@ -739,18 +764,17 @@
             d = row.data || {},
             at = d.at || 0;
           restoreImg(loc, d);
-          if (!loc || !loc.foreign || at <= (loc.fat || 0)) return;
+          if (!loc || !loc.foreign || (loc.fimg && at <= (loc.fat || 0))) return;
           var edited = loc.fat ? (loc.mt || 0) !== (loc.fmt || 0) : true;
           if (!edited) {
             applyDoc(loc, d);
-            loc.fat = at;
-            loc.fmt = loc.mt || 0;
+            markForeign(loc, at);
             SNAP[row.id] = sig(loc);
             got++;
           } else {
             var sy0 = loc.sy;
             loc.sy = 0;
-            var mg = mergeRemote(loc, d);
+            var mg = mergeRemote(loc, d) + followImg(loc, d);
             loc.sy = sy0;
             loc.fat = at;
             SNAP[row.id] = sig(loc);
@@ -8758,7 +8782,12 @@
         doc.ownerHash = ex.data.ownerHash;
       }
       await D4EShare.put(cur.id, doc);
-      if (!keep) {
+      if (keep) {
+        /* GM 이 남의 시트를 올린 뒤: 사본이 팀 판과 같아졌으니 「고친 것 없음」으로 되돌린다. 안 그러면 주인이 나중에 고친 것을 영영 안 받는다 */
+        markForeign(cur, doc.at);
+        SNAP[cur.id] = sig(cur);
+        saveRaw();
+      } else {
         cur.sy = doc.at;
         REMOTE[cur.id] = { ownerHash: ME.hash, at: doc.at };
         delete cur.foreign;
@@ -8861,7 +8890,7 @@
     saveChars();
     tab('edit');
     /* 만들기 화면이 처음 그리며 빠진 칸을 채운 것은 고친 것으로 치지 않는다 */
-    if (n.foreign) n.fmt = n.mt || 0;
+    if (n.foreign) markForeign(n, n.fat);
     toast(
       n.foreign
         ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요'

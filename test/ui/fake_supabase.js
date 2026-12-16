@@ -22,7 +22,7 @@
     }
     var kind = store[q.filters.kind] || {};
     if (q.op === 'delete') { delete kind[q.filters.id]; return { error: null }; }
-    var rows = Object.keys(kind).filter(function (id) { return !q.filters.id || q.filters.id === id; })
+    var rows = Object.keys(kind).filter(function (id) { return (!q.filters.id || q.filters.id === id) && (!q.filters['data->>ownerHash'] || kind[id].ownerHash === q.filters['data->>ownerHash']); })
       .map(function (id) { return { id: id, data: JSON.parse(JSON.stringify(kind[id])), updated_at: '' }; });
     return { error: null, data: q.single ? rows[0] || null : rows };
   }
