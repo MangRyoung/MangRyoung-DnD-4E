@@ -124,7 +124,21 @@
           .join('')
       : '<p class="hint">아직 보관한 버전이 없어요. 위에서 이름을 붙여 저장해 보세요.</p>';
   }
+  /* 팀 판으로 맞추기 전 사본(alignOld)과 지금 시트를 서로 바꾼다 */
+  function swapOld() {
+    var ask = '보관해 둔 사본(' + verWhen(cur.old.at) + ')으로 바꿀까요?\n지금 내용은 대신 보관되니 다시 바꿀 수 있어요.';
+    if (!confirm(ask)) return;
+    var was = JSON.parse(JSON.stringify(cur)),
+      back = cur.old.ch;
+    delete was.old;
+    applyDoc(cur, back);
+    cur.old = { at: Date.now(), ch: was };
+    saveChars();
+    renderEdit();
+    toast('보관해 둔 사본으로 바꿨어요. 「팀에 올리기」를 눌러야 팀에 반영돼요');
+  }
   function openVers() {
+    if (cur.foreign && cur.old) return swapOld();
     if (cur.foreign) {
       toast('남의 시트는 버전을 만들 수 없어요', true);
       return;

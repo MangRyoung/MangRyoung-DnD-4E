@@ -265,7 +265,7 @@
     syncing = false;
   var sig = function (ch) {
     var o = Object.assign({}, ch);
-    ['mt', 'sy', 'fat', 'fmt', 'fimg'].forEach(function (k) {
+    ['mt', 'sy', 'fat', 'fmt', 'fimg', 'fv', 'old'].forEach(function (k) {
       delete o[k];
     });
     return JSON.stringify(o);
@@ -393,7 +393,7 @@
     return true;
   }
   /* 가져온 남의 시트(foreign)의 그림: 내가 바꾸지 않았으면 팀 그림을 따라간다 (2026-12-16 — GM 브라우저에 남은 옛 사본이 흐린 옛 그림으로 내보내지던 것).
-   * loc.fimg = 가져왔을 때의 그림 표. 이 표가 없는 옛 사본은 바꾸지 않은 것으로 본다. */
+   * loc.fimg = 가져왔을 때의 그림 표. */
   function imgMark(c) {
     return IMGK.map(function (f) {
       var v = c[f] || '';
@@ -414,6 +414,24 @@
     loc.fat = at;
     loc.fmt = loc.mt || 0;
     loc.fimg = imgMark(loc);
+    loc.fv = 2;
+  }
+  /* 12-16 전에 가져온 사본(fv 없음)은 「고쳤다」 표를 믿을 수 없다. 한 번만 팀 판으로 맞추고, 내용이 달랐으면 전 것을 loc.old 에 남긴다(「버전」 단추로 되돌림) */
+  function alignOld(loc, d, at) {
+    var was = JSON.parse(JSON.stringify(loc)),
+      team = applyDoc({}, d),
+      rest = ['name', 'team', 'tr', 'bio'],
+      same =
+        sameSnap(snapOf(loc), snapOf(team)) &&
+        rest.every(function (k) {
+          return sameSnap([loc[k]], [team[k]]);
+        });
+    delete was.old;
+    applyDoc(loc, d);
+    markForeign(loc, at);
+    if (same) return 0;
+    loc.old = { at: Date.now(), ch: was };
+    return 1;
   }
   var fullWarned = 0;
   var idbQ = Promise.resolve();
@@ -731,6 +749,8 @@
     lastSync = Date.now();
     try {
       var rows = await D4EShare.list(undefined, ME.hash),
+        aligned = 0,
+        fresh = false,
         got = 0;
       rows.forEach(function (row) {
         var d = row.data || {},
@@ -764,11 +784,19 @@
             d = row.data || {},
             at = d.at || 0;
           restoreImg(loc, d);
-          if (!loc || !loc.foreign || (loc.fimg && at <= (loc.fat || 0))) return;
+          if (!loc || !loc.foreign || (loc.fv && at <= (loc.fat || 0))) return;
+          if (!loc.fv) {
+            aligned += alignOld(loc, d, at);
+            fresh = fresh || loc === cur;
+            SNAP[row.id] = sig(loc);
+            got++;
+            return;
+          }
           var edited = loc.fat ? (loc.mt || 0) !== (loc.fmt || 0) : true;
           if (!edited) {
             applyDoc(loc, d);
             markForeign(loc, at);
+            fresh = fresh || loc === cur;
             SNAP[row.id] = sig(loc);
             got++;
           } else {
@@ -787,7 +815,16 @@
       saveRaw();
       if (got) {
         if (db && !$('tab-edit').hidden) renderEdit();
-        toast('다른 기기에서 저장한 시트 ' + got + '개를 가져왔어요');
+        /* 다시 그리며 빠진 칸을 채운 것은 고친 것으로 치지 않는다 */
+        if (fresh) {
+          markForeign(cur, cur.fat);
+          saveRaw();
+        }
+        toast(
+          aligned
+            ? '예전에 가져온 남의 시트 ' + aligned + '개를 팀 판으로 맞췄어요. 전 내용은 그 시트의 「버전」 단추에서 되돌릴 수 있어요'
+            : '다른 기기에서 저장한 시트 ' + got + '개를 가져왔어요'
+        );
       }
       syncing = false;
       if (cur && canAuto(cur) && (cur.mt || 0) > (cur.sy || 0)) queueUp();
@@ -924,7 +961,21 @@
           .join('')
       : '<p class="hint">아직 보관한 버전이 없어요. 위에서 이름을 붙여 저장해 보세요.</p>';
   }
+  /* 팀 판으로 맞추기 전 사본(alignOld)과 지금 시트를 서로 바꾼다 */
+  function swapOld() {
+    var ask = '보관해 둔 사본(' + verWhen(cur.old.at) + ')으로 바꿀까요?\n지금 내용은 대신 보관되니 다시 바꿀 수 있어요.';
+    if (!confirm(ask)) return;
+    var was = JSON.parse(JSON.stringify(cur)),
+      back = cur.old.ch;
+    delete was.old;
+    applyDoc(cur, back);
+    cur.old = { at: Date.now(), ch: was };
+    saveChars();
+    renderEdit();
+    toast('보관해 둔 사본으로 바꿨어요. 「팀에 올리기」를 눌러야 팀에 반영돼요');
+  }
   function openVers() {
+    if (cur.foreign && cur.old) return swapOld();
     if (cur.foreign) {
       toast('남의 시트는 버전을 만들 수 없어요', true);
       return;

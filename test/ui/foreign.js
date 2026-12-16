@@ -3,7 +3,7 @@ const H = require('./h');
 const crypto = require('crypto');
 const GM = crypto.createHash('sha256').update('d4e:abc').digest('hex').slice(0, 24);
 const IMG = (n) => 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#' + 'a'.repeat(n);
-const DOC = { name: '남의 시트', level: 6, owner: '주인', ownerHash: 'x', team: '', priv: false, choices: {}, abilities: { Strength: 18, Constitution: 12, Dexterity: 16, Intelligence: 10, Wisdom: 14, Charisma: 10 }, sum: {}, set: 'set_bidan', grants: [], tok: IMG(9), at: 1000 };
+const DOC = { name: '남의 시트', level: 6, owner: '주인', ownerHash: 'x', team: '', priv: false, choices: {}, abilities: { Strength: 18, Constitution: 12, Dexterity: 16, Intelligence: 10, Wisdom: 14, Charisma: 10 }, sum: {}, set: 'set_bidan', setInit: 'set_bidan', grants: [], tok: IMG(9), at: 1000 };
 (async () => {
   const t = await H.start({});
   const p = t.page, base = p.url(), bad = [];
@@ -24,7 +24,7 @@ const DOC = { name: '남의 시트', level: 6, owner: '주인', ownerHash: 'x', 
   };
   const loc = () => p.evaluate(() => new Promise((ok) => { const q = indexedDB.open('d4e'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('chars'); g.onsuccess = () => { q.result.close(); ok(g.result.c_x); }; }; }));
   /* 1. 표가 없는 옛 사본(그림이 옛것) → 열자마자 팀 그림 */
-  const old = Object.assign({}, DOC, { id: 'c_x', foreign: true, fat: 1000, mt: 77, tok: IMG(1) });
+  const old = Object.assign({}, DOC, { id: 'c_x', foreign: true, fat: 1000, mt: 77, tok: IMG(1), level: 4 });
   await open('', ([d, o, gm]) => {
     window.__FAKE_DB = { dnd4e_char: { c_x: d }, dnd4e_cfg: { gm: { hashes: [gm], names: ['GM'] } } };
     localStorage.setItem('d4e_sign', JSON.stringify({ name: 'GM', secret: 'abc' }));
@@ -32,6 +32,16 @@ const DOC = { name: '남의 시트', level: 6, owner: '주인', ownerHash: 'x', 
   }, [DOC, old, GM]);
   let c = await loc();
   check('옛 사본이 팀 그림을 받음', c.tok === IMG(9), c.tok.length);
+  check('옛 사본이 팀 판으로 맞춰지고 전 것은 남음', c.level === 6 && c.old && c.old.ch.level === 4 && c.mt === c.fmt, [c.level, c.old && c.old.ch.level]);
+  await p.selectOption('#chSel', 'c_x');
+  await p.click('#chVer');
+  await p.waitForTimeout(500);
+  c = await loc();
+  check('버전 단추로 되돌림', c.level === 4 && c.old.ch.level === 6, [c.level, c.old.ch.level]);
+  await p.click('#chVer');
+  await p.waitForTimeout(500);
+  c = await loc();
+  check('다시 팀 판으로', c.level === 6 && c.old.ch.level === 4, [c.level, c.old.ch.level]);
   /* 2. 가져와서 안 고친 사본은 「고친 것 없음」이고 통째로 따라간다 */
   await open('?sheet=c_x&edit=1');
   await p.selectOption('#chTeam', '');
