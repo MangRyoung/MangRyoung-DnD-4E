@@ -9259,7 +9259,8 @@
       if ($('tab-edit').hidden || !cur || !chUnsaved(cur)) return '';
       if (ME.hash && !cur.foreign) await pushCur();
       if (!chUnsaved(cur)) return '';
-      return cur.foreign ? '고친 것을 아직 「팀에 올리기」로 올리지 않았어요.' : '아직 제작기에 올라가지 않았어요. 이 브라우저의 제작기에는 남아 있어요.';
+      if (cur.foreign) return '고친 것을 아직 「팀에 올리기」로 올리지 않았어요.';
+      return '아직 제작기에 올라가지 않았어요. 이 브라우저의 제작기에는 남아 있어요.';
     }
   };
 
