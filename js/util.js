@@ -31,5 +31,25 @@
   function safeName(s) {
     return String(s || '').replace(/[\\/:*?"'<>|\s]+/g, '_');
   }
-  window.D4EUtil = { $: $, esc: esc, lc: lc, download: download, safeName: safeName };
+  /* 맵툴 패시브 단추의 줄과 「발동」 효과(PC · 몬스터 같이). rows = [[줄 글, 효과 또는 null]] → {lines, pfx}
+   * 12-16: 효과 없는 줄 자리에 null 을 두면 Lib:4E pw_use 가 그 칸을 집어 「json.get … must be an integer」 로 멈춘다(바위 벌레에서 확인).
+   * 행동판은 줄 번호 = pfx 번호로 짝을 맞추므로, 발동할 것이 있는 줄을 앞으로 모아 빈칸을 없앤다 */
+  function passiveRows(rows) {
+    var on = rows.filter(function (r) {
+        return r[1];
+      }),
+      off = rows.filter(function (r) {
+        return !r[1];
+      });
+    var text = function (r) {
+      return r[0];
+    };
+    return {
+      lines: on.concat(off).map(text),
+      pfx: on.map(function (r) {
+        return r[1];
+      })
+    };
+  }
+  window.D4EUtil = { $: $, esc: esc, lc: lc, download: download, safeName: safeName, passiveRows: passiveRows };
 })();

@@ -200,18 +200,19 @@
       (auto && auto.length ? " <font color='#8fd0ff'>⚙ " + esc(auto.join(' · ')) + '</font>' : '')
     );
   }
-  /* 걸 효과가 하나도 없으면 pfx 를 비워 둔다(PC 패시브 단추와 같게 — 비어 있지 않은 칸만 「발동」) */
-  function passiveEntry(lines, pfx) {
+  /* rows = [[줄 글, 발동할 효과 또는 null]] */
+  function passiveEntry(rows) {
+    var P = D4EUtil.passiveRows(rows);
     return {
       n: '패시브 · 특성',
-      k: '패시브 효과 ' + lines.length + '개',
+      k: '패시브 효과 ' + rows.length + '개',
       kw: '',
       u: 0,
       act: '행동 없음',
       rng: '',
       trg: '',
       tgt: '',
-      eff: lines.join('<br>'),
+      eff: P.lines.join('<br>'),
       spc: '',
       hit: '',
       miss: '',
@@ -220,7 +221,7 @@
       half: 0,
       dty: '',
       mob: 1,
-      pfx: pfx.some(Boolean) ? pfx : []
+      pfx: P.pfx
     };
   }
   function baseButtons(pw, sk, ap, hasPassive) {
@@ -244,14 +245,13 @@
     var M = window.D4EMon,
       pw = [],
       pwMacros = [],
-      lines = [],
-      pfx = [],
+      traits = [],
       fx = window.D4EMonFx ? D4EMonFx.compileAll(m) : { pw: [], pm: [], tr: [] };
     (m.pw || []).forEach(function (p, i) {
       var f = fx.pw[i];
       if (isTrait(M, p)) {
-        lines.push(traitLine(p, f && f.auto));
-        pfx.push(
+        traits.push([
+          traitLine(p, f && f.auto),
           f && f.fx.length
             ? {
                 n: p.n,
@@ -263,14 +263,14 @@
                   : 0
               }
             : null
-        );
+        ]);
         return;
       }
       var x = power(M, p, pw.length, f);
       pw.push(x.data);
       pwMacros.push(x.macro);
     });
-    if (lines.length) pw.push(passiveEntry(lines, pfx));
+    if (traits.length) pw.push(passiveEntry(traits));
     var sk = skills(m.skills);
     var out = Object.assign({}, props, {
       pw4e: JSON.stringify(pw),
@@ -283,7 +283,7 @@
     });
     return {
       props: out,
-      macros: baseButtons(pw, sk, props.AP, lines.length > 0)
+      macros: baseButtons(pw, sk, props.AP, traits.length > 0)
         .map(button)
         .concat(pwMacros),
       attacks: pw.filter(function (w) {

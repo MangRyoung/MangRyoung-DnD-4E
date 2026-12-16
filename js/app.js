@@ -2798,7 +2798,7 @@
     var pasSolo = (ch.pg || {}).solo || {},
       pasSoloG = (ch.pg || {}).soloG || {},
       pasBtn = function (lab, sub, items) {
-        var pfx = items.map(function (it) {
+        var passiveFx = function (it) {
           var t = (ch.fx || {})['p:' + it.key] || MK.pas(((it.el && db.byId[it.el]) || {}).n);
           if (!t || !window.D4EFx) return null;
           var o = D4EFx.compile(D4EFx.parse(t, false).ops, {
@@ -2834,23 +2834,15 @@
                   : 0
               }
             : null;
-        });
-        var x = blankArgs(
-          lab,
-          sub,
-          '#407040',
-          '-',
-          '-',
-          items
-            .map(function (it) {
-              return '<b>' + safe(it.n) + '</b> ' + safe(it.text);
-            })
-            .join('<br>'),
-          '',
-          '0. 패시브'
+        };
+        var rows = D4EUtil.passiveRows(
+          items.map(function (it) {
+            return ['<b>' + safe(it.n) + '</b> ' + safe(it.text), passiveFx(it)];
+          })
         );
+        var x = blankArgs(lab, sub, '#407040', '-', '-', rows.lines.join('<br>'), '', '0. 패시브');
         x.src = 'pas';
-        if (pfx.some(Boolean)) x.args.pfx = pfx;
+        if (rows.pfx.length) x.args.pfx = rows.pfx;
         powers.push(x);
       };
     passiveGroups(ch, r).groups.forEach(function (g) {
