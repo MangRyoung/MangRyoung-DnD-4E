@@ -139,22 +139,25 @@
       });
     });
   }
+  /* 다 읽은 뒤에 한 번에 바꾼다(12-16: 읽는 동안 비워 두면, 그때 그려진 만들기 화면이 팀 · 세팅을 「없음」으로 본다) */
   async function load(db) {
-    var rows = await window.D4EShare.list(KIND);
+    var rows = await window.D4EShare.list(KIND),
+      cfg = [];
+    try {
+      cfg = await window.D4EShare.list(CFG);
+    } catch (e) {}
     docs = {};
     rows.forEach(function (r) {
       if (r.data) docs[r.id] = r.data;
     });
     sets = presetSets();
-    teams = {};
-    try {
-      (await window.D4EShare.list(CFG)).forEach(function (r) {
-        if (/^set_/.test(r.id) && r.data && r.data.name) sets[r.id] = Object.assign({}, sets[r.id] || {}, r.data);
-        if (r.id === 'glossary' && r.data && typeof r.data.text === 'string') glossary = parseGloss(r.data.text);
-        if (r.id === 'gm' && r.data && Array.isArray(r.data.hashes)) gmDoc = r.data;
-        if (/^team_/.test(r.id) && r.data && r.data.name) teams[r.id] = r.data;
-      });
-    } catch (e) {}
+    if (cfg.length) teams = {};
+    cfg.forEach(function (r) {
+      if (/^set_/.test(r.id) && r.data && r.data.name) sets[r.id] = Object.assign({}, sets[r.id] || {}, r.data);
+      if (r.id === 'glossary' && r.data && typeof r.data.text === 'string') glossary = parseGloss(r.data.text);
+      if (r.id === 'gm' && r.data && Array.isArray(r.data.hashes)) gmDoc = r.data;
+      if (/^team_/.test(r.id) && r.data && r.data.name) teams[r.id] = r.data;
+    });
     if (!sets[viewSet]) viewSet = setIds()[0];
     if (db) apply(db, appliedSet);
     return Object.keys(docs).length;
