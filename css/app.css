@@ -790,7 +790,7 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .gz small.on{color:var(--acc);font-weight:700}
 @media (max-width:640px){.gz{width:100%;box-sizing:border-box}.gz-c button{width:36px;height:36px}.gz small{white-space:normal}}
 /* 세션 노트 액자(&embed=1 · js/app/20_from_notes.js): 머리 · 탭 · 목록으로 가는 단추를 빼고 그 화면만 */
-body.embed .top{display:none}
+body.embed .top,body:not(.embed) #signBtn2,#signBtn2[hidden]{display:none}
 body.embed main{max-width:none}
 body.embed :is(.monviews,#encBack,#tab-mon>.card>h2,#tab-team>.card.bar,#teamList,#chDel,#chNew,#chNew~#chVer){display:none}
 body.embed #tab-edit>.bar>label:has(#chSel){display:none}

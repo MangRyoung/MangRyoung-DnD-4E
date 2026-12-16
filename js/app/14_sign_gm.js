@@ -49,6 +49,7 @@
     localStorage.setItem('d4e_me', ME.name);
     $('signBtn').textContent = ME.hash ? ME.name + (ME.gm ? ' · GM' : '') : '서명하기';
     $('signBtn').className = ME.hash ? 'ghost' : '';
+    $('signBtn2').hidden = !!ME.hash;
     document.body.classList.toggle('is-gm', ME.gm || !g.hashes.length);
     if (window.D4EPresence) D4EPresence.refresh();
     if (!$('tab-house').hidden) renderGm();

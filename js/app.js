@@ -7054,6 +7054,7 @@
     localStorage.setItem('d4e_me', ME.name);
     $('signBtn').textContent = ME.hash ? ME.name + (ME.gm ? ' · GM' : '') : '서명하기';
     $('signBtn').className = ME.hash ? 'ghost' : '';
+    $('signBtn2').hidden = !!ME.hash;
     document.body.classList.toggle('is-gm', ME.gm || !g.hashes.length);
     if (window.D4EPresence) D4EPresence.refresh();
     if (!$('tab-house').hidden) renderGm();
@@ -8534,7 +8535,10 @@
     alert((what || '이것') + '은(는) GM 만 고칠 수 있어요. GM 서명으로 들어와 주세요.');
     return false;
   }
-  function openSign() {
+  /* after: 서명이 없어 멈춘 일. 서명을 저장하면 이어서 한다 */
+  var afterSign = null;
+  function openSign(after) {
+    afterSign = typeof after === 'function' ? after : null;
     var g = D4EHouse.gm(),
       o = {};
     try {
@@ -8560,8 +8564,12 @@
     if (!$('signBox').hidden) openSign();
   }
   function wireSign() {
-    $('signBtn').onclick = openSign;
+    /* signBtn2: 세션 노트의 창은 머리(signBtn)를 감추므로 저장 글 옆에 하나 더 둔다 */
+    $('signBtn').onclick = $('signBtn2').onclick = function () {
+      openSign();
+    };
     $('sgClose').onclick = function () {
+      afterSign = null;
       $('signBox').hidden = true;
     };
     $('sgSave').onclick = async function () {
@@ -8572,10 +8580,15 @@
         return;
       }
       localStorage.setItem('d4e_sign', JSON.stringify({ name: n, secret: sc }));
+      var next = afterSign;
       await loadSign();
+      /* 처음 쓰는 곳이라 GM 을 등록할 수 있을 때만 창을 남긴다 */
       openSign();
+      if ($('sgGmAdd').hidden || next) $('signBox').hidden = true;
+      toast('「' + ME.name + '」(으)로 서명했어요' + (ME.gm ? ' (GM)' : ''));
       if (!$('tab-team').hidden) renderTeam();
-      syncDown(true);
+      await syncDown(true);
+      if (next && ME.hash) next();
     };
     $('sgClear').onclick = async function () {
       localStorage.removeItem('d4e_sign');
@@ -8662,8 +8675,8 @@
   /* ---------- 팀 시트 ---------- */
   async function shareCur() {
     if (!ME.hash) {
-      alert('먼저 서명해 주세요. 서명이 이 시트의 주인을 구별해요.');
-      openSign();
+      alert('먼저 서명해 주세요. 서명이 이 시트의 주인을 구별해요. 서명하면 이어서 올릴게요.');
+      openSign(shareCur);
       return;
     }
     var me = ME.name,
@@ -8716,7 +8729,11 @@
       var tn = (D4EHouse.teams()[cur.team] || {}).name;
       status('팀 시트에 올렸어요 (' + new Date().toLocaleTimeString() + ')');
       toast(
-        '「' + (cur.name || '이름 없음') + '」 시트를 ' + (tn ? '「' + tn + '」 팀에' : '팀 없이') + (ex ? ' 다시 올렸어요 (덮어씀)' : ' 올렸어요')
+        '「' +
+          (cur.name || '이름 없음') +
+          '」 시트를 ' +
+          (tn ? '「' + tn + '」 팀에' : '팀 없이') +
+          (ex && !(ex.data || {}).priv ? ' 다시 올렸어요 (덮어씀)' : ' 올렸어요')
       );
       btn.textContent = '올렸어요 ✓';
       setTimeout(function () {
@@ -9240,7 +9257,7 @@
     toast(
       ME.hash
         ? '새 시트를 만들었어요. 다 짜면 「팀에 올리기」를 눌러 주세요 — 세션 노트에서 고를 수 있게 돼요'
-        : '새 시트를 만들었어요. 먼저 「서명하기」를 하고 「팀에 올리기」를 눌러야 세션 노트에 떠요'
+        : '새 시트를 만들었어요. 위의 「서명하기」를 먼저 하면 저절로 저장돼요. 다 짜면 「팀에 올리기」를 눌러 주세요'
     );
   }
   /* 노트가 액자를 닫기 전에 부른다. 내 시트는 여기서 바로 올리고, 남은 것이 있으면 그 글을 돌려준다 */

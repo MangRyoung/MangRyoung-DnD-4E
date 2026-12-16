@@ -972,7 +972,10 @@
     alert((what || '이것') + '은(는) GM 만 고칠 수 있어요. GM 서명으로 들어와 주세요.');
     return false;
   }
-  function openSign() {
+  /* after: 서명이 없어 멈춘 일. 서명을 저장하면 이어서 한다 */
+  var afterSign = null;
+  function openSign(after) {
+    afterSign = typeof after === 'function' ? after : null;
     var g = D4EHouse.gm(),
       o = {};
     try {
@@ -998,8 +1001,12 @@
     if (!$('signBox').hidden) openSign();
   }
   function wireSign() {
-    $('signBtn').onclick = openSign;
+    /* signBtn2: 세션 노트의 창은 머리(signBtn)를 감추므로 저장 글 옆에 하나 더 둔다 */
+    $('signBtn').onclick = $('signBtn2').onclick = function () {
+      openSign();
+    };
     $('sgClose').onclick = function () {
+      afterSign = null;
       $('signBox').hidden = true;
     };
     $('sgSave').onclick = async function () {
@@ -1010,10 +1017,15 @@
         return;
       }
       localStorage.setItem('d4e_sign', JSON.stringify({ name: n, secret: sc }));
+      var next = afterSign;
       await loadSign();
+      /* 처음 쓰는 곳이라 GM 을 등록할 수 있을 때만 창을 남긴다 */
       openSign();
+      if ($('sgGmAdd').hidden || next) $('signBox').hidden = true;
+      toast('「' + ME.name + '」(으)로 서명했어요' + (ME.gm ? ' (GM)' : ''));
       if (!$('tab-team').hidden) renderTeam();
-      syncDown(true);
+      await syncDown(true);
+      if (next && ME.hash) next();
     };
     $('sgClear').onclick = async function () {
       localStorage.removeItem('d4e_sign');

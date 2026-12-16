@@ -51,6 +51,13 @@ const H = require('./h');
   f = await frame('?sheet=c_t&edit=1', '#teamSheet .hint'); await f.waitForFunction(() => /고칠 수 있어요/.test(document.getElementById('teamSheet').textContent), null, { timeout: 30000 }); out.editNo = true;
   f = await frame('?sheet=c_o&edit=1', '#chName'); await f.waitForFunction(() => document.getElementById('chName').value, null, { timeout: 30000 }); out.edit = [await f.inputValue('#chName'), await f.isVisible('#chDel'), await f.evaluate(() => D4ENotes.unsaved())];
   await p.screenshot({ path: 'shots/' + tag + 'notes_edit.png' });
+  /* 12-16 PL 시험에서 찾은 것: 창 안에서 서명하면 멈췄던 「팀에 올리기」가 이어진다 */
+  p.on('dialog', (d) => d.accept().catch(() => {}));
+  f = await frame('?newch=1&set=set_bidan&name=' + encodeURIComponent('창에서'), '#chName'); await f.waitForFunction(() => document.getElementById('chName').value, null, { timeout: 30000 });
+  out.sign = [await f.isVisible('#signBtn2')]; await f.click('#chShare'); await f.waitForSelector('#signBox:not([hidden])');
+  await f.fill('#sgName', '시험 PL'); await f.fill('#sgSecret', 'abc'); await f.click('#sgSave'); await p.waitForTimeout(1500);
+  out.sign.push(await f.isVisible('#signBox'), await f.isVisible('#signBtn2'), await f.textContent('#syncState'), (await got()).length);
+  await p.screenshot({ path: 'shots/' + tag + 'notes_sign.png' });
   console.log(JSON.stringify(out, null, 1)); console.log('errors', t.errors);
   await t.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -2,8 +2,8 @@
   /* ---------- 팀 시트 ---------- */
   async function shareCur() {
     if (!ME.hash) {
-      alert('먼저 서명해 주세요. 서명이 이 시트의 주인을 구별해요.');
-      openSign();
+      alert('먼저 서명해 주세요. 서명이 이 시트의 주인을 구별해요. 서명하면 이어서 올릴게요.');
+      openSign(shareCur);
       return;
     }
     var me = ME.name,
@@ -56,7 +56,11 @@
       var tn = (D4EHouse.teams()[cur.team] || {}).name;
       status('팀 시트에 올렸어요 (' + new Date().toLocaleTimeString() + ')');
       toast(
-        '「' + (cur.name || '이름 없음') + '」 시트를 ' + (tn ? '「' + tn + '」 팀에' : '팀 없이') + (ex ? ' 다시 올렸어요 (덮어씀)' : ' 올렸어요')
+        '「' +
+          (cur.name || '이름 없음') +
+          '」 시트를 ' +
+          (tn ? '「' + tn + '」 팀에' : '팀 없이') +
+          (ex && !(ex.data || {}).priv ? ' 다시 올렸어요 (덮어씀)' : ' 올렸어요')
       );
       btn.textContent = '올렸어요 ✓';
       setTimeout(function () {
