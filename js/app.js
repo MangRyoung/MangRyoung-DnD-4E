@@ -5043,6 +5043,40 @@
     ['재주', /^Feat$/],
     ['특성', /./]
   ];
+  /* 12-16 망령 「토큰툴 따는거 스탠디 프레임도 지원하게」: 웹툴의 포트레이트 따기(oremas/cutter)를 띄워 자른 그림을 받는다.
+   * 토큰은 스탠디 모양으로 시작 — 배경을 지운 스탠딩이 있으면 그것으로, 없으면 포트 · 지금 토큰으로 */
+  var CUTTER_JS = '/oremas/js/cutter.js?v=202612161100st';
+  function loadCutter() {
+    return new Promise(function (ok, no) {
+      if (window.OM_CUTTER) return ok(window.OM_CUTTER);
+      var s = document.createElement('script');
+      s.src = CUTTER_JS;
+      s.onload = function () {
+        ok(window.OM_CUTTER);
+      };
+      s.onerror = function () {
+        no(new Error('자르기 화면을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
+      };
+      document.head.appendChild(s);
+    });
+  }
+  async function cutImg(kind) {
+    var tok = kind === 'tok',
+      who = cur;
+    try {
+      var cutter = await loadCutter();
+      var got = await cutter.open({
+        label: { tok: '토큰', face: '초상', stand: '스탠딩', cut: '컷신' }[kind],
+        src: tok ? cur.stand || cur.port || cur.tok || '' : cur[kind] || '',
+        shape: tok ? 'stand' : ''
+      });
+      if (!got.length || cur !== who) return;
+      if (tok) window.D4EImg.setTok(got[0]);
+      else window.D4EImg.set(kind, got[0], saveChars);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
   function renderSelects() {
     var box = $('selects'),
       hide = $('hideOpt').checked,
@@ -5152,6 +5186,11 @@
               (v ? '바꾸기' : '고르기') +
               '</button>' +
               (v ? ' <button class="mini ghost" data-imgdel="' + k[0] + '">지우기</button>' : '') +
+              ' <button class="mini ghost" data-imgcut="' +
+              k[0] +
+              '">' +
+              (k[0] === 'tok' ? '✂ 스탠디로 따기' : '✂ 자르기') +
+              '</button>' +
               (k[0] === 'stand' && !v && cur.tok
                 ? ' <button class="mini ghost" data-imgcopy="stand">토큰 그림 그대로 쓰기</button><div class="hint" style="margin-top:6px">비워 두면 내보낼 때 토큰 그림이 스탠딩으로 나가요.</div>'
                 : '') +
@@ -5161,6 +5200,8 @@
           .join('') +
         '</div>';
       ibx.onclick = function (ev) {
+        var ct = ev.target.closest('[data-imgcut]');
+        if (ct) return cutImg(ct.getAttribute('data-imgcut'));
         var dl = ev.target.closest('[data-imgdel]'),
           pk = ev.target.closest('[data-imgpick]'),
           cp = ev.target.closest('[data-imgcopy]');
@@ -9822,6 +9863,7 @@
       };
       img.src = url;
     };
+    window.D4EImg.setTok = setTok;
     if (!$('tokFile')) {
       var tf = document.createElement('input');
       tf.type = 'file';

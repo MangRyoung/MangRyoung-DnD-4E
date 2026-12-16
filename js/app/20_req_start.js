@@ -548,6 +548,7 @@
       };
       img.src = url;
     };
+    window.D4EImg.setTok = setTok;
     if (!$('tokFile')) {
       var tf = document.createElement('input');
       tf.type = 'file';
