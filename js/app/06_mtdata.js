@@ -340,7 +340,6 @@
           if (ifo.length) ipx.args.fx = ifo;
         }
         powers.push(ipx);
-        done = true;
       });
     });
     /* 패시브 묶음마다 버튼 하나: 누르면 그 묶음의 효과가 한꺼번에 찍힌다 */

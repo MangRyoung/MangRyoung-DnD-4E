@@ -27,7 +27,7 @@
 1. `node tools/parts.js` → `node tools/parts.js --check`
 2. 바뀐 js 마다 `node --check`
 3. `npx prettier@3 --check .` · `npx eslint@9 js` (새 경고 없음)
-4. 화면 시험: `node test/ui/pw.js` · `node test/ui/enc.js` · `node test/ui/fold.js` (+ `m` = 모바일) · `node test/ui/ov.js` · `node test/ui/modal.js` · `node test/ui/notes.js` — 전부 `errors []`. 계산 · 내보내기를 건드렸으면 같은 캐릭터를 처음부터 만들어 시트 · 한 장 요약 · rptok · 조우 맵이 뜻한 대로만 달라졌는지 본다(12-14 노트 745 · 748 의 golden 대조 방식).
+4. 화면 시험: `node test/ui/pw.js` · `node test/ui/enc.js` · `node test/ui/fold.js` (+ `m` = 모바일) · `node test/ui/ov.js` · `node test/ui/modal.js` · `node test/ui/notes.js` · `node test/ui/mt.js`(PC 내보내기) — 전부 `errors []`. 계산 · 내보내기를 건드렸으면 같은 캐릭터를 처음부터 만들어 시트 · 한 장 요약 · rptok · 조우 맵이 뜻한 대로만 달라졌는지 본다(12-14 노트 745 · 748 의 golden 대조 방식).
 5. `sh tools/bump.sh` 로 판 번호를 올린다(`index.html` 의 `?v=` · meta · `version.json`).
 6. push → 라이브(mangryoung.github.io/MangRyoung-DnD-4E)에서 데스크톱 · 모바일 둘 다 확인(콘솔 오류 없음 · 고친 화면을 실제로 열어 봄).
 
