@@ -2697,6 +2697,17 @@
     ROLE_COL: ROLE_COL,
     ROLE_KO: ROLE_KO,
     tierRole: tierRole,
+    /* 세션 노트의 액자: 그 몬스터를 보거나(edit 이면 바로 고치기), id 가 없으면 새로 만든다 */
+    openFor: function (id, edit) {
+      var m = id && byId(id);
+      sel = m ? m.id : null;
+      editing = m ? (edit ? JSON.parse(JSON.stringify(m)) : null) : blank();
+      if (editing) foldInit(editing);
+      render();
+    },
+    editing: function () {
+      return !!editing && !ext;
+    },
     TIER_KO: TIER_KO,
     tokenData: monTokenData,
     tokenXml: monTokenXml,

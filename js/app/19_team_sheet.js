@@ -108,12 +108,16 @@
     var d = row.data || {};
     return !!(ME.gm || (d.ownerHash ? d.ownerHash === ME.hash : chars[row.id] || (d.owner && d.owner === ME.name) || !d.ownerHash));
   }
+  /* 이 브라우저에서 고쳤지만 아직 DB 에 안 올라간 것이 있는지. 남의 시트(foreign)는 가져온 뒤 고쳤는지로 본다 */
+  function chUnsaved(ch) {
+    return ch.foreign ? (ch.mt || 0) !== (ch.fmt || 0) : (ch.mt || 0) > (ch.sy || 0);
+  }
   /* 팀에 올라온 시트를 만들기 화면으로 가져와 고친다 */
   function teamEditSheet(row) {
     var d = row.data || {};
     var loc = chars[row.id];
     var ask = '내 브라우저에 이 캐릭터가 이미 있어요.\n확인 = 팀에 올라온 판으로 덮어쓰고 고치기\n취소 = 내 브라우저의 판을 그대로 열기';
-    if (loc && !confirm(ask)) {
+    if (loc && chUnsaved(loc) && !confirm(ask)) {
       cur = loc;
       saveChars();
       tab('edit');
@@ -134,12 +138,13 @@
     } else {
       n.foreign = true;
       n.fat = d.at || 0;
-      n.fmt = n.mt || 0;
     }
     SNAP[n.id] = sig(n);
     cur = n;
     saveChars();
     tab('edit');
+    /* 만들기 화면이 처음 그리며 빠진 칸을 채운 것은 고친 것으로 치지 않는다 */
+    if (n.foreign) n.fmt = n.mt || 0;
     toast(
       n.foreign
         ? '만들기 화면으로 가져왔어요. 남의 시트라 고친 뒤 「팀에 올리기」를 눌러야 반영돼요'

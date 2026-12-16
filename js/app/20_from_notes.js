@@ -1,18 +1,55 @@
   /* ── 조각 20_from_notes.js — 세션 노트에서 들어오기 ── */
   /* ---------- 세션 노트에서 들어오기 ----------
-     12-16 망령 「세션 노트 4판 버전도 만들자. 이건 제작기랑 연동되도록」: 노트(mangketmon-notes · js/d4_ui.js)가 쓰는 주소
-       ?sheet=<시트 id>&embed=1        그 시트만 액자 안에 보여 준다(머리 · 탭 없이)
-       ?sheet=<시트 id>[&edit=1]       팀 시트에서 그 시트를 펴거나, 바로 고치기로 연다
-       ?newch=1&team=<팀 id>&set=<세팅 id>&name=     그 팀의 새 시트를 만들어 만들기 화면으로 연다 */
+     12-16 망령 「세션 노트 4판 버전도 만들자. 이건 제작기랑 연동되도록」 · 「세션 노트에서 캐릭터 시트나 조우 판 수정도 가능한거겠지?」
+     노트(mangketmon-notes · js/d4_*.js)가 쓰는 주소. &embed=1 이면 머리 · 탭 없이 그 화면만(노트 안의 액자), 없으면 보통 새 탭.
+       ?sheet=<시트 id>                 그 시트 보기 · &edit=1 이면 바로 고치기
+       ?newch=1&team=&set=&name=        그 팀의 새 시트
+       ?enc=<조우 id>                   조우 판 · ?newenc=1&fold=&name=&plv=&pn= 새 조우
+       ?mon=<몬스터 id>[&edit=1]        몬스터 · ?newmon=1 새 몬스터
+     저장하면 js/share.js 가 노트에 알리고({d4e:'saved'|'deleted', kind, id}), 닫기 전에 노트가 D4ENotes 로 안 저장한 것을 묻는다. */
+  var FROM_NOTES = new URLSearchParams(location.search);
   function fromNotes() {
-    var q = new URLSearchParams(location.search),
-      id = q.get('sheet'),
-      embed = q.get('embed') === '1';
-    if (!id && !q.get('newch')) return false;
-    if (!embed) history.replaceState(null, '', location.pathname);
-    if (id) openNoteSheet(id, embed, q.get('edit') === '1');
-    else newNoteChar(q.get('team') || '', q.get('name') || '', q.get('set') || '');
+    var q = FROM_NOTES,
+      embed = q.get('embed') === '1',
+      edit = q.get('edit') === '1';
+    var job = q.get('sheet')
+      ? function () {
+          openNoteSheet(q.get('sheet'), embed, edit);
+        }
+      : q.get('newch')
+        ? function () {
+            newNoteChar(q.get('team') || '', q.get('name') || '', q.get('set') || '');
+          }
+        : q.get('mon') || q.get('newmon') || (embed && (q.get('enc') || q.get('newenc')))
+          ? function () {
+              openGmTool(q, edit);
+            }
+          : null;
+    if (!job) return false;
+    if (embed) document.body.classList.add('embed');
+    else history.replaceState(null, '', location.pathname);
+    job();
     return true;
+  }
+  /* 조우 판 · 몬스터는 GM 만 */
+  function openGmTool(q, edit) {
+    var isEnc = q.get('enc') || q.get('newenc');
+    tab('mon');
+    if (!D4EMon.gm()) {
+      $('monNote').hidden = false;
+      $('monNote').textContent = '제작기에 GM 으로 서명한 브라우저에서만 열 수 있어요.';
+      return;
+    }
+    if (!isEnc)
+      return D4EMon.load().then(function () {
+        D4EMon.openFor(q.get('mon'), edit);
+      });
+    D4EEnc.openFor(q.get('enc'), {
+      name: q.get('name') || '새 조우',
+      fold: q.get('fold') || '',
+      plv: +q.get('plv') || 10,
+      pn: +q.get('pn') || 4
+    });
   }
   async function openNoteSheet(id, embed, edit) {
     var box = $('teamSheet');
@@ -21,7 +58,6 @@
       box.innerHTML = '<p class="hint">' + esc(t) + '</p>';
     };
     if (embed) {
-      document.body.classList.add('embed');
       ['edit', 'house', 'data', 'req', 'mon'].forEach(function (t) {
         $('tab-' + t).hidden = true;
       });
@@ -37,13 +73,17 @@
     if (!row) return say('이 시트가 제작기에 없어요. 지워졌거나 다른 시트로 바뀌었어요.');
     var hidden = row.data && row.data.priv && !teamCanEdit(row);
     if (hidden) return say('주인이 아직 팀에 올리지 않은 시트예요.');
-    if (edit && teamCanEdit(row)) return teamEditSheet(row);
+    if (edit) {
+      if (teamCanEdit(row)) return teamEditSheet(row);
+      return say('이 시트는 주인이나 GM 만 고칠 수 있어요. 제작기에 서명한 브라우저인지 확인해 주세요.');
+    }
     await Promise.all([loadShTr(), loadTrPack()]);
     teamOpenSheet(row);
     if (embed) embedFit(id);
   }
-  /* 액자: 고치기 · 닫기는 노트 쪽 단추가 맡고, 높이가 바뀔 때마다 노트에 알린다 */
+  /* 보기 액자: 고치기 · 닫기는 노트 쪽 단추가 맡고, 높이가 바뀔 때마다 노트에 알린다 */
   function embedFit(id) {
+    document.body.classList.add('embed-view');
     ['edit', 'close'].forEach(function (k) {
       var b = $('teamSheet').querySelector('[data-ts=' + k + ']');
       if (b) b.remove();
@@ -67,4 +107,15 @@
         : '새 시트를 만들었어요. 먼저 「서명하기」를 하고 「팀에 올리기」를 눌러야 세션 노트에 떠요'
     );
   }
+  /* 노트가 액자를 닫기 전에 부른다. 내 시트는 여기서 바로 올리고, 남은 것이 있으면 그 글을 돌려준다 */
+  window.D4ENotes = {
+    async unsaved() {
+      if (window.D4EEnc && D4EEnc.dirty()) return '조우 판에 저장하지 않은 것이 있어요.';
+      if (window.D4EMon && D4EMon.editing()) return '고치던 몬스터를 아직 저장하지 않았어요.';
+      if ($('tab-edit').hidden || !cur || !chUnsaved(cur)) return '';
+      if (ME.hash && !cur.foreign) await pushCur();
+      if (!chUnsaved(cur)) return '';
+      return cur.foreign ? '고친 것을 아직 「팀에 올리기」로 올리지 않았어요.' : '아직 제작기에 올라가지 않았어요. 이 브라우저의 제작기에는 남아 있어요.';
+    }
+  };
 

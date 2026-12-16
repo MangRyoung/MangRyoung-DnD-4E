@@ -23,11 +23,17 @@
     if (r.error) throw new Error(r.error.message);
     return r.data || [];
   }
+  /* 세션 노트의 액자 안에서 저장 · 삭제하면 노트에 알린다(노트가 카드를 다시 읽게) */
+  function tellNotes(what, kind, id) {
+    if (window.parent === window) return;
+    window.parent.postMessage({ d4e: what, kind: kind || cfg.kind, id: id }, location.origin);
+  }
   async function put(id, data, kind) {
     var c = cl();
     if (!c) throw new Error('공유 DB 설정이 없어요.');
     var r = await c.from(cfg.table).upsert({ kind: kind || cfg.kind, id: id, data: data }, { onConflict: 'kind,id' });
     if (r.error) throw new Error(r.error.message);
+    tellNotes('saved', kind, id);
   }
   async function del(id, kind) {
     var c = cl();
@@ -38,6 +44,7 @@
       .eq('kind', kind || cfg.kind)
       .eq('id', id);
     if (r.error) throw new Error(r.error.message);
+    tellNotes('deleted', kind, id);
   }
   async function get(id, kind) {
     var c = cl();

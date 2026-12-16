@@ -30,7 +30,8 @@
     pickAuto = true,
     wide = false,
     monEdit = false,
-    dirty = false;
+    dirty = false,
+    wantNew = null;
   function blank() {
     return {
       id: '',
@@ -780,9 +781,26 @@
   /* ---------- 화면 ---------- */
   /* 12-16 망령 「마을은 퀘스트 -> 스킬 체크나 조우로」: 세션 노트 마을 퀘스트의 「조우 판 열기」 — 주소 ?enc=<조우 id> 로 들어오면 그 조우를 바로 연다(GM 만) */
   var wantOpen = '';
+  /* 새 조우: 처음 값(이름 · 폴더 · 일행)을 주면 그대로 채워 연다 */
+  function newEnc(init) {
+    enc = Object.assign(blank(), init);
+    mapUrl = '';
+    mapDirty = false;
+    selTok = -1;
+    dirty = false;
+    pickDefault();
+    render();
+  }
+  /* 세션 노트의 액자(js/app/20_from_notes.js): 있는 조우는 id 로, 없으면 init 으로 새로 만들어 연다 */
+  function openFor(id, init) {
+    view = 'enc';
+    if (id) wantOpen = id;
+    else wantNew = init;
+    sync();
+  }
   function fromUrl() {
     var id = new URLSearchParams(location.search).get('enc');
-    if (!id) return;
+    if (!id || new URLSearchParams(location.search).get('embed')) return;
     history.replaceState(null, '', location.pathname);
     var left = 40;
     (function go() {
@@ -811,7 +829,9 @@
         Promise.all([load(), M().load()]).then(function () {
           render();
           if (wantOpen) open(wantOpen);
+          else if (wantNew) newEnc(wantNew);
           wantOpen = '';
+          wantNew = null;
         });
       } else {
         render();
@@ -1696,13 +1716,7 @@
         return;
       }
       if (t.id === 'encNew') {
-        enc = blank();
-        mapUrl = '';
-        mapDirty = false;
-        selTok = -1;
-        dirty = false;
-        pickDefault();
-        render();
+        newEnc({});
       } else if (row) open(row.getAttribute('data-eid'));
       else if (t.id === 'encBack') {
         if (dirty && !confirm('저장하지 않은 것이 있어요. 목록으로 갈까요?')) return;
@@ -2883,5 +2897,15 @@
       '</i></button>'
     );
   }
-  window.D4EEnc = { sync: sync, fromUrl: fromUrl, sumOf: sumOf, wantsImg: wantsImg, giveImg: giveImg };
+  window.D4EEnc = {
+    openFor: openFor,
+    dirty: function () {
+      return !!enc && dirty;
+    },
+    sync: sync,
+    fromUrl: fromUrl,
+    sumOf: sumOf,
+    wantsImg: wantsImg,
+    giveImg: giveImg
+  };
 })();

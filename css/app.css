@@ -789,9 +789,18 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .gz small{font-size:12px;color:var(--sub);white-space:nowrap}
 .gz small.on{color:var(--acc);font-weight:700}
 @media (max-width:640px){.gz{width:100%;box-sizing:border-box}.gz-c button{width:36px;height:36px}.gz small{white-space:normal}}
-/* 세션 노트 액자(?sheet=…&embed=1 · js/app/20_from_notes.js): 시트만 남긴다 */
-body.embed{background:transparent}
-body.embed .top,body.embed #tab-team>.card.bar,body.embed #teamList{display:none}
-body.embed main{max-width:none;margin:0;padding:0}
-body.embed #teamSheet{margin:0}
-body.embed .tsbar{position:static}
+/* 세션 노트 액자(&embed=1 · js/app/20_from_notes.js): 머리 · 탭 · 목록으로 가는 단추를 빼고 그 화면만 */
+body.embed .top{display:none}
+body.embed main{max-width:none}
+body.embed :is(.monviews,#encBack,#tab-mon>.card>h2,#tab-team>.card.bar,#teamList,#chDel,#chNew,#chNew~#chVer){display:none}
+body.embed #tab-edit>.bar>label:has(#chSel){display:none}
+body.embed .monbar,body.embed .mongrid>div:first-child{display:none}
+body.embed .mongrid{grid-template-columns:minmax(0,1fr)}
+body.embed #tab-mon>.card{border:0;background:none;padding:0}
+body.embed-view{background:transparent}
+body.embed-view main{margin:0;padding:0}
+body.embed-view #teamSheet{margin:0}
+body.embed-view .tsbar{position:static}
+/* 붙박이 줄: 머리가 없는 만큼 위로 */
+body.embed .mform>.mbar{top:0}
+@media(min-width:901px){body.embed .mf-cols>.mf-prev{top:55px}body.embed .encgrid:not(.wide)>.encside{top:8px;max-height:calc(100vh - 16px)}}
