@@ -830,3 +830,11 @@ body.embed .mform>.mbar{top:0}
 .adb-w{font-style:normal;font-size:11px;padding:1px 6px;border-radius:9px;background:var(--acc2);color:var(--sub);white-space:nowrap}
 .adb-v h3{margin:0 0 2px}.adb-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}.adb-big{width:96px;height:96px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}.adb-big.none{display:none}
 .adb-stat{font-weight:700;margin:4px 0 0}.adb-l{margin:4px 0;font-size:13.5px;line-height:1.55}.adb-l b{color:var(--sub);font-weight:600;margin-right:4px}.adb-acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+/* 12-19 상태변화 아이콘(js/statdb.js · img/cond/) */
+.sdt .hbt-h{justify-content:flex-start;align-items:center;gap:8px}.sdt .hbt-h .hbb{margin-left:auto}
+.sdi{flex:none;width:30px;height:30px;border-radius:7px;object-fit:contain;image-rendering:auto}.sdi.none{display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,#8a5b9f 18%,var(--card));color:#6d3f85;font-weight:700;font-size:14px}
+/* 12-19 데이터 탭 안의 작은 탭(아르마 DB · 도감 · 상태변화 · 룰 데이터) */
+.dsubs{display:flex;gap:2px;flex-wrap:wrap;padding:4px 8px 0;align-items:flex-end}
+.dsubs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--sub);font-weight:600;padding:8px 14px;box-shadow:none}
+.dsubs button:hover{color:var(--ink)}
+.dsubs button.on{color:var(--acc);border-bottom-color:var(--acc)}

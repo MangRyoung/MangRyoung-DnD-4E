@@ -37,6 +37,30 @@
     ['약화', '공격으로 주는 피해가 절반이 된다(지속 피해는 그대로).', ''],
     ['전투불리', '전투 우위를 내준다.', '전투 우위']
   ];
+  /* 12-19 망령 「상태 변화는 아이콘도 추가」: 대투기장 맵툴 캠페인의 토큰 상태 그림을 64px 로 옮겨 둔 것(img/cond/) — 맵툴에서 보던 그 그림 */
+  var ICON = {
+    '실명': 'blinded',
+    '멍함': 'dazed',
+    '실청': 'deafened',
+    '지배됨': 'dominated',
+    '붙잡힘': 'grabbed',
+    '고정': 'immobilized',
+    '마크': 'marked',
+    '석화': 'petrified',
+    '넘어짐': 'prone',
+    '구속': 'restrained',
+    '감속': 'slowed',
+    '기절': 'stunned',
+    '기습당함': 'surprised',
+    '무의식': 'unconscious',
+    '약화': 'weakened',
+    '전투불리': 'ca'
+  };
+  function iconOf(name) {
+    return ICON[name]
+      ? '<img class="sdi" src="img/cond/' + ICON[name] + '.webp" alt="">'
+      : '<span class="sdi none">' + esc(String(name || '?').charAt(0)) + '</span>';
+  }
   /* 개인 상태가 고를 수 있는 엔진 동작 */
   var FLAGS = [
     ['', '없음 (이름만 걸림)'],
@@ -164,7 +188,9 @@
         (g ? '' : ' ro') +
         '" style="border-left-color:#7a6a8a"' +
         (g ? ' data-sdedit="' + esc(x.id) + '"' : '') +
-        '><div class="hbt-h"><b>' +
+        '><div class="hbt-h">' +
+        iconOf(x.n) +
+        '<b>' +
         esc(x.n) +
         '</b>' +
         (x.over ? '<span class="badge hbb">고침</span>' : '') +
@@ -190,7 +216,9 @@
               (g ? '' : ' ro') +
               '"' +
               (g ? ' data-sdedit="' + esc(x.id) + '"' : '') +
-              '><div class="hbt-h"><b>' +
+              '><div class="hbt-h">' +
+              iconOf(x.n) +
+              '<b>' +
               esc(x.n) +
               '</b></div><small>' +
               esc(x.text || '') +

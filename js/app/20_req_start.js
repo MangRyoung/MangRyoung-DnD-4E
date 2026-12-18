@@ -289,17 +289,29 @@
       }
     };
   }
+  /* 12-19 망령 「데이터에 아르마 DB/도감/상태변화는 각자 탭으로 나눠」: 데이터 탭 안의 작은 탭. 고른 것은 이 브라우저에 기억한다(룰 데이터가 없으면 「룰 데이터」) */
+  function dataSub(k) {
+    k = db ? k || localStorage.getItem('d4e_dsub') || 'arma' : 'rule';
+    document.querySelectorAll('#tab-data [data-dsub-of]').forEach(function (s) {
+      s.hidden = s.getAttribute('data-dsub-of') !== k;
+    });
+    document.querySelectorAll('#dataSubs [data-dsub]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-dsub') === k);
+    });
+    if (db) localStorage.setItem('d4e_dsub', k);
+    if (k === 'arma' && window.D4EArmaDb) D4EArmaDb.render();
+    if (k === 'dex' && window.D4EDex) D4EDex.render();
+  }
   function tab(name) {
     if ((name === 'edit' || name === 'house') && !db) name = 'data';
     ['edit', 'team', 'house', 'data', 'req', 'mon'].forEach(function (t) {
       $('tab-' + t).hidden = t !== name;
     });
     if (name === 'mon' && window.D4EMon) D4EMon.render();
-    if (name === 'data' && window.D4EArmaDb) D4EArmaDb.render();
+    if (name === 'data') dataSub();
     if (name === 'data' && window.D4EDex) {
-      D4EDex.render();
       loadShTr().then(function () {
-        if (!$('tab-data').hidden) D4EDex.render();
+        if (!$('tab-data').hidden && !$('dexCard').hidden) D4EDex.render();
       });
     }
     document.querySelectorAll('.tabs button').forEach(function (b) {
@@ -355,6 +367,11 @@
     document.querySelectorAll('.tabs button').forEach(function (b) {
       b.onclick = function () {
         tab(b.getAttribute('data-tab'));
+      };
+    });
+    document.querySelectorAll('#dataSubs [data-dsub]').forEach(function (b) {
+      b.onclick = function () {
+        dataSub(b.getAttribute('data-dsub'));
       };
     });
     wireReqs();

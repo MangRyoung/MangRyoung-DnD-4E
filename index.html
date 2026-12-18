@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="d4e-version" content="202612190722">
+<meta name="d4e-version" content="202612190725">
 <title>4판 캐릭터 제작기</title>
-<link rel="stylesheet" href="css/app.css?v=202612190722">
+<link rel="stylesheet" href="css/app.css?v=202612190725">
 </head>
 <body>
 <header class="top">
@@ -26,14 +26,15 @@
 </header>
 
 <main id="tab-data" class="tab" hidden>
-  <section class="card" id="adbCard">
+  <nav class="card bar dsubs" id="dataSubs"><button data-dsub="arma">아르마 DB</button><button data-dsub="dex">도감</button><button data-dsub="stat">상태변화</button><button data-dsub="rule">룰 데이터</button></nav>
+  <section class="card" id="adbCard" data-dsub-of="arma">
     <h2>아르마 DB <span class="hint">모든 세팅의 아르마를 한곳에서 — 찾아보고, GM 은 만들고 고치고 지워요</span></h2>
     <div id="adbBody">
       <div id="adbBar" class="monbar dexbar"></div>
       <div class="mongrid"><div><p id="adbCount" class="hint"></p><div id="adbList" class="monlist dexlist"></div></div><div id="adbView" class="monview dexview"></div></div>
     </div>
   </section>
-  <section class="card" id="dexCard">
+  <section class="card" id="dexCard" data-dsub-of="dex">
     <h2>도감 <span class="hint">룰 요소를 종류별로 찾아보고 걸러 봐요</span></h2>
     <p id="dexNone" class="hint" hidden>룰 데이터를 불러오면 여기에서 찾아볼 수 있어요.</p>
     <div id="dexBody">
@@ -42,18 +43,18 @@
       <div class="mongrid"><div><p id="dexCount" class="hint"></p><div id="dexList" class="monlist dexlist"></div></div><div id="dexView" class="monview dexview"></div></div>
     </div>
   </section>
-  <section class="card" id="statCard">
+  <section class="card" id="statCard" data-dsub-of="stat">
     <h2>상태변화 <span class="hint">룰 기본 상태 이상 — 감속 · 기절 · 마크 …</span></h2>
     <div id="statBody"></div>
   </section>
-  <section class="card">
+  <section class="card" data-dsub-of="rule">
     <h2>룰 데이터</h2>
     <p id="dataState">확인하는 중이에요.</p>
     <p class="hint">Character Builder 폴더의 <code>Cache/combined.dnd40.merged.xml</code> 을 고르면 이 브라우저에 보관돼요. 한 번만 하면 됩니다. 파일은 어디에도 올라가지 않아요.</p>
     <p><input type="file" id="xmlFile" accept=".xml,.gz,.json"> <button id="dataClear" class="ghost">보관한 데이터 지우기</button></p>
     <p id="dataProg" class="hint"></p>
   </section>
-  <section class="card">
+  <section class="card" data-dsub-of="rule">
     <h2>묶음 파일</h2>
     <p class="hint">보관한 데이터를 파일 하나(<code>d4e-data.json.gz</code>, 5MB 안팎)로 내보내요. 이 파일도 위 칸에서 그대로 불러올 수 있어요.</p>
     <p class="hint">사이트의 <code>data/</code> 폴더에 이 파일이 있으면 아무것도 불러오지 않은 브라우저가 그것을 읽어요. 저장소 화면에서 Add file → Upload files 로 <code>data</code> 폴더 안에 올리면 돼요.</p>
@@ -191,35 +192,35 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="js/util.js?v=202612190722"></script>
-<script src="js/config.js?v=202612190722"></script>
-<script src="js/ko.js?v=202612190722"></script>
-<script src="js/presets.js?v=202612190722"></script>
-<script src="js/engine.js?v=202612190722"></script>
-<script src="js/data.js?v=202612190722"></script>
-<script src="js/share.js?v=202612190722"></script>
-<script src="js/house.js?v=202612190722"></script>
-<script src="js/arma.js?v=202612190722"></script>
-<script src="js/arma_db.js?v=202612190722"></script>
-<script src="js/fx4e.js?v=202612190722"></script>
-<script src="js/statdb.js?v=202612190722"></script>
-<script src="js/marks.js?v=202612190722"></script>
-<script src="js/app.js?v=202612190722"></script>
-<script src="js/mon_tpl.js?v=202612190722"></script>
-<script src="js/mon_ko_w.js?v=202612190722"></script><script src="js/mon_ko.js?v=202612190722"></script>
-<script src="js/mon_in.js?v=202612190722"></script>
-<script src="js/imgcrop.js?v=202612190722"></script>
-<script src="js/mon_pw.js?v=202612190722"></script>
-<script src="js/mon_fx.js?v=202612190722"></script>
-<script src="js/mon_mt.js?v=202612190722"></script>
-<script src="js/mon.js?v=202612190722"></script>
-<script src="js/dex.js?v=202612190722"></script>
-<script src="js/enc_memo.js?v=202612190722"></script>
-<script src="js/enc_fold.js?v=202612190722"></script>
-<script src="js/enc.js?v=202612190722"></script>
-<script src="js/mt_tpl.js?v=202612190722"></script>
-<script src="js/mt.js?v=202612190722"></script>
-<script src="js/presence.js?v=202612190722"></script>
-<script src="js/verbar.js?v=202612190722"></script>
+<script src="js/util.js?v=202612190725"></script>
+<script src="js/config.js?v=202612190725"></script>
+<script src="js/ko.js?v=202612190725"></script>
+<script src="js/presets.js?v=202612190725"></script>
+<script src="js/engine.js?v=202612190725"></script>
+<script src="js/data.js?v=202612190725"></script>
+<script src="js/share.js?v=202612190725"></script>
+<script src="js/house.js?v=202612190725"></script>
+<script src="js/arma.js?v=202612190725"></script>
+<script src="js/arma_db.js?v=202612190725"></script>
+<script src="js/fx4e.js?v=202612190725"></script>
+<script src="js/statdb.js?v=202612190725"></script>
+<script src="js/marks.js?v=202612190725"></script>
+<script src="js/app.js?v=202612190725"></script>
+<script src="js/mon_tpl.js?v=202612190725"></script>
+<script src="js/mon_ko_w.js?v=202612190725"></script><script src="js/mon_ko.js?v=202612190725"></script>
+<script src="js/mon_in.js?v=202612190725"></script>
+<script src="js/imgcrop.js?v=202612190725"></script>
+<script src="js/mon_pw.js?v=202612190725"></script>
+<script src="js/mon_fx.js?v=202612190725"></script>
+<script src="js/mon_mt.js?v=202612190725"></script>
+<script src="js/mon.js?v=202612190725"></script>
+<script src="js/dex.js?v=202612190725"></script>
+<script src="js/enc_memo.js?v=202612190725"></script>
+<script src="js/enc_fold.js?v=202612190725"></script>
+<script src="js/enc.js?v=202612190725"></script>
+<script src="js/mt_tpl.js?v=202612190725"></script>
+<script src="js/mt.js?v=202612190725"></script>
+<script src="js/presence.js?v=202612190725"></script>
+<script src="js/verbar.js?v=202612190725"></script>
 </body>
 </html>

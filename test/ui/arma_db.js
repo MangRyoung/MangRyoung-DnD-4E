@@ -46,6 +46,18 @@ const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르�
   const dl = p.waitForEvent('download');
   await p.click('#adbBar [data-adb="export"]');
   out.file = (await dl).suggestedFilename();
+  /* 12-19 데이터 탭 안의 작은 탭: 한 번에 한 칸만 · 상태변화 아이콘 */
+  const shown = () => p.$$eval('#tab-data [data-dsub-of]', (x) => x.filter((e) => !e.hidden).map((e) => e.getAttribute('data-dsub-of')));
+  out.sub0 = await shown();
+  await p.click('#dataSubs [data-dsub="stat"]');
+  out.subStat = await shown();
+  out.icons = await p.$$eval('#statBody img.sdi', (x) => x.filter((e) => e.complete && e.naturalWidth > 0).length);
+  await p.screenshot({ path: 'shots/' + tag + 'data_stat.png', fullPage: !mobile });
+  await p.click('#dataSubs [data-dsub="dex"]');
+  await p.waitForSelector('#dexList > *');
+  out.subDex = await shown();
+  await p.screenshot({ path: 'shots/' + tag + 'data_dex.png' });
+  out.subKept = await p.evaluate(() => localStorage.getItem('d4e_dsub'));
   console.log(JSON.stringify(out, null, 1));
   console.log('errors', t.errors);
   await t.close();
