@@ -64,6 +64,16 @@
   function slotsFor(level) {
     return +level >= 11 ? 5 : 4;
   }
+  /* 12-19 망령 「슬롯 갯수 편집은 물론 되는거겠지?」: 전체 슬롯 = 레벨 기본 + 캐릭터에 더한 수(eq.armaSlots) + 낀 아르마의 「슬롯 더함」 */
+  function addOf(e) {
+    return +(e.sp || {})['슬롯 더함'] || 0;
+  }
+  function maxOf(level, worn, add) {
+    var got = worn.reduce(function (a, e) {
+      return a + addOf(e);
+    }, 0);
+    return Math.max(0, slotsFor(level) + (+add || 0) + got);
+  }
   function usedOf(worn) {
     return worn.reduce(function (a, e) {
       return a + costOf(e);
@@ -90,25 +100,31 @@
     });
     return hit.length ? hit.map(nameOf).join(' · ') + '와(과) 같이 못 껴요' : '';
   }
-  /* 이 아르마를 지금 낄 수 없는 까닭들. worn = 이미 낀 아르마(이것은 빼고) */
-  function blocks(e, worn, level) {
+  /* 이 아르마를 지금 낄 수 없는 까닭들. worn = 이미 낀 아르마(이것은 빼고), add = 캐릭터에 더한 슬롯 */
+  function blocks(e, worn, level, add) {
+    var max = maxOf(level, worn.concat([e]), add),
+      used = usedOf(worn),
+      out = ruleBlocks(e, worn, level);
+    if (used + costOf(e) > max) out.unshift('슬롯이 모자라요 (' + used + ' / ' + max + ', 이것 ' + costOf(e) + ')');
+    return out;
+  }
+  /* 슬롯 말고 부위 · 레벨 규칙 */
+  function ruleBlocks(e, worn, level) {
     var out = [],
-      lv = +((e.sp || {})['Level'] || 0),
-      max = slotsFor(level),
-      used = usedOf(worn);
+      lv = +((e.sp || {})['Level'] || 0);
     if (lv > +level) out.push(lv + '레벨부터 낄 수 있어요');
-    if (used + costOf(e) > max) out.push('슬롯이 모자라요 (' + used + ' / ' + max + ', 이것 ' + costOf(e) + ')');
     [partBlock(e, worn), banBlock(e, worn)].forEach(function (x) {
       if (x) out.push(x);
     });
     return out;
   }
-  /* 낀 것 전체를 다시 볼 때(레벨이 내려갔거나 결전의 종을 뺐을 때): 하나씩 나머지와 맞춰 본다 */
-  function problems(worn, level) {
-    var out = [];
+  /* 낀 것 전체를 다시 볼 때(레벨이 내려갔거나 슬롯을 줄였을 때): 슬롯은 합계로 한 번, 부위 · 레벨은 하나씩 앞의 것과 맞춰 본다 */
+  function problems(worn, level, add) {
+    var max = maxOf(level, worn, add),
+      used = usedOf(worn),
+      out = used > max ? ['슬롯이 넘쳐요 (' + used + ' / ' + max + ') — 하나 빼 주세요'] : [];
     worn.forEach(function (e, i) {
-      var before = worn.slice(0, i);
-      blocks(e, before, level).forEach(function (x) {
+      ruleBlocks(e, worn.slice(0, i), level).forEach(function (x) {
         out.push(nameOf(e) + ': ' + x);
       });
     });
@@ -121,6 +137,7 @@
   function line(e) {
     var a = [partOf(e) || '부위 없음'];
     if (costOf(e) !== 1) a.push('슬롯 ' + costOf(e));
+    if (addOf(e)) a.push('슬롯 ' + (addOf(e) > 0 ? '+' : '') + addOf(e) + ' 늘림');
     if ((e.sp || {})['장비 조건']) a.push('조건: ' + e.sp['장비 조건']);
     return a.join(' · ');
   }
@@ -244,6 +261,7 @@
         PARTS.join(' · ')
       ) +
       field('슬롯', '<input type="number" id="arS" min="0" value="' + esc(sp['슬롯'] == null ? '1' : sp['슬롯']) + '">') +
+      field('끼면 늘어나는 슬롯', '<input type="number" id="arAdd" value="' + esc(sp['슬롯 더함'] || '') + '">', '비우면 0') +
       field('같이 못 끼는 부위', text('arBan', sp['착용 불가 부위'], '예: 주 방어구'), '쉼표로 여럿') +
       field('둘까지 낄 수 있게 하는 부위', text('arTwo', sp['부위 2개'], '예: 공격성 (결전의 종)')) +
       field('장비 조건', text('arC', sp['장비 조건'], '글로 — GM 이 보고 판단'), '레벨 조건은 아래 칸') +
@@ -317,6 +335,7 @@
     out.n = $('arN').value.trim();
     setSp(sp, '부위', $('arP').value.trim());
     sp['슬롯'] = String(Math.max(0, +$('arS').value || 0));
+    setSp(sp, '슬롯 더함', +$('arAdd').value ? String(+$('arAdd').value) : '');
     setSp(sp, '착용 불가 부위', $('arBan').value.trim());
     setSp(sp, '부위 2개', $('arTwo').value.trim());
     setSp(sp, '장비 조건', $('arC').value.trim());
@@ -428,6 +447,7 @@
     partOf: partOf,
     costOf: costOf,
     slotsFor: slotsFor,
+    maxOf: maxOf,
     usedOf: usedOf,
     blocks: blocks,
     problems: problems,

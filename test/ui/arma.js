@@ -12,7 +12,8 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
     ID_HOUSE_ARMA_T1: arma('ID_HOUSE_ARMA_T1', '세그만타타', { '부위': '주 방어구', 'Property': '저항 2(무기 공격)' }, [add('AC', 1), add('Reflex Defense', 1)]),
     ID_HOUSE_ARMA_T2: arma('ID_HOUSE_ARMA_T2', '강철 흉갑', { '부위': '주 방어구' }, [add('AC', 2), add('Speed', -1, '')], { pick: [{ n: '체질 +2', r: [add('Fortitude Defense', 2)] }, { n: '반사 +2', r: [add('Reflex Defense', 2)] }] }),
     ID_HOUSE_ARMA_T3: arma('ID_HOUSE_ARMA_T3', '속보의 신발', { '부위': '기동', 'Power': 'Power (Encounter): Minor Action. 3칸 순보합니다.' }, [add('Speed', 1, '')]),
-    ID_HOUSE_ARMA_T4: arma('ID_HOUSE_ARMA_T4', '열정의 토템', { '부위': '공격성', '착용 불가 부위': '주 방어구' }, [add('damage rolls', 4)])
+    ID_HOUSE_ARMA_T4: arma('ID_HOUSE_ARMA_T4', '열정의 토템', { '부위': '공격성', '착용 불가 부위': '주 방어구' }, [add('damage rolls', 4)]),
+    ID_HOUSE_ARMA_T5: arma('ID_HOUSE_ARMA_T5', '넓은 허리띠', { '부위': '장식품', '슬롯 더함': '1' }, [])
   };
   await p.context().addInitScript((d) => {
     window.__FAKE_DB = { dnd4e_char: { c_o: d.doc }, dnd4e_house: d.house };
@@ -109,6 +110,28 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.waitForTimeout(300);
   out.quickNo = [await p.textContent('#status'), await p.$$eval('#armaBox .ar-card b', (b) => b.length)];
   await p.screenshot({ path: 'shots/' + tag + 'arma_shelf.png' });
+  /* 12-19 망령 「슬롯 갯수 편집」: −/+ 로 캐릭터 슬롯 · 「슬롯 더함」 아르마 */
+  const slotText = () => p.$eval('#armaBox .ar-h', (x) => x.innerText.replace(/\s+/g, ' '));
+  await p.click('#armaBox [data-arma="more"]');
+  await p.waitForTimeout(300);
+  out.slotMore = await slotText();
+  await p.click('#armaBox [data-arma-on="ID_HOUSE_ARMA_T5"]');
+  await p.waitForTimeout(300);
+  out.slotBelt = await slotText();
+  for (let i = 0; i < 5; i++) await p.click('#armaBox [data-arma="less"]');
+  await p.waitForTimeout(300);
+  out.slotLess = [await slotText(), await p.$$eval('#armaBox .ar-pips i.over', (x) => x.length), await p.$eval('#armaBox .arma .bad:not(.ar-n)', (x) => x.innerText)];
+  out.slotSaved = await p.evaluate(() => {
+    const c = Object.values(D4EApp.storage.chars()).find((x) => x.name === '아르마 시험');
+    const r = Object.assign({}, window.__FAKE_DB.dnd4e_char.c_o, { eq: { arma: ['ID_HOUSE_ARMA_T5'], armaSlots: 2 }, equip: ['ID_HOUSE_ARMA_T5'] });
+    const m = D4EApp.sumOfRow({ id: 'c_o', data: r }).arma;
+    return [c && c.eq && c.eq.armaSlots, m.max, m.add];
+  });
+  await p.screenshot({ path: 'shots/' + tag + 'arma_slots.png' });
+  await p.click('#armaBox [data-arma-off="ID_HOUSE_ARMA_T5"]');
+  for (let i = 0; i < 4; i++) await p.click('#armaBox [data-arma="more"]');
+  await p.waitForTimeout(300);
+  out.slotBack = await slotText();
   await p.click('#armaBox [data-arma="seed"]');
   await p.waitForFunction(() => Object.keys(window.__FAKE_DB.dnd4e_house).filter((k) => /ARENA/.test(k)).length === 23, null, { timeout: 30000 });
   await p.waitForTimeout(800);

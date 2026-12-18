@@ -5611,6 +5611,31 @@
   function armaShown(ch) {
     return armaWorn(ch).length > 0 || (ch === cur && (armaAll().length > 0 || isGM('house')));
   }
+  /* 12-19 망령 「슬롯 갯수 편집」: 캐릭터에 더한 슬롯(eq.armaSlots, 빼면 음수) — 전체는 레벨 기본 + 이것 + 낀 아르마의 「슬롯 더함」 */
+  function armaAdd(ch) {
+    return +((ch.eq || {}).armaSlots || 0);
+  }
+  function armaMax(ch) {
+    return D4EArma.maxOf(ch.level, armaWorn(ch), armaAdd(ch));
+  }
+  function armaSlotsBy(d) {
+    var q = (cur.eq = cur.eq || {}),
+      n = armaAdd(cur) + d;
+    if (D4EArma.slotsFor(cur.level) + n < 0) return;
+    if (n) q.armaSlots = n;
+    else delete q.armaSlots;
+    armaChanged();
+  }
+  /* 슬롯 수 옆 설명: 기본 · 더한 것 · 아르마가 늘린 것 */
+  function armaMaxNote(ch) {
+    var base = D4EArma.slotsFor(ch.level),
+      add = armaAdd(ch),
+      got = armaMax(ch) - base - add,
+      a = ['기본 ' + base + (base > 4 ? ' (11레벨부터)' : '')];
+    if (add) a.push('더함 ' + (add > 0 ? '+' : '') + add);
+    if (got) a.push('아르마 ' + (got > 0 ? '+' : '') + got);
+    return a.join(' · ');
+  }
   function armaChosen(ch, e) {
     return e.pick && e.pick[+(((ch.eq || {}).armaPick || {})[e.id] || 0)];
   }
@@ -5672,7 +5697,7 @@
     return acts;
   }
   function armaWearAct(e, worn) {
-    var why = D4EArma.blocks(e, worn, cur.level);
+    var why = D4EArma.blocks(e, worn, cur.level, armaAdd(cur));
     if (why.length) return { label: '못 껴요 — ' + why.join(' · '), ghost: true, fn: armaRedraw };
     return {
       label: '끼기',
@@ -5715,9 +5740,9 @@
   }
   function armaPanelHtml() {
     var worn = armaWorn(cur),
-      max = D4EArma.slotsFor(cur.level),
+      max = armaMax(cur),
       used = D4EArma.usedOf(worn),
-      bad = D4EArma.problems(worn, cur.level);
+      bad = D4EArma.problems(worn, cur.level, armaAdd(cur));
     return (
       '<div class="ar-h"><b>아르마</b>' +
       armaPips(used, max) +
@@ -5727,12 +5752,25 @@
       used +
       ' / ' +
       max +
-      ' 슬롯</span><span class="hint">11레벨부터 5칸 · 같은 부위는 하나만</span></div><div class="ar-list">' +
+      ' 슬롯</span>' +
+      armaSlotBtns() +
+      '<span class="hint">' +
+      esc(armaMaxNote(cur)) +
+      ' · 같은 부위는 하나만</span></div><div class="ar-list">' +
       (worn.length ? worn.map(armaCardHtml).join('') : '<p class="hint">아직 낀 아르마가 없어요. 아래에서 눌러 끼워요.</p>') +
       '</div>' +
       (bad.length ? '<p class="hint bad">' + bad.map(esc).join('<br>') + '</p>' : '') +
       armaShelfHtml(worn) +
       armaActsHtml()
+    );
+  }
+  function armaSlotBtns() {
+    var tip = '이 캐릭터의 전체 슬롯을 늘리거나 줄여요 (보상 · 특전 등)';
+    return (
+      '<span class="ar-adj" title="' +
+      tip +
+      '"><button class="mini ghost" data-arma="less" aria-label="슬롯 하나 줄이기">−</button>' +
+      '<button class="mini ghost" data-arma="more" aria-label="슬롯 하나 늘리기">+</button></span>'
     );
   }
   /* 12-19 망령 「조작 편의성이랑 ui 개선도 미리미리」: 고르는 창을 거치지 않고 부위별 단추를 한 번 눌러 낀다. 못 끼는 것은 흐리게, 까닭은 단추 위 글로 */
@@ -5753,7 +5791,7 @@
   }
   function armaChipHtml(worn) {
     return function (e) {
-      var why = D4EArma.blocks(e, worn, cur.level);
+      var why = D4EArma.blocks(e, worn, cur.level, armaAdd(cur));
       var tip = why.length ? '못 껴요 — ' + why.join(' · ') : armaShort(cur, e) || D4EArma.line(e);
       return (
         '<button class="ar-chip' + (why.length ? ' no' : '') + '" data-arma-on="' + esc(e.id) + '" title="' + esc(tip) + '">' + esc(e.n) + '</button>'
@@ -5774,7 +5812,7 @@
   /* 단추 하나로 끼기: 못 끼면 까닭만 알린다 */
   function armaQuickWear(id) {
     var e = db.byId[id],
-      why = e ? D4EArma.blocks(e, armaWorn(cur), cur.level) : ['없는 아르마예요'];
+      why = e ? D4EArma.blocks(e, armaWorn(cur), cur.level, armaAdd(cur)) : ['없는 아르마예요'];
     if (why.length) status('못 껴요 — ' + why.join(' · '));
     else armaWear(id);
   }
@@ -5788,6 +5826,7 @@
     if (act === 'add') armaPickOpen();
     else if (act === 'new') D4EArma.edit();
     else if (act === 'seed') D4EArma.importSeed(cur.set);
+    else if (act === 'more' || act === 'less') armaSlotsBy(act === 'more' ? 1 : -1);
     else if (on) armaQuickWear(on);
     else if (off) armaTakeOff(off);
     else if (el) openDetail(db.byId[el]);
@@ -5837,7 +5876,7 @@
   function armaGearHtml(ch) {
     if (!armaShown(ch)) return '';
     var worn = armaWorn(ch),
-      max = D4EArma.slotsFor(ch.level),
+      max = armaMax(ch),
       tiles = worn.map(function (e) {
         return (
           '<div class="gtile arma"><div class="gt-h"><span class="gt-slot">' +
@@ -5874,13 +5913,14 @@
     }
     D4EArma.edit(el, set);
   }
-  /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과}]} */
+  /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, add 더한 슬롯, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과}]} */
   function armaSum(ch) {
     var worn = armaWorn(ch);
     if (!worn.length) return undefined;
     return {
-      max: D4EArma.slotsFor(ch.level),
+      max: armaMax(ch),
       used: D4EArma.usedOf(worn),
+      add: armaAdd(ch) || undefined,
       list: worn.map(function (e) {
         return { id: e.id, n: e.n, p: D4EArma.partOf(e), s: D4EArma.costOf(e), t: armaShort(ch, e) };
       })
