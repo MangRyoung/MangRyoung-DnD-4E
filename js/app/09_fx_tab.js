@@ -122,9 +122,11 @@
           pk = Object.keys(sp).filter(function (k) {
             return /^(Power|Utility Power|Attack Power)/.test(k) && sp[k];
           }),
-          sug = (SUG[e.id] = []),
+          mkw = D4EArma.auto(e, 'pw'),
+          sug = (SUG[e.id] = mkw ? mkw.split('\n') : []),
           pr = F.parse(have, false);
         pk.forEach(function (k) {
+          if (mkw) return;
           F.suggest({ Power: sp[k] }, false).forEach(function (l) {
             if (sug.indexOf(l) < 0) sug.push(l);
           });
@@ -161,11 +163,15 @@
               '</div>'
             : '') +
           (sug.length && !same
-            ? '<div class="fx-sug"><span class="hint">추천</span> <code>' +
+            ? '<div class="fx-sug">' +
+              (mkw ? '<span class="hint">아르마 기본값 · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>' : '<span class="hint">추천</span>') +
+              ' <code>' +
               sug.map(esc).join('</code> <code>') +
               '</code> <button class="mini" data-fxuse="' +
               esc(e.id) +
-              '">추천 넣기</button></div>'
+              '">' +
+              (mkw ? '칸에 넣기' : '추천 넣기') +
+              '</button></div>'
             : sug.length
               ? '<div class="fx-sug"><span class="hint">추천과 같아요</span></div>'
               : '') +
@@ -185,7 +191,7 @@
             it.key.charAt(0) === 'i'
               ? [esp['Property'], esp['Critical'], esp['Special']].filter(Boolean).join(' ')
               : esp['Benefit'] || esp['Short Description'] || (el && el.body) || '',
-          mkp = MK.pas(el && el.n),
+          mkp = MK.pas(el && el.n) || D4EArma.auto(el, 'pas'),
           sug = (SUG[id] = mkp ? mkp.split('\n') : src ? F.suggest({ Effect: src }, false) : []),
           pr = F.parse(have, false),
           same = have && sug.join('\n') === F.str(pr.ops, false);
@@ -219,7 +225,9 @@
             : '') +
           (sug.length && !same
             ? '<div class="fx-sug">' +
-              (mkp ? '<span class="hint">표식 기본값 · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>' : '<span class="hint">추천</span>') +
+              (mkp
+                ? '<span class="hint">기본값(표식 · 아르마) · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>'
+                : '<span class="hint">추천</span>') +
               ' <code>' +
               sug.map(esc).join('</code> <code>') +
               '</code> <button class="mini" data-fxuse="' +

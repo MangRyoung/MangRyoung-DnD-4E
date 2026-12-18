@@ -133,6 +133,11 @@
   function nameOf(e) {
     return e ? e.n : '';
   }
+  /* 12-19 망령 「아르마 이미지와 자동화 구문/첨부 등은?」: 아르마에 적어 둔 자동화 구문(e.auto = {pw 파워 단추, pas 패시브}).
+     캐릭터의 구문 칸(ch.fx)이 비어 있으면 이것이 맵툴로 나간다 — 표식 기본값과 같은 자리 */
+  function auto(e, kind) {
+    return (is(e) && e.auto && e.auto[kind]) || '';
+  }
   /* 목록 한 줄: 부위 · 슬롯 · 조건 */
   function line(e) {
     var a = [partOf(e) || '부위 없음'];
@@ -238,6 +243,91 @@
   function area(id, v, ph) {
     return '<textarea id="' + id + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>' + esc(v || '') + '</textarea>';
   }
+  /* ---------- 그림 ---------- */
+  /* 12-19 망령 「supa 용량 문제도 검토」: 그림은 문서(dnd4e_house)에 넣지 않고 그림 저장소(oremas 버킷)에 올려 주소만 둔다.
+     문서는 제작기 · 노트를 열 때마다 통째로 읽히므로 작게. 저장소에 못 올리면(설정 없음) 256px webp 그대로 둔다 */
+  function imgField(el) {
+    return (
+      '<div class="ar-ed-img"><button type="button" class="ar-pic-pick" data-ar-img title="눌러서 그림 고르기">' +
+      (el.img ? '<img src="' + esc(el.img) + '" alt="">' : '<span class="hint">그림 고르기</span>') +
+      '</button>' +
+      (el.img ? '<button class="mini ghost" data-ar-imgdel>그림 빼기</button>' : '') +
+      '<input type="file" id="arImgF" accept="image/*" hidden></div>'
+    );
+  }
+  function setImg(box, el, url) {
+    el.img = url;
+    box.querySelector('.ar-ed-img').outerHTML = imgField(el);
+    wireImg(box, el);
+  }
+  function readPicked(box, el, file) {
+    if (!file || !window.D4EMon) return;
+    D4EMon.readImg(file).then(function (u) {
+      setImg(box, el, u);
+    }, D4EMon.imgFail);
+  }
+  function wireImg(box, el) {
+    var f = $('arImgF'),
+      pad = box.querySelector('[data-ar-img]');
+    f.onchange = function () {
+      readPicked(box, el, f.files[0]);
+    };
+    pad.ondragover = function (ev) {
+      ev.preventDefault();
+    };
+    pad.ondrop = function (ev) {
+      ev.preventDefault();
+      readPicked(box, el, ev.dataTransfer && ev.dataTransfer.files[0]);
+    };
+  }
+  /* 저장할 때: 새로 고른 그림(data URL)만 저장소에 올리고 주소로 바꾼다 */
+  async function uploadImg(out) {
+    if (!/^data:/.test(out.img || '') || !window.D4EShare.upload) return;
+    try {
+      var blob = await (await fetch(out.img)).blob();
+      out.img = await window.D4EShare.upload('d4e/arma/' + out.id, blob);
+    } catch (err) {
+      console.warn('아르마 그림을 저장소에 올리지 못해 문서에 그대로 둬요', err);
+    }
+  }
+
+  /* ---------- 자동화 구문 ---------- */
+  function autoFields(el) {
+    var a = el.auto || {};
+    return (
+      field(
+        '자동화 구문 — 파워 단추',
+        area('arFxPw', a.pw, '예) 회복 서지+1d6 자신 · 상태 멍함 대상 내다음턴끝'),
+        '파워를 쓸 때 맵툴이 실행해요. 낀 캐릭터에게 저절로 들어가요'
+      ) +
+      field(
+        '자동화 구문 — 패시브',
+        area('arFxPas', a.pas, '예) 상시: 보정 피해+4 대상혈흔 · 발동 단추: 임시HP 레벨 자신'),
+        '「상시:」 는 조건이 맞을 때 굴림에 더해지고, 그냥 적으면 패시브 탭에 발동 단추가 생겨요'
+      )
+    );
+  }
+  /* 구문이 틀렸으면 저장하지 않고 몇째 줄인지 알린다 */
+  function autoErrs(out) {
+    if (!out.auto || !window.D4EFx) return [];
+    var errs = [];
+    [
+      ['pw', '파워 단추'],
+      ['pas', '패시브']
+    ].forEach(function (k) {
+      D4EFx.parse(out.auto[k[0]] || '', false).errs.forEach(function (x) {
+        errs.push(k[1] + ' ' + x.line + '번째 줄: ' + x.msg);
+      });
+    });
+    return errs;
+  }
+  function collectAuto(out) {
+    var pw = $('arFxPw').value.trim(),
+      pas = $('arFxPas').value.trim();
+    if (pw || pas) out.auto = { pw: pw, pas: pas };
+    else delete out.auto;
+  }
+
   function formHtml(el, common) {
     var sp = el.sp || {};
     return (
@@ -248,6 +338,7 @@
       (common ? ' checked' : '') +
       '> 모든 세팅에 공통 <span class="hint">(끄면 지금 세팅에서만)</span></label>' +
       field('이름', text('arN', el.n)) +
+      field('그림', imgField(el), '눌러서 고르기 · 끌어다 놓기 — 정사각형으로 잘라요') +
       field(
         '부위',
         text('arP', sp['부위'], '비우면 부위 없음') +
@@ -283,6 +374,7 @@
         '파워 카드 · 맵툴 단추가 돼요'
       ) +
       field('그 밖의 효과', area('arSpec', sp['Special'])) +
+      autoFields(el) +
       field('설명', area('arFl', el.fl, '맛글')) +
       '</div><div class="pick"><button data-ar-save>저장</button>' +
       (el.id ? '<button class="ghost" data-ar-drop>지우기</button>' : '') +
@@ -344,6 +436,8 @@
     setSp(sp, 'Special', $('arSpec').value.trim());
     setSp(sp, 'Power', powerText(rowsOf(box, 'pw').map(powerOf)));
     out.fl = $('arFl').value.trim();
+    collectAuto(out);
+    if (!out.img) delete out.img;
     out.r = (el.r || []).filter(function (x) {
       return x[0] !== 'statadd';
     });
@@ -369,7 +463,14 @@
       $('arMsg').textContent = '이름을 적어 주세요.';
       return;
     }
+    var errs = autoErrs(out);
+    if (errs.length) {
+      $('arMsg').textContent = '구문을 고쳐 주세요 — ' + errs.join(' · ');
+      return;
+    }
     if (!out.id) out.id = D4EHouse.newId('ARMA');
+    $('arMsg').textContent = '저장하는 중…';
+    await uploadImg(out);
     try {
       await D4EHouse.saveEl(out, $('arAll').checked, editSet);
       box.style.display = 'none';
@@ -395,6 +496,8 @@
     else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'));
     else if (t.hasAttribute('data-ar-save')) save(box, el);
     else if (t.hasAttribute('data-ar-drop')) drop(box, el);
+    else if (t.closest('[data-ar-img]')) $('arImgF').click();
+    else if (t.hasAttribute('data-ar-imgdel')) setImg(box, el, '');
   }
   /* el 이 없으면 새 아르마. GM(하우스룰 권한)만 연다. set = 저장할 세팅(세션 노트가 캠페인의 메이킹 세팅을 넘긴다 — 없으면 지금 보는 세팅) */
   var editSet = '';
@@ -415,6 +518,7 @@
     box.onclick = function (ev) {
       onClick(ev, box, el);
     };
+    wireImg(box, el);
   }
 
   /* ---------- 캠페인 카드 들여오기 (GM) ---------- */
@@ -426,16 +530,31 @@
     if (!r.ok) throw new Error('카드 파일을 읽지 못했어요');
     return (await r.json()).list || [];
   }
+  /* 12-19: 그림 · 자동화 구문이 붙기 전에 들여온 카드는 GM 이 고친 것은 두고 빈 그림 · 구문만 채운다 */
+  function seedFill(seed) {
+    var have = D4EHouse.elOf(seed.id);
+    if (!have || (have.img && have.auto) || (!seed.img && !seed.auto)) return null;
+    var out = JSON.parse(JSON.stringify(have));
+    if (!out.img && seed.img) out.img = seed.img;
+    if (!out.auto && seed.auto) out.auto = seed.auto;
+    return JSON.stringify(out) === JSON.stringify(have) ? null : out;
+  }
   async function importSeed(set) {
     if (!A().canGM('하우스룰')) return;
     try {
-      var fresh = (await seedList()).filter(function (e) {
-        return !D4EHouse.elOf(e.id);
-      });
-      if (!fresh.length) return A().status('대투기장 아르마 카드는 이미 다 들어와 있어요');
-      if (!confirm('대투기장 아르마 카드 ' + fresh.length + '장을 이 세팅에 넣을까요? 팀 모두에게 반영돼요.')) return;
-      await D4EHouse.putEls(fresh, set);
-      A().status('아르마 카드 ' + fresh.length + '장을 넣었어요');
+      var seeds = await seedList(),
+        fresh = seeds.filter(function (e) {
+          return !D4EHouse.elOf(e.id);
+        }),
+        fill = seeds.map(seedFill).filter(Boolean);
+      if (!fresh.length && !fill.length) return A().status('대투기장 아르마 카드는 이미 다 들어와 있어요');
+      var ask = [
+        fresh.length ? '새 카드 ' + fresh.length + '장을 넣고' : '',
+        fill.length ? '이미 있는 ' + fill.length + '장에 그림 · 자동화 구문을 채울까요?' : '넣을까요?'
+      ];
+      if (!confirm('대투기장 아르마: ' + ask.join(' ') + ' 팀 모두에게 반영돼요.')) return;
+      await D4EHouse.putEls(fresh.concat(fill), set);
+      A().status('아르마 카드: 새로 ' + fresh.length + '장 · 채움 ' + fill.length + '장');
     } catch (err) {
       alert('넣지 못했어요: ' + err.message);
     }
@@ -453,6 +572,7 @@
     problems: problems,
     line: line,
     powerKo: powerKo,
+    auto: auto,
     edit: edit,
     importSeed: importSeed
   };

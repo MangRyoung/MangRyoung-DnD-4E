@@ -15,9 +15,7 @@
     btn.disabled = true;
     btn.textContent = '올리는 중…';
     try {
-      var ex = (await D4EShare.list()).filter(function (r) {
-        return r.id === cur.id;
-      })[0];
+      var ex = await D4EShare.get(cur.id);
       if (ex && ex.data && ex.data.ownerHash && ex.data.ownerHash !== ME.hash && !ME.gm) {
         status('');
         btn.disabled = false;
@@ -203,8 +201,48 @@
     if (eb)
       eb.onclick = function (ev) {
         ev.stopPropagation();
-        teamEditSheet(row);
+        teamFull(row).then(teamEditSheet, teamReadFail);
       };
+  }
+  /* 12-19 망령 「supa 용량 문제도 검토」: 팀 목록은 큰 그림(얼굴 · 스탠딩 · 컷신)과 버전 없이 읽는다 — 시트 보기 · 한 장 요약에는 안 쓰는 것들.
+     고쳐서 다시 쓰는 일(시트 고치기 · 내리기 · 팀 옮기기)만 그 한 장을 통째로 받는다 */
+  var TEAM_LIST = [
+    'name',
+    'owner',
+    'ownerHash',
+    'team',
+    'set',
+    'port',
+    'tok',
+    'priv',
+    'level',
+    'abilities',
+    'choices',
+    'eq',
+    'equip',
+    'grants',
+    'tr',
+    'ed',
+    'hb',
+    'hbx',
+    'st',
+    'pg',
+    'bio',
+    'fx',
+    'hidePw',
+    'abMode',
+    'setInit',
+    'sum',
+    'at'
+  ];
+  async function teamFull(row) {
+    if (!row.lite) return row;
+    var full = await D4EShare.get(row.id);
+    if (!full) throw new Error('시트가 지워졌어요');
+    return full;
+  }
+  function teamReadFail(e) {
+    alert('시트를 읽지 못했어요: ' + e.message);
   }
   async function renderTeam() {
     var box = $('teamList');
@@ -241,7 +279,7 @@
     $('teamRen').hidden = $('teamDelBtn').hidden = !T[teamView];
     var rows;
     try {
-      rows = (await D4EShare.list()).filter(function (r) {
+      rows = (await D4EShare.list(undefined, '', TEAM_LIST)).filter(function (r) {
         return !(r.data && r.data.priv);
       });
     } catch (e) {
@@ -440,9 +478,10 @@
           mv.className = 'mini';
           teamOptions(mv, T[d.team] ? d.team : '', true);
           mv.onchange = async function () {
-            d.team = mv.value;
             try {
-              await D4EShare.put(row.id, d);
+              var fd = (await teamFull(row)).data;
+              fd.team = mv.value;
+              await D4EShare.put(row.id, fd);
               renderTeam();
             } catch (e) {
               alert(e.message);
@@ -455,13 +494,15 @@
           ev.stopPropagation();
           if (!confirm('팀 시트에서 내릴까요? 시트는 주인의 보관용으로 남아요.')) return;
           try {
-            d.priv = true;
-            d.at = Date.now();
-            await D4EShare.put(row.id, d);
+            /* 목록의 문서는 그림이 빠진 것이라 그대로 덮어쓰면 그림이 날아간다 — 통째로 받아서 고친다 */
+            var fd = (await teamFull(row)).data;
+            fd.priv = true;
+            fd.at = Date.now();
+            await D4EShare.put(row.id, fd);
             var lc0 = chars[row.id];
             if (lc0) {
               lc0.pub = false;
-              lc0.sy = d.at;
+              lc0.sy = fd.at;
               SNAP[row.id] = sig(lc0);
               saveRaw();
             }

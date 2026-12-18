@@ -624,7 +624,7 @@
     /* 조우의 일행 배치용(2026-11-24): 팀 시트 목록과, 시트 하나의 맵툴 자료 */
     var teamPcs = async function () {
       var tv = localStorage.getItem('d4e_team') || '',
-        rows = await D4EShare.list();
+        rows = await D4EShare.list(undefined, '', ['name', 'abilities', 'team', 'tok', 'port']);
       return rows
         .filter(function (r) {
           var d = r.data || {};

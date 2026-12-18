@@ -255,10 +255,15 @@
     await window.D4EShare.put(out.id, doc, KIND);
     await refresh();
   }
-  /* 여럿을 한 번에(아르마 카드 들여오기): 다 올린 뒤 한 번만 다시 읽는다 */
+  /* 여럿을 한 번에(아르마 카드 들여오기): 다 올린 뒤 한 번만 다시 읽는다. 이미 있는 문서는 제 세팅(공통이면 공통) 그대로 */
   async function putEls(els, set) {
     var by = localStorage.getItem('d4e_me') || '';
-    for (var i = 0; i < els.length; i++) await window.D4EShare.put(els[i].id, { el: els[i], set: set || viewSet, by: by, at: Date.now() }, KIND);
+    for (var i = 0; i < els.length; i++) {
+      var old = docs[els[i].id],
+        doc = { el: els[i], by: by, at: Date.now() };
+      if (old ? old.set : true) doc.set = old ? old.set : set || viewSet;
+      await window.D4EShare.put(els[i].id, doc, KIND);
+    }
     await refresh();
   }
   async function dropEl(id) {

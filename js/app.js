@@ -742,6 +742,21 @@
       syncNote('저장하지 못했어요 (' + e.message + ')', true);
     }
   }
+  /* 12-19 망령 「supa 용량 문제도 검토」: 맞추기는 먼저 모든 시트의 고친 때(at) · 주인만 받아 보고, 받아야 할 시트만 한 번에 통째로(그림째) 받는다.
+     예전처럼 DB 에 두 번만 묻는다(내 시트 · 가져온 사본을 따로 물으면 첫 화면 그리기와 순서가 엇갈린다) */
+  var SYNC_LITE = ['at', 'ownerHash', 'priv'];
+  function needsFull(row) {
+    var d = row.data || {},
+      loc = chars[row.id],
+      at = d.at || 0;
+    if (d.ownerHash === ME.hash) return !loc || !!loc._img || (at > (loc.mt || 0) && at > (loc.sy || 0));
+    return !!loc && (!!loc._img || (!!loc.foreign && !(loc.fv && at <= (loc.fat || 0))));
+  }
+  function rowIds(rows) {
+    return rows.map(function (row) {
+      return row.id;
+    });
+  }
   /* 서명한 뒤 · 시작할 때 · 창으로 돌아올 때: 내 시트를 DB 와 맞춘다. 더 새로운 쪽이 이긴다 */
   var lastSync = 0;
   async function syncDown(force) {
@@ -749,11 +764,22 @@
     syncing = true;
     lastSync = Date.now();
     try {
-      var rows = await D4EShare.list(undefined, ME.hash),
+      var lite = (await D4EShare.list(undefined, '', SYNC_LITE)).filter(function (row) {
+          return (row.data || {}).ownerHash === ME.hash || chars[row.id];
+        }),
+        full = await D4EShare.getMany(rowIds(lite.filter(needsFull))),
         aligned = 0,
         fresh = false,
         got = 0;
-      rows.forEach(function (row) {
+      lite.forEach(function (row) {
+        var d = row.data || {},
+          loc = chars[row.id];
+        if (d.ownerHash !== ME.hash) return;
+        REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 };
+        if (loc && loc.pub == null) loc.pub = !d.priv;
+      });
+      full.forEach(function (row) {
+        if ((row.data || {}).ownerHash !== ME.hash) return;
         var d = row.data || {},
           at = d.at || 0,
           loc = chars[row.id];
@@ -779,8 +805,7 @@
         return chars[k] && (chars[k].foreign || chars[k]._img);
       });
       if (fl.length) {
-        var all = await D4EShare.list();
-        all.forEach(function (row) {
+        full.forEach(function (row) {
           var loc = chars[row.id],
             d = row.data || {},
             at = d.at || 0;
@@ -2851,7 +2876,7 @@
           sp['Property'] ? '속성: ' + txt(e, 'Property') : '',
           act === '-' ? '0. 장비' : ''
         );
-        var ifx = (ch.fx || {})[e.id];
+        var ifx = (ch.fx || {})[e.id] || D4EArma.auto(e, 'pw');
         if (ifx && window.D4EFx) {
           var ifo = D4EFx.compile(D4EFx.parse(ifx, false).ops, {
             str: P.strmod,
@@ -2875,7 +2900,8 @@
       pasSoloG = (ch.pg || {}).soloG || {},
       pasBtn = function (lab, sub, items) {
         var passiveFx = function (it) {
-          var t = (ch.fx || {})['p:' + it.key] || MK.pas(((it.el && db.byId[it.el]) || {}).n);
+          var pel = (it.el && db.byId[it.el]) || {},
+            t = (ch.fx || {})['p:' + it.key] || MK.pas(pel.n) || D4EArma.auto(pel, 'pas');
           if (!t || !window.D4EFx) return null;
           var o = D4EFx.compile(D4EFx.parse(t, false).ops, {
             str: P.strmod,
@@ -3993,9 +4019,11 @@
           pk = Object.keys(sp).filter(function (k) {
             return /^(Power|Utility Power|Attack Power)/.test(k) && sp[k];
           }),
-          sug = (SUG[e.id] = []),
+          mkw = D4EArma.auto(e, 'pw'),
+          sug = (SUG[e.id] = mkw ? mkw.split('\n') : []),
           pr = F.parse(have, false);
         pk.forEach(function (k) {
+          if (mkw) return;
           F.suggest({ Power: sp[k] }, false).forEach(function (l) {
             if (sug.indexOf(l) < 0) sug.push(l);
           });
@@ -4032,11 +4060,15 @@
               '</div>'
             : '') +
           (sug.length && !same
-            ? '<div class="fx-sug"><span class="hint">추천</span> <code>' +
+            ? '<div class="fx-sug">' +
+              (mkw ? '<span class="hint">아르마 기본값 · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>' : '<span class="hint">추천</span>') +
+              ' <code>' +
               sug.map(esc).join('</code> <code>') +
               '</code> <button class="mini" data-fxuse="' +
               esc(e.id) +
-              '">추천 넣기</button></div>'
+              '">' +
+              (mkw ? '칸에 넣기' : '추천 넣기') +
+              '</button></div>'
             : sug.length
               ? '<div class="fx-sug"><span class="hint">추천과 같아요</span></div>'
               : '') +
@@ -4056,7 +4088,7 @@
             it.key.charAt(0) === 'i'
               ? [esp['Property'], esp['Critical'], esp['Special']].filter(Boolean).join(' ')
               : esp['Benefit'] || esp['Short Description'] || (el && el.body) || '',
-          mkp = MK.pas(el && el.n),
+          mkp = MK.pas(el && el.n) || D4EArma.auto(el, 'pas'),
           sug = (SUG[id] = mkp ? mkp.split('\n') : src ? F.suggest({ Effect: src }, false) : []),
           pr = F.parse(have, false),
           same = have && sug.join('\n') === F.str(pr.ops, false);
@@ -4090,7 +4122,9 @@
             : '') +
           (sug.length && !same
             ? '<div class="fx-sug">' +
-              (mkp ? '<span class="hint">표식 기본값 · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>' : '<span class="hint">추천</span>') +
+              (mkp
+                ? '<span class="hint">기본값(표식 · 아르마) · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>'
+                : '<span class="hint">추천</span>') +
               ' <code>' +
               sug.map(esc).join('</code> <code>') +
               '</code> <button class="mini" data-fxuse="' +
@@ -5709,6 +5743,10 @@
   function armaPickOpen() {
     openSearch('아르마 끼기 — 낄 수 없는 것은 까닭이 보여요', armaActs, armaAll());
   }
+  /* 아르마 그림(있으면): 카드 · 단추 · 시트 칸이 같이 쓴다 */
+  function armaPic(e, cls) {
+    return e.img ? '<img class="' + cls + '" src="' + esc(e.img) + '" alt="" loading="lazy">' : '';
+  }
   function armaCardHtml(e) {
     var pick = (e.pick || [])
       .map(function (o, i) {
@@ -5717,7 +5755,11 @@
       })
       .join('');
     return (
-      '<div class="ar-card"><span class="ar-part">' +
+      '<div class="ar-card' +
+      (e.img ? ' pic' : '') +
+      '">' +
+      armaPic(e, 'ar-pic') +
+      '<span class="ar-part">' +
       esc(D4EArma.partOf(e) || '부위 없음') +
       '</span><b data-el="' +
       esc(e.id) +
@@ -5794,7 +5836,16 @@
       var why = D4EArma.blocks(e, worn, cur.level, armaAdd(cur));
       var tip = why.length ? '못 껴요 — ' + why.join(' · ') : armaShort(cur, e) || D4EArma.line(e);
       return (
-        '<button class="ar-chip' + (why.length ? ' no' : '') + '" data-arma-on="' + esc(e.id) + '" title="' + esc(tip) + '">' + esc(e.n) + '</button>'
+        '<button class="ar-chip' +
+        (why.length ? ' no' : '') +
+        '" data-arma-on="' +
+        esc(e.id) +
+        '" title="' +
+        esc(tip) +
+        '">' +
+        armaPic(e, 'ar-ico') +
+        esc(e.n) +
+        '</button>'
       );
     };
   }
@@ -5883,7 +5934,9 @@
           esc(D4EArma.partOf(e) || '아르마') +
           '</span></div><div class="gt-n" data-el="' +
           esc(e.id) +
-          '"><b>' +
+          '">' +
+          armaPic(e, 'gt-pic') +
+          '<b>' +
           esc(e.n) +
           '</b></div><div class="gt-c"><span>' +
           esc(armaShort(ch, e)) +
@@ -5913,7 +5966,7 @@
     }
     D4EArma.edit(el, set);
   }
-  /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, add 더한 슬롯, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과}]} */
+  /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, add 더한 슬롯, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과, i 그림 주소}]} */
   function armaSum(ch) {
     var worn = armaWorn(ch);
     if (!worn.length) return undefined;
@@ -5922,7 +5975,10 @@
       used: D4EArma.usedOf(worn),
       add: armaAdd(ch) || undefined,
       list: worn.map(function (e) {
-        return { id: e.id, n: e.n, p: D4EArma.partOf(e), s: D4EArma.costOf(e), t: armaShort(ch, e) };
+        var o = { id: e.id, n: e.n, p: D4EArma.partOf(e), s: D4EArma.costOf(e), t: armaShort(ch, e) };
+        /* 그림 주소(저장소 그림 img/arma/… · 그림 저장소 주소)만 — 문서에 넣은 그림(data:)은 요약을 무겁게 하니 빼고 노트가 하우스룰에서 찾는다 */
+        if (e.img && !/^data:/.test(e.img)) o.i = e.img;
+        return o;
       })
     };
   }
@@ -8245,6 +8301,8 @@
       ['Property', 'Critical', 'Special'].forEach(function (k) {
         if (sp[k]) parts.push((k === 'Property' ? '' : (F_KO[k] || k) + ' ') + ((T[e.id] && T[e.id].f && T[e.id].f[k]) || g(sp[k])));
       });
+      /* 아르마는 글이 없어도 자동화 구문(패시브)이 있으면 한 줄 — 그래야 맵툴 패시브 탭에 단추가 생긴다 */
+      if (!parts.length && D4EArma.auto(e, 'pas')) parts.push(D4EArma.auto(e, 'pas'));
       if (parts.length) out.push({ key: 'i:' + e.id, g: 'item', n: nmOf(e), text: parts.join(' · '), el: e.id });
     });
     (ch.hbx || []).forEach(function (x) {
@@ -8939,7 +8997,7 @@
             });
           })
           .catch(function () {});
-        D4EShare.list()
+        D4EShare.list(undefined, '', ['owner', 'ownerHash'])
           .then(function (rows) {
             rows.forEach(function (r) {
               var d = r.data || {};
@@ -9160,9 +9218,7 @@
     btn.disabled = true;
     btn.textContent = '올리는 중…';
     try {
-      var ex = (await D4EShare.list()).filter(function (r) {
-        return r.id === cur.id;
-      })[0];
+      var ex = await D4EShare.get(cur.id);
       if (ex && ex.data && ex.data.ownerHash && ex.data.ownerHash !== ME.hash && !ME.gm) {
         status('');
         btn.disabled = false;
@@ -9348,8 +9404,48 @@
     if (eb)
       eb.onclick = function (ev) {
         ev.stopPropagation();
-        teamEditSheet(row);
+        teamFull(row).then(teamEditSheet, teamReadFail);
       };
+  }
+  /* 12-19 망령 「supa 용량 문제도 검토」: 팀 목록은 큰 그림(얼굴 · 스탠딩 · 컷신)과 버전 없이 읽는다 — 시트 보기 · 한 장 요약에는 안 쓰는 것들.
+     고쳐서 다시 쓰는 일(시트 고치기 · 내리기 · 팀 옮기기)만 그 한 장을 통째로 받는다 */
+  var TEAM_LIST = [
+    'name',
+    'owner',
+    'ownerHash',
+    'team',
+    'set',
+    'port',
+    'tok',
+    'priv',
+    'level',
+    'abilities',
+    'choices',
+    'eq',
+    'equip',
+    'grants',
+    'tr',
+    'ed',
+    'hb',
+    'hbx',
+    'st',
+    'pg',
+    'bio',
+    'fx',
+    'hidePw',
+    'abMode',
+    'setInit',
+    'sum',
+    'at'
+  ];
+  async function teamFull(row) {
+    if (!row.lite) return row;
+    var full = await D4EShare.get(row.id);
+    if (!full) throw new Error('시트가 지워졌어요');
+    return full;
+  }
+  function teamReadFail(e) {
+    alert('시트를 읽지 못했어요: ' + e.message);
   }
   async function renderTeam() {
     var box = $('teamList');
@@ -9386,7 +9482,7 @@
     $('teamRen').hidden = $('teamDelBtn').hidden = !T[teamView];
     var rows;
     try {
-      rows = (await D4EShare.list()).filter(function (r) {
+      rows = (await D4EShare.list(undefined, '', TEAM_LIST)).filter(function (r) {
         return !(r.data && r.data.priv);
       });
     } catch (e) {
@@ -9585,9 +9681,10 @@
           mv.className = 'mini';
           teamOptions(mv, T[d.team] ? d.team : '', true);
           mv.onchange = async function () {
-            d.team = mv.value;
             try {
-              await D4EShare.put(row.id, d);
+              var fd = (await teamFull(row)).data;
+              fd.team = mv.value;
+              await D4EShare.put(row.id, fd);
               renderTeam();
             } catch (e) {
               alert(e.message);
@@ -9600,13 +9697,15 @@
           ev.stopPropagation();
           if (!confirm('팀 시트에서 내릴까요? 시트는 주인의 보관용으로 남아요.')) return;
           try {
-            d.priv = true;
-            d.at = Date.now();
-            await D4EShare.put(row.id, d);
+            /* 목록의 문서는 그림이 빠진 것이라 그대로 덮어쓰면 그림이 날아간다 — 통째로 받아서 고친다 */
+            var fd = (await teamFull(row)).data;
+            fd.priv = true;
+            fd.at = Date.now();
+            await D4EShare.put(row.id, fd);
             var lc0 = chars[row.id];
             if (lc0) {
               lc0.pub = false;
-              lc0.sy = d.at;
+              lc0.sy = fd.at;
               SNAP[row.id] = sig(lc0);
               saveRaw();
             }
@@ -10417,7 +10516,7 @@
     /* 조우의 일행 배치용(2026-11-24): 팀 시트 목록과, 시트 하나의 맵툴 자료 */
     var teamPcs = async function () {
       var tv = localStorage.getItem('d4e_team') || '',
-        rows = await D4EShare.list();
+        rows = await D4EShare.list(undefined, '', ['name', 'abilities', 'team', 'tok', 'port']);
       return rows
         .filter(function (r) {
           var d = r.data || {};

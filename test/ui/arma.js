@@ -1,6 +1,7 @@
 /* 아르마(12-19): 시트의 아르마 줄 → 끼기 · 빼기 · 부위 막기 · 착용 때 고르기 · 수치 반영 · GM 새 아르마. node test/ui/arma.js [m] */
 const H = require('./h');
 const arma = (id, n, sp, r, extra) => ({ el: Object.assign({ id, n, t: 'Magic Item', src: ['아르마'], sp: Object.assign({ 'Magic Item Type': 'Arma', '슬롯': '1' }, sp), r: r || [] }, extra || {}), by: '시험', at: 1 });
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const add = (name, value, type) => ['statadd', { name, value: String(value), type: type == null ? 'Arma' : type }];
 (async () => {
   const mobile = process.argv[2] === 'm';
@@ -83,13 +84,23 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.fill('#armaEd [data-ar="stat"] [data-k="value"]', '3');
   await p.click('#armaEd [data-ar-add="pw"]');
   await p.fill('#armaEd [data-ar="pw"] [data-k="text"]', '우선권을 굴릴 때 임시 HP 5.');
+  /* 12-19 그림 · 자동화 구문: 그림은 자르기 창을 거쳐 그림 저장소로, 틀린 구문은 저장을 막는다 */
+  await p.setInputFiles('#arImgF', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await p.click('.crop-back [data-crop="ok"]');
+  await p.waitForSelector('#armaEd .ar-pic-pick img');
+  await p.fill('#arFxPas', '상시: 보정 피해+2 엉터리조건');
+  await p.click('#armaEd [data-ar-save]');
+  await p.waitForTimeout(300);
+  out.autoErr = await p.textContent('#arMsg');
+  await p.fill('#arFxPas', '상시: 보정 피해+2 전투우위');
+  await p.fill('#arFxPw', '회복 서지+1d6 자신');
   await p.screenshot({ path: 'shots/' + tag + 'arma_edit.png', fullPage: true });
   await p.click('#armaEd [data-ar-save]');
   await p.waitForTimeout(800);
   out.saved = await p.evaluate(() =>
     Object.values(window.__FAKE_DB.dnd4e_house)
       .filter((d) => d.el && d.el.n === '시험 투구')
-      .map((d) => [d.el.id.slice(0, 15), d.el.sp['Power'], JSON.stringify(d.el.r), d.set || ''])
+      .map((d) => [d.el.id.slice(0, 15), d.el.sp['Power'], JSON.stringify(d.el.r), d.set || '', (d.el.img || '').replace(/^blob:[^#]*#/, 'blob#').slice(0, 24), d.el.auto])
   );
   out.list = await p.evaluate(() => D4EApp.db().byType['Magic Item'].filter((e) => e.sp['Magic Item Type'] === 'Arma').map((e) => e.n));
   out.homebrew = await p.evaluate(() => D4EHouse.custom(D4EApp.db()).map((e) => e.n));
@@ -138,8 +149,24 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   out.seed = await p.evaluate(() => [
     Object.values(window.__FAKE_DB.dnd4e_house).filter((d) => /ARENA/.test(d.el.id))[0].set,
     D4EApp.db().byType['Magic Item'].filter((e) => /ARENA/.test(e.id)).length,
-    document.querySelectorAll('#armaBox .ar-chip').length
+    document.querySelectorAll('#armaBox .ar-chip').length,
+    document.querySelectorAll('#armaBox .ar-chip img').length,
+    Object.values(window.__FAKE_DB.dnd4e_house).filter((d) => d.el.auto).length,
+    Math.max(...Object.values(window.__FAKE_DB.dnd4e_house).map((d) => JSON.stringify(d).length))
   ]);
+  /* 그림이 실제로 뜨는지 · 끼면 자동화 구문이 맵툴 단추로 나가는지(사리풀 영약 = 파워, 승냥이의 향유 = 상시) */
+  out.seedImg = await p.$$eval('#armaBox .ar-chip img', (x) => x.filter((i) => i.complete && i.naturalWidth > 0).length);
+  await p.click('#armaBox [data-arma-on="ID_HOUSE_ARMA_ARENA_15"]');
+  await p.waitForTimeout(300);
+  await p.click('#armaBox [data-arma-on="ID_HOUSE_ARMA_ARENA_06"]');
+  await p.waitForTimeout(400);
+  out.mtAuto = await p.evaluate(() => {
+    const m = D4EApp.mtData();
+    const pw = m.powers.filter((x) => /사리풀/.test(JSON.stringify(x))).map((x) => JSON.stringify(x.args.fx || null));
+    return [pw, JSON.parse(m.props.pm4e).filter((x) => /승냥이/.test(x.n))];
+  });
+  out.cardPic = await p.$$eval('#armaBox .ar-card.pic img', (x) => x.length);
+  await p.screenshot({ path: 'shots/' + tag + 'arma_pics.png' });
   await p.screenshot({ path: 'shots/' + tag + 'arma_seed.png' });
   /* 세션 노트의 아르마 목록에서 여는 창(?arma=…&embed=1) — 고치기 · 캠페인 세팅으로 새로 */
   await p.goto(base + '?arma=ID_HOUSE_ARMA_T2&embed=1');

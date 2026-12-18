@@ -210,6 +210,8 @@
       ['Property', 'Critical', 'Special'].forEach(function (k) {
         if (sp[k]) parts.push((k === 'Property' ? '' : (F_KO[k] || k) + ' ') + ((T[e.id] && T[e.id].f && T[e.id].f[k]) || g(sp[k])));
       });
+      /* 아르마는 글이 없어도 자동화 구문(패시브)이 있으면 한 줄 — 그래야 맵툴 패시브 탭에 단추가 생긴다 */
+      if (!parts.length && D4EArma.auto(e, 'pas')) parts.push(D4EArma.auto(e, 'pas'));
       if (parts.length) out.push({ key: 'i:' + e.id, g: 'item', n: nmOf(e), text: parts.join(' · '), el: e.id });
     });
     (ch.hbx || []).forEach(function (x) {
@@ -904,7 +906,7 @@
             });
           })
           .catch(function () {});
-        D4EShare.list()
+        D4EShare.list(undefined, '', ['owner', 'ownerHash'])
           .then(function (rows) {
             rows.forEach(function (r) {
               var d = r.data || {};

@@ -326,7 +326,7 @@
           sp['Property'] ? '속성: ' + txt(e, 'Property') : '',
           act === '-' ? '0. 장비' : ''
         );
-        var ifx = (ch.fx || {})[e.id];
+        var ifx = (ch.fx || {})[e.id] || D4EArma.auto(e, 'pw');
         if (ifx && window.D4EFx) {
           var ifo = D4EFx.compile(D4EFx.parse(ifx, false).ops, {
             str: P.strmod,
@@ -350,7 +350,8 @@
       pasSoloG = (ch.pg || {}).soloG || {},
       pasBtn = function (lab, sub, items) {
         var passiveFx = function (it) {
-          var t = (ch.fx || {})['p:' + it.key] || MK.pas(((it.el && db.byId[it.el]) || {}).n);
+          var pel = (it.el && db.byId[it.el]) || {},
+            t = (ch.fx || {})['p:' + it.key] || MK.pas(pel.n) || D4EArma.auto(pel, 'pas');
           if (!t || !window.D4EFx) return null;
           var o = D4EFx.compile(D4EFx.parse(t, false).ops, {
             str: P.strmod,

@@ -486,6 +486,21 @@
       syncNote('저장하지 못했어요 (' + e.message + ')', true);
     }
   }
+  /* 12-19 망령 「supa 용량 문제도 검토」: 맞추기는 먼저 모든 시트의 고친 때(at) · 주인만 받아 보고, 받아야 할 시트만 한 번에 통째로(그림째) 받는다.
+     예전처럼 DB 에 두 번만 묻는다(내 시트 · 가져온 사본을 따로 물으면 첫 화면 그리기와 순서가 엇갈린다) */
+  var SYNC_LITE = ['at', 'ownerHash', 'priv'];
+  function needsFull(row) {
+    var d = row.data || {},
+      loc = chars[row.id],
+      at = d.at || 0;
+    if (d.ownerHash === ME.hash) return !loc || !!loc._img || (at > (loc.mt || 0) && at > (loc.sy || 0));
+    return !!loc && (!!loc._img || (!!loc.foreign && !(loc.fv && at <= (loc.fat || 0))));
+  }
+  function rowIds(rows) {
+    return rows.map(function (row) {
+      return row.id;
+    });
+  }
   /* 서명한 뒤 · 시작할 때 · 창으로 돌아올 때: 내 시트를 DB 와 맞춘다. 더 새로운 쪽이 이긴다 */
   var lastSync = 0;
   async function syncDown(force) {
@@ -493,11 +508,22 @@
     syncing = true;
     lastSync = Date.now();
     try {
-      var rows = await D4EShare.list(undefined, ME.hash),
+      var lite = (await D4EShare.list(undefined, '', SYNC_LITE)).filter(function (row) {
+          return (row.data || {}).ownerHash === ME.hash || chars[row.id];
+        }),
+        full = await D4EShare.getMany(rowIds(lite.filter(needsFull))),
         aligned = 0,
         fresh = false,
         got = 0;
-      rows.forEach(function (row) {
+      lite.forEach(function (row) {
+        var d = row.data || {},
+          loc = chars[row.id];
+        if (d.ownerHash !== ME.hash) return;
+        REMOTE[row.id] = { ownerHash: d.ownerHash, at: d.at || 0 };
+        if (loc && loc.pub == null) loc.pub = !d.priv;
+      });
+      full.forEach(function (row) {
+        if ((row.data || {}).ownerHash !== ME.hash) return;
         var d = row.data || {},
           at = d.at || 0,
           loc = chars[row.id];
@@ -523,8 +549,7 @@
         return chars[k] && (chars[k].foreign || chars[k]._img);
       });
       if (fl.length) {
-        var all = await D4EShare.list();
-        all.forEach(function (row) {
+        full.forEach(function (row) {
           var loc = chars[row.id],
             d = row.data || {},
             at = d.at || 0;

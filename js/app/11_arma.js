@@ -115,6 +115,10 @@
   function armaPickOpen() {
     openSearch('아르마 끼기 — 낄 수 없는 것은 까닭이 보여요', armaActs, armaAll());
   }
+  /* 아르마 그림(있으면): 카드 · 단추 · 시트 칸이 같이 쓴다 */
+  function armaPic(e, cls) {
+    return e.img ? '<img class="' + cls + '" src="' + esc(e.img) + '" alt="" loading="lazy">' : '';
+  }
   function armaCardHtml(e) {
     var pick = (e.pick || [])
       .map(function (o, i) {
@@ -123,7 +127,11 @@
       })
       .join('');
     return (
-      '<div class="ar-card"><span class="ar-part">' +
+      '<div class="ar-card' +
+      (e.img ? ' pic' : '') +
+      '">' +
+      armaPic(e, 'ar-pic') +
+      '<span class="ar-part">' +
       esc(D4EArma.partOf(e) || '부위 없음') +
       '</span><b data-el="' +
       esc(e.id) +
@@ -200,7 +208,16 @@
       var why = D4EArma.blocks(e, worn, cur.level, armaAdd(cur));
       var tip = why.length ? '못 껴요 — ' + why.join(' · ') : armaShort(cur, e) || D4EArma.line(e);
       return (
-        '<button class="ar-chip' + (why.length ? ' no' : '') + '" data-arma-on="' + esc(e.id) + '" title="' + esc(tip) + '">' + esc(e.n) + '</button>'
+        '<button class="ar-chip' +
+        (why.length ? ' no' : '') +
+        '" data-arma-on="' +
+        esc(e.id) +
+        '" title="' +
+        esc(tip) +
+        '">' +
+        armaPic(e, 'ar-ico') +
+        esc(e.n) +
+        '</button>'
       );
     };
   }
@@ -289,7 +306,9 @@
           esc(D4EArma.partOf(e) || '아르마') +
           '</span></div><div class="gt-n" data-el="' +
           esc(e.id) +
-          '"><b>' +
+          '">' +
+          armaPic(e, 'gt-pic') +
+          '<b>' +
           esc(e.n) +
           '</b></div><div class="gt-c"><span>' +
           esc(armaShort(ch, e)) +
@@ -319,7 +338,7 @@
     }
     D4EArma.edit(el, set);
   }
-  /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, add 더한 슬롯, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과}]} */
+  /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, add 더한 슬롯, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과, i 그림 주소}]} */
   function armaSum(ch) {
     var worn = armaWorn(ch);
     if (!worn.length) return undefined;
@@ -328,7 +347,10 @@
       used: D4EArma.usedOf(worn),
       add: armaAdd(ch) || undefined,
       list: worn.map(function (e) {
-        return { id: e.id, n: e.n, p: D4EArma.partOf(e), s: D4EArma.costOf(e), t: armaShort(ch, e) };
+        var o = { id: e.id, n: e.n, p: D4EArma.partOf(e), s: D4EArma.costOf(e), t: armaShort(ch, e) };
+        /* 그림 주소(저장소 그림 img/arma/… · 그림 저장소 주소)만 — 문서에 넣은 그림(data:)은 요약을 무겁게 하니 빼고 노트가 하우스룰에서 찾는다 */
+        if (e.img && !/^data:/.test(e.img)) o.i = e.img;
+        return o;
       })
     };
   }
