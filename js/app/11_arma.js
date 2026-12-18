@@ -218,6 +218,15 @@
       '</div></div>'
     );
   }
+  /* 세션 노트의 아르마 목록(GM)에서 여는 창: id = 'new' 면 새 아르마. 다른 세팅의 아르마도 문서 그대로 연다 */
+  function openNoteArma(id, set) {
+    var el = id === 'new' ? null : D4EHouse.elOf(id) || db.byId[id];
+    if (id !== 'new' && !el) {
+      status('그 아르마를 찾지 못했어요');
+      return;
+    }
+    D4EArma.edit(el, set);
+  }
   /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과}]} */
   function armaSum(ch) {
     var worn = armaWorn(ch);

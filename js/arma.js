@@ -352,7 +352,7 @@
     }
     if (!out.id) out.id = D4EHouse.newId('ARMA');
     try {
-      await D4EHouse.saveEl(out, $('arAll').checked);
+      await D4EHouse.saveEl(out, $('arAll').checked, editSet);
       box.style.display = 'none';
       A().status('아르마 「' + out.n + '」를 저장했어요');
     } catch (err) {
@@ -377,9 +377,11 @@
     else if (t.hasAttribute('data-ar-save')) save(box, el);
     else if (t.hasAttribute('data-ar-drop')) drop(box, el);
   }
-  /* el 이 없으면 새 아르마. GM(하우스룰 권한)만 연다 */
-  function edit(el) {
+  /* el 이 없으면 새 아르마. GM(하우스룰 권한)만 연다. set = 저장할 세팅(세션 노트가 캠페인의 메이킹 세팅을 넘긴다 — 없으면 지금 보는 세팅) */
+  var editSet = '';
+  function edit(el, set) {
     if (!A().canGM('하우스룰')) return;
+    editSet = set || '';
     el = el ? JSON.parse(JSON.stringify(el)) : blank();
     var box = $('armaEd');
     if (!box) {

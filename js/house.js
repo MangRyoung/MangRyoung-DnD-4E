@@ -248,10 +248,10 @@
       box.appendChild(row);
     });
   }
-  /* 요소 하나를 하우스룰 문서로 저장하고 다시 읽는다. common = 모든 세팅 공통(아니면 지금 보는 세팅에서만) */
-  async function saveEl(out, common) {
+  /* 요소 하나를 하우스룰 문서로 저장하고 다시 읽는다. common = 모든 세팅 공통, 아니면 set(없으면 원래 문서의 세팅 → 지금 보는 세팅)에서만 */
+  async function saveEl(out, common, set) {
     var doc = { el: out, by: localStorage.getItem('d4e_me') || '', at: Date.now() };
-    if (!common) doc.set = viewSet;
+    if (!common) doc.set = set || (docs[out.id] || {}).set || viewSet;
     await window.D4EShare.put(out.id, doc, KIND);
     await refresh();
   }
@@ -1079,6 +1079,10 @@
     dropEl: dropEl,
     isCommon: function (id) {
       return !!docs[id] && !docs[id].set;
+    },
+    /* 지금 세팅에 얹히지 않은 것까지, 문서에 적힌 요소 그대로 */
+    elOf: function (id) {
+      return (docs[id] || {}).el || null;
     },
     newEl: newEl,
     editEl: editEl,

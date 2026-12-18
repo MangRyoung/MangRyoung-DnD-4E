@@ -5812,6 +5812,15 @@
       '</div></div>'
     );
   }
+  /* 세션 노트의 아르마 목록(GM)에서 여는 창: id = 'new' 면 새 아르마. 다른 세팅의 아르마도 문서 그대로 연다 */
+  function openNoteArma(id, set) {
+    var el = id === 'new' ? null : D4EHouse.elOf(id) || db.byId[id];
+    if (id !== 'new' && !el) {
+      status('그 아르마를 찾지 못했어요');
+      return;
+    }
+    D4EArma.edit(el, set);
+  }
   /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과}]} */
   function armaSum(ch) {
     var worn = armaWorn(ch);
@@ -9534,6 +9543,7 @@
        ?newch=1&team=&set=&name=        그 팀의 새 시트
        ?enc=<조우 id>                   조우 판 · ?newenc=1&fold=&name=&plv=&pn= 새 조우
        ?mon=<몬스터 id>[&edit=1]        몬스터 · ?newmon=1 새 몬스터
+       ?arma=<아르마 id>|new[&set=]     아르마 고치기 · 새 아르마(GM, 12-19) — 저장하면 kind dnd4e_house
      저장하면 js/share.js 가 노트에 알리고({d4e:'saved'|'deleted', kind, id}), 닫기 전에 노트가 D4ENotes 로 안 저장한 것을 묻는다. */
   var FROM_NOTES = new URLSearchParams(location.search);
   function noteJob(q) {
@@ -9546,6 +9556,10 @@
     if (q.get('newch'))
       return function () {
         newNoteChar(q.get('team') || '', q.get('name') || '', q.get('set') || '');
+      };
+    if (q.get('arma'))
+      return function () {
+        openNoteArma(q.get('arma'), q.get('set') || '');
       };
     if (q.get('mon') || q.get('newmon') || (embed && (q.get('enc') || q.get('newenc'))))
       return function () {
@@ -9584,11 +9598,13 @@
     job();
     tellNotes({ d4e: 'opened', q: m.q });
   });
-  /* 앞 일이 남긴 것(보기 액자 표시 · 한 장 요약 · 시트 상자)을 걷는다 */
+  /* 앞 일이 남긴 것(보기 액자 표시 · 한 장 요약 · 아르마 창 · 시트 상자)을 걷는다 */
   function clearForNotes() {
     document.body.classList.remove('embed-view', 'op-open');
-    var op = $('onePage');
-    if (op) op.style.display = 'none';
+    ['onePage', 'armaEd', 'armaBox'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.style.display = 'none';
+    });
     var ts = $('teamSheet');
     ts.hidden = true;
     ts.innerHTML = '';

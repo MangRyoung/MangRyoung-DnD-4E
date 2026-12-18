@@ -96,6 +96,20 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.evaluate(() => D4EApp.onePage());
   await p.waitForTimeout(500);
   out.onePage = await p.evaluate(() => [...document.querySelectorAll('.op-gr')].map((x) => x.innerText.replace(/\s+/g, ' ')).filter((x) => /아르마/.test(x)));
+  /* 세션 노트의 아르마 목록에서 여는 창(?arma=…&embed=1) — 고치기 · 캠페인 세팅으로 새로 */
+  await p.goto(base + '?arma=ID_HOUSE_ARMA_T2&embed=1');
+  await p.waitForSelector('#armaEd #arN', { timeout: 60000 });
+  out.noteEdit = [await p.inputValue('#arN'), await p.$$eval('#armaEd [data-ar="pick"]', (x) => x.length)];
+  await p.goto(base + '?arma=new&set=set_arena&embed=1');
+  await p.waitForSelector('#armaEd #arN', { timeout: 60000 });
+  await p.fill('#arN', '노트에서 만든 것');
+  await p.click('#armaEd [data-ar-save]');
+  await p.waitForTimeout(800);
+  out.noteNew = await p.evaluate(() =>
+    Object.values(window.__FAKE_DB.dnd4e_house)
+      .filter((d) => d.el && d.el.n === '노트에서 만든 것')
+      .map((d) => d.set)
+  );
   console.log(JSON.stringify(out, null, 1));
   console.log('errors', t.errors);
   await t.close();
