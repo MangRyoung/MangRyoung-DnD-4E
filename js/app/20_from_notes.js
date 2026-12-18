@@ -151,13 +151,14 @@
     );
   }
   /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 노트는 자기 화면에서 아르마를 끼고 빼고, 계산(수치 · 요약)과 저장만 숨겨 둔 이 제작기가 한다.
-     x 가 없으면 지금 모양만, 있으면 ARMA_OPS 의 일을 하고 올린 뒤 {can 고칠 수 있나, model 아르마 칸, sum 새 요약} */
-  async function noteArma(id, x) {
+     x 가 없으면 지금 모양만, 있으면 ARMA_OPS 의 일을 하고 올린 뒤 {can 고칠 수 있나, model 아르마 칸, sum 새 요약}.
+     trusted = 노트가 그 자리 주인 · GM 인지 확인함(노트는 이야기 칸도 같은 권한으로 바로 쓴다) — 아니면 이 브라우저의 제작기 서명으로 본다 */
+  async function noteArma(id, x, trusted) {
     for (var i = 0; i < 120 && !db; i++) await new Promise(sleepTick);
     if (!db) throw new Error('룰 데이터를 아직 못 읽었어요');
     var row = await D4EShare.get(id);
     if (!row) throw new Error('이 시트가 제작기에 없어요');
-    var can = teamCanEdit(row),
+    var can = !!trusted || teamCanEdit(row),
       d = row.data || {};
     if (x) {
       if (!can) throw new Error('이 시트는 주인이나 GM 만 고칠 수 있어요. 제작기에 서명한 브라우저인지 확인해 주세요.');
@@ -195,6 +196,9 @@
     /* 노트 자기 화면의 상자에 아르마 고치는 칸을 그린다 — 칸 · 검사 · 그림 올리기 · 저장은 js/arma.js 하나(D4EArma.mount) */
     armaEdit: function (box, el, opts) {
       D4EArma.mount(box, el, opts);
+    },
+    armaDrop: function (id) {
+      return D4EHouse.dropEl(id);
     },
     async unsaved() {
       if (window.D4EEnc && D4EEnc.dirty()) return '조우 판에 저장하지 않은 것이 있어요.';

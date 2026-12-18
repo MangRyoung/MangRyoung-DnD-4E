@@ -270,7 +270,7 @@
     );
   }
   function field(label, html, hint) {
-    return '<label>' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label>' + html;
+    return '<label>' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label><div class="ar-f">' + html + '</div>';
   }
   function text(id, v, ph) {
     return '<input type="text" id="' + id + '" value="' + esc(v || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
