@@ -835,3 +835,18 @@ body.embed .mform>.mbar{top:0}
 .dsubs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--sub);font-weight:600;padding:8px 14px;box-shadow:none}
 .dsubs button:hover{color:var(--ink)}
 .dsubs button.on{color:var(--acc);border-bottom-color:var(--acc)}
+/* 12-19 망령 「몹 고치기 ui도 이거보단 더 개선할 수 있을 것 같은데」: 수치 덩어리(.mf-sec) · 칸 · 파워 카드 손보기 (js/mon.js statSections) */
+.mf-sec{border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px;margin-bottom:12px;background:var(--card)}
+.mf-sec>h4{margin:0 0 10px;font-size:13px;font-weight:800;color:var(--acc);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.mf-sec>h4 small{font-weight:400;font-size:12px;color:var(--sub)}
+.mf-sec .mf-g:last-child,.mf-sec .mf-img:last-child{margin-bottom:0}
+.mform label{font-size:12px;font-weight:600;gap:3px}
+.mform :is(input[type=text],input[type=number],select,textarea){border-radius:7px;padding:6px 9px;background:var(--card)}
+.mform :is(input,select,textarea):focus{outline:2px solid color-mix(in srgb,var(--acc) 40%,transparent);outline-offset:0;border-color:var(--acc)}
+.mf-sec .mf-g.n input{text-align:center;font-weight:700;font-size:15px}
+.mf-sec .mf-auto{margin-bottom:10px}
+.mf-ph{padding:10px 0 4px;border-top:2px solid var(--line);margin-top:16px}.mf-ph>b{font-size:15px;color:var(--acc)}
+.mf-pw{border-radius:12px;margin-bottom:10px;box-shadow:0 4px 14px -10px rgba(0,0,0,.4)}
+.mf-pw>*{margin-left:12px;margin-right:12px}.mf-pw>.pw-h{padding:8px 10px}
+.mf-pw .pw-r,.mf-pw .pw-a,.mf-pw .pw-g{margin-top:10px}.mf-pw label{font-weight:600}
+.mf-pw>:last-child{margin-bottom:12px}
+.mform label :is(input,select,textarea){font-weight:400}

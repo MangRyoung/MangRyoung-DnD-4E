@@ -1196,16 +1196,12 @@
       if (many) p._fold = 1;
     });
   }
-  function form(m) {
-    var r = math(m.lv, roleOf(m), m.tier),
-      lab = function (t, x) {
-        return '<label><small>' + t + '</small>' + x + '</label>';
-      };
-    var h =
-      '<div class="mform"><div class="mbar"><b>' +
-      (ext ? '조우에 올린 몬스터 고치기' : m.id && !m._pack ? '몬스터 고치기' : '새 몬스터') +
-      '</b><span class="sp"></span><button data-mact="save">저장</button><button class="ghost" data-mact="cancel">취소</button></div><div class="mf-cols"><div class="mf-main">';
-    h +=
+  /* 12-19 망령 「몹 고치기 ui도 이거보단 더 개선할 수 있을 것 같은데」: 수치 칸을 제목 붙은 덩어리로 묶는다(칸 · data-mf 는 그대로) */
+  function formSec(title, hint, html) {
+    return '<section class="mf-sec"><h4>' + title + (hint ? '<small>' + hint + '</small>' : '') + '</h4>' + html + '</section>';
+  }
+  function statSections(m, r, lab) {
+    var img =
       '<div class="mf-img"><div class="mf-imgbox' +
       (m.img ? '' : ' none') +
       '" id="monImgBox" data-mact="img" title="눌러서 그림 고르기 · 파일을 여기로 끌어다 놓아도 돼요">' +
@@ -1213,7 +1209,7 @@
       '</div><div><button class="mini" data-mact="img">그림 넣기</button> <button class="mini ghost" data-mact="imgurl" title="그림 주소(https://…)를 적어 넣어요">주소로 넣기</button> ' +
       (m.img ? '<button class="mini ghost" data-mact="imgdel">빼기</button>' : '') +
       '<p class="hint">파일을 끌어다 놓거나, 복사한 그림을 <b>Ctrl+V</b> 로 붙여 넣어도 돼요. 넣을 때 토큰으로 쓸 곳을 맞출 수 있어요.</p><input type="file" id="monImgFile" accept="image/*" hidden></div></div>';
-    h +=
+    var basic =
       '<div class="mf-g">' +
       lab('이름', inp('n', m.n, '100%')) +
       lab('레벨', '<input type="number" min="1" max="35" data-mf="lv" value="' + esc(m.lv) + '" style="width:64px">') +
@@ -1240,7 +1236,7 @@
       '<label class="chk"><input type="checkbox" data-mf="leader"' +
       (m.leader ? ' checked' : '') +
       '> 지휘(Leader)</label></div>';
-    h +=
+    var fill =
       '<div class="mf-auto"><button data-mact="fill" title="레벨 · 역할 · 등급에 맞는 표준 수치로 HP · 방어 · 우선권 · 능력치 · XP 를 다시 채워요">표준 수치로 채우기</button><span class="hint" id="mfHint">기준: 명중 +' +
       r.atkAC +
       ' vs AC / +' +
@@ -1252,12 +1248,12 @@
       ', 조우 ' +
       r.dmgLim +
       ')</span></div>';
-    h +=
+    var kind =
       '<div class="mf-g">' +
       lab('크기 · 기원 · 종류', inp('type', m.type, '100%', '예: 대형 원소 인간형 (불)')) +
       lab('XP', inp('xp', m.xp, '80px')) +
       '</div>';
-    h +=
+    var def =
       '<div class="mf-g n">' +
       lab('HP', inp('hp', m.hp)) +
       lab('AC', inp('ac', m.ac)) +
@@ -1268,18 +1264,18 @@
       lab('내성', inp('saves', m.saves)) +
       lab('행동 점수', inp('ap', m.ap)) +
       '</div>';
-    h +=
+    var sense =
       '<div class="mf-g">' +
       lab('감각', inp('senses', m.senses, '100%', '지각 +5; 암시야')) +
       lab('이동', inp('speed', m.speed, '100%', '6, 비행 8')) +
       '</div>';
-    h +=
+    var res =
       '<div class="mf-g">' +
       lab('면역', inp('immune', m.immune, '100%')) +
       lab('저항', inp('resist', m.resist, '100%', '불 10')) +
       lab('취약', inp('vuln', m.vuln, '100%')) +
       '</div>';
-    h +=
+    var abil =
       '<div class="mf-g n">' +
       [
         ['근력', 'str'],
@@ -1294,13 +1290,31 @@
         })
         .join('') +
       '</div>';
-    h +=
+    var etc =
       '<div class="mf-g">' +
       lab('성향', inp('align', m.align, '100%')) +
       lab('언어', inp('lang', m.lang, '100%')) +
       lab('기술', inp('skills', m.skills, '100%')) +
       lab('장비', inp('eq', m.eq, '100%')) +
       '</div>';
+    return (
+      formSec('기본', '', img + basic + kind) +
+      formSec('전투 수치', 'HP · 방어 · 우선권 — 표준 수치로 한 번에 채울 수 있어요', fill + def) +
+      formSec('감각 · 이동 · 면역 · 저항', '', sense + res) +
+      formSec('능력치', '', abil) +
+      formSec('그 밖', '', etc)
+    );
+  }
+  function form(m) {
+    var r = math(m.lv, roleOf(m), m.tier),
+      lab = function (t, x) {
+        return '<label><small>' + t + '</small>' + x + '</label>';
+      };
+    var h =
+      '<div class="mform"><div class="mbar"><b>' +
+      (ext ? '조우에 올린 몬스터 고치기' : m.id && !m._pack ? '몬스터 고치기' : '새 몬스터') +
+      '</b><span class="sp"></span><button data-mact="save">저장</button><button class="ghost" data-mact="cancel">취소</button></div><div class="mf-cols"><div class="mf-main">';
+    h += statSections(m, r, lab);
     h +=
       '<div class="mf-ph"><b>파워 · 특성</b>' +
       ((m.pw || []).length > 1
