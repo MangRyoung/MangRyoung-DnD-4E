@@ -326,6 +326,56 @@
     }
   }
 
+  /* 12-19 망령 「DB 로 등록 시킬거면 토큰을 따로 안 올려도」: 맵툴 창(frame5)은 웹 주소 그림을 띄우지만 webp 는 못 읽는다.
+     그래서 맵툴용 작은 jpg 를 따로 둔다 — 저장소 그림은 img/arma/mt/ 에, 올린 그림은 저장할 때 imgMt 로 */
+  var MT_IMG = 128;
+  function jpgThumb(src) {
+    return new Promise(function (ok, no) {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onerror = function () {
+        no(new Error('그림을 읽지 못했어요'));
+      };
+      im.onload = function () {
+        var k = Math.min(1, MT_IMG / Math.max(im.width, im.height)),
+          cv = document.createElement('canvas'),
+          x = cv.getContext('2d');
+        cv.width = Math.round(im.width * k);
+        cv.height = Math.round(im.height * k);
+        x.fillStyle = '#fff';
+        x.fillRect(0, 0, cv.width, cv.height);
+        x.drawImage(im, 0, 0, cv.width, cv.height);
+        cv.toBlob(
+          function (b) {
+            if (b) ok(b);
+            else no(new Error('jpg 를 만들지 못했어요'));
+          },
+          'image/jpeg',
+          0.85
+        );
+      };
+      im.src = src;
+    });
+  }
+  /* 저장할 때: 그림이 없거나 저장소 그림(img/arma/…)이면 맵툴 그림도 따로 두지 않고, 새로 고른 그림 · 맵툴 그림이 없는 올린 그림만 만든다 */
+  async function uploadMtImg(out) {
+    var fresh = /^data:/.test(out.img || '');
+    if (!out.img || /^img\//.test(out.img)) delete out.imgMt;
+    if (!out.img || /^img\//.test(out.img) || (out.imgMt && !fresh) || !window.D4EShare.upload) return;
+    try {
+      out.imgMt = await window.D4EShare.upload('d4e/arma/' + out.id + '_mt', await jpgThumb(out.img));
+    } catch (err) {
+      console.warn('맵툴용 아르마 그림을 올리지 못했어요', err);
+    }
+  }
+  /* 맵툴 토큰(ar4e 의 im)에 싣는 그림 주소 — 없으면 '' */
+  function mtImgOf(e) {
+    var m = /^img\/arma\/([\w-]+)\.webp$/.exec(e.img || '');
+    if (e.imgMt) return e.imgMt;
+    if (m) return new URL('img/arma/mt/' + m[1] + '.jpg', location.href).href;
+    return /^https?:.*\.(png|jpe?g)$/i.test(e.img || '') ? e.img : '';
+  }
+
   /* ---------- 자동화 구문 ---------- */
   function autoFields(el) {
     var a = el.auto || {};
@@ -515,6 +565,7 @@
     if (!out.n) throw new Error('이름을 적어 주세요.');
     if (errs.length) throw new Error('구문을 고쳐 주세요 — ' + errs.join(' · '));
     if (!out.id) out.id = D4EHouse.newId('ARMA');
+    await uploadMtImg(out);
     await uploadImg(out);
     await D4EHouse.saveEl(out, common, set);
     return out;
@@ -634,6 +685,7 @@
     problems: problems,
     line: line,
     statsKo: statsKo,
+    mtImgOf: mtImgOf,
     listOf: listOf,
     addOf: addOf,
     bonusesOf: bonusesOf,

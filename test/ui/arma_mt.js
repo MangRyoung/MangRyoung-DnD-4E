@@ -5,11 +5,11 @@ const fs = require('fs');
 const arma = (id, n, sp, r, extra) => ({ el: Object.assign({ id, n, t: 'Magic Item', src: ['아르마'], sp: Object.assign({ 'Magic Item Type': 'Arma', '슬롯': '1' }, sp), r: r || [] }, extra || {}), by: '시험', at: 1 });
 const add = (name, value, type, condition) => ['statadd', Object.assign({ name, value: String(value), type: type == null ? 'Arma' : type }, condition ? { condition } : {})];
 const house = {
-  ID_HOUSE_ARMA_M1: arma('ID_HOUSE_ARMA_M1', '세그만타타', { '부위': '주 방어구', 'Property': '저항 2(무기 공격).' }, [add('AC', 1), add('Reflex Defense', 1)]),
+  ID_HOUSE_ARMA_M1: arma('ID_HOUSE_ARMA_M1', '세그만타타', { '부위': '주 방어구', 'Property': '저항 2(무기 공격).' }, [add('AC', 1), add('Reflex Defense', 1)], { img: 'img/arma/arena_01.webp' }),
   ID_HOUSE_ARMA_M2: arma('ID_HOUSE_ARMA_M2', '강철 흉갑', { '부위': '주 방어구', 'Property': '저항 2(무기 공격). 이동력 -1.' }, [add('AC', 2), add('Speed', -1, '')], { pick: [{ n: '체질 +2', r: [add('Fortitude Defense', 2)] }, { n: '반사 +2', r: [add('Reflex Defense', 2)] }] }),
-  ID_HOUSE_ARMA_M3: arma('ID_HOUSE_ARMA_M3', '도약의 샌달', { '부위': '기동', 'Property': '순보 중 험지를 무시합니다.', 'Power': 'Power (Encounter): Minor Action. 3칸 순보합니다.' }, [], { auto: { pw: '시프트 3 자신', pas: '' } }),
+  ID_HOUSE_ARMA_M3: arma('ID_HOUSE_ARMA_M3', '도약의 샌달', { '부위': '기동', 'Property': '순보 중 험지를 무시합니다.', 'Power': 'Power (Encounter): Minor Action. 3칸 순보합니다.' }, [], { auto: { pw: '시프트 3 자신', pas: '' }, img: '@/img/arma/arena_07.webp' }),
   ID_HOUSE_ARMA_M4: arma('ID_HOUSE_ARMA_M4', '열정의 토템', { '부위': '공격성', 'Property': '피해에 +4 아르마 보너스.', '착용 불가 부위': '주 방어구' }, [add('damage rolls', 4)]),
-  ID_HOUSE_ARMA_M5: arma('ID_HOUSE_ARMA_M5', '승냥이의 향유', { '부위': '공격성', 'Property': '반죽은 적을 공격했을 때 피해에 +4 아르마 보너스.' }, [add('damage rolls', 4, 'Arma', '반죽은 적을 공격할 때')], { auto: { pw: '', pas: '상시: 보정 피해+4 대상혈흔' } }),
+  ID_HOUSE_ARMA_M5: arma('ID_HOUSE_ARMA_M5', '승냥이의 향유', { '부위': '공격성', 'Property': '반죽은 적을 공격했을 때 피해에 +4 아르마 보너스.' }, [add('damage rolls', 4, 'Arma', '반죽은 적을 공격할 때')], { auto: { pw: '', pas: '상시: 보정 피해+4 대상혈흔' }, img: '@/img/arma/arena_06.webp', imgMt: '@/img/arma/mt/arena_06.jpg' }),
   ID_HOUSE_ARMA_M6: arma('ID_HOUSE_ARMA_M6', '사리풀 영약', { '부위': '', 'Power': 'Power (Encounter): Minor Action. 자신은 원기를 소모하고 HP를 3d6+3만큼 추가로 회복합니다.' }, [], { auto: { pw: '회복 서지+3d6+3 자신', pas: '' } })
 };
 /* 시험 캐릭터: 6레벨 인간 파이터 — 고를 것은 처음 후보로 채운다 */
@@ -48,7 +48,7 @@ async function makeDoc(p) {
   await p.waitForFunction(() => D4EApp.db && D4EApp.db(), null, { timeout: 60000 });
   const doc = await makeDoc(p);
   await p.context().addInitScript((d) => {
-    window.__FAKE_DB = { dnd4e_char: { c_a: d.doc }, dnd4e_house: d.house };
+    window.__FAKE_DB = { dnd4e_char: { c_a: d.doc }, dnd4e_house: JSON.parse(JSON.stringify(d.house).split('@/').join(location.origin + '/')) };
   }, { doc, house });
   if (fs.existsSync('/tmp/jsz/node_modules/jszip/dist/jszip.min.js'))
     await p.route('**/jszip.min.js', (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync('/tmp/jsz/node_modules/jszip/dist/jszip.min.js', 'utf8') }));
@@ -84,6 +84,8 @@ async function makeDoc(p) {
   out.buttons = ['아르마', '도약의 샌달', '사리풀 영약', '패시브 · 세그만타타 (아르마)'].map((l) => tok.labels.filter((x) => x === l).length);
   out.last = tok.pw.slice(-6).every((x) => x.ar);
   out.P = tok.P;
+  /* 12-19 맵툴 그림 주소: 저장소 그림은 img/arma/mt/ 의 jpg, 올린 그림은 imgMt, webp 주소뿐이면 비움(@/ = 시험 서버 주소) */
+  out.im = ['ID_HOUSE_ARMA_M1', 'ID_HOUSE_ARMA_M3', 'ID_HOUSE_ARMA_M5'].map((id) => (by(id).im || '').replace(/^https?:\/\/localhost:\d+\//, '/'));
   const ok =
     L.length === 6 &&
     out.x.AC === 1 && out.x.Reflex === 1 && !out.x.dmg &&
@@ -92,7 +94,8 @@ async function makeDoc(p) {
     out.pmNow.length === 1 &&
     out.buttons.join() === '1,1,0,0' && out.last &&
     by('ID_HOUSE_ARMA_M4').b[0].k === 'dmg' && by('ID_HOUSE_ARMA_M2').pi === 1 &&
-    by('ID_HOUSE_ARMA_M6').mk && by('ID_HOUSE_ARMA_M6').mk[0].l === '사리풀 영약';
+    by('ID_HOUSE_ARMA_M6').mk && by('ID_HOUSE_ARMA_M6').mk[0].l === '사리풀 영약' &&
+    out.im.join() === '/img/arma/mt/arena_01.jpg,,/img/arma/mt/arena_06.jpg';
   out.ok = ok;
   /* 맵툴 확인용 토큰 파일 — 내보내기 창에서 받는다 */
   if (process.env.ARMA_RPTOK) {

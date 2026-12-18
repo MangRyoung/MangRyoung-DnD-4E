@@ -94,12 +94,12 @@
     if (r.error) throw new Error(r.error.message);
     return unpack(r.data, fields);
   }
-  /* 그림 저장소(노트 · 웹툴과 같이 쓰는 공개 버킷 oremas — anon 은 새 이름으로 올리기만). 돌려주는 것은 공개 주소 */
+  /* 그림 저장소(노트 · 웹툴과 같이 쓰는 공개 버킷 oremas — anon 은 새 이름으로 올리기만). 돌려주는 것은 공개 주소. jpg(맵툴용 아르마 그림)는 .jpg 로 */
   async function upload(path, blob) {
     var c = cl();
     if (!c) throw new Error('공유 DB 설정이 없어요.');
     var bucket = c.storage.from(cfg.bucket || 'oremas'),
-      key = path + '_' + Date.now().toString(36) + '.webp';
+      key = path + '_' + Date.now().toString(36) + (blob.type === 'image/jpeg' ? '.jpg' : '.webp');
     var r = await bucket.upload(key, blob, { contentType: blob.type || 'image/webp', cacheControl: '31536000', upsert: false });
     if (r.error) throw new Error(r.error.message);
     return bucket.getPublicUrl(key).data.publicUrl;

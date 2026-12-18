@@ -437,7 +437,7 @@
     };
   }
   /* 12-19 망령 「맵툴에 적용 되는지도 체크하고 맵툴 기능도」: 토큰의 ar4e — 맵툴(Lib:4E ar_do)이 끼고 뺄 때 읽는 규칙 · 수치.
-     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, pk 고르는 것, pi 고른 번호, on}], bag 가방 것의 파워 · 보정}
+     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, im 맵툴 그림 주소, pk 고르는 것, pi 고른 번호, on}], bag 가방 것의 파워 · 보정}
      파워 · 패시브 단추 번호는 mt.js newPack 이 붙인다 */
   function armaMtOf(ch) {
     var worn = armaWorn(ch),
@@ -479,6 +479,7 @@
       b: D4EArma.bonusesOf(e.r),
       on: on
     };
+    if (D4EArma.mtImgOf(e)) o.im = D4EArma.mtImgOf(e);
     if (e.pick && e.pick.length) {
       o.pk = e.pick.map(function (x) {
         return { n: x.n, b: D4EArma.bonusesOf(x.r) };
