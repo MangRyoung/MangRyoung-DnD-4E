@@ -55,7 +55,8 @@
       return none;
     }
   }
-  function mtData(ch0, r0) {
+  /* inner = 가방 아르마를 세려고 한 번 더 부를 때(armaBagRun) — 아르마 자료를 또 만들지 않는다 */
+  function mtData(ch0, r0, inner) {
     var MK = markPlan(ch0 || cur, r0 || res);
     if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal(((ch0 || cur || {}).st || []).concat(MK.st));
     var ch = ch0 || cur,
@@ -324,8 +325,9 @@
           '-',
           txt(e, k),
           sp['Property'] ? '속성: ' + txt(e, 'Property') : '',
-          act === '-' ? '0. 장비' : ''
+          D4EArma.is(e) ? '7. 아르마' : act === '-' ? '0. 장비' : ''
         );
+        if (D4EArma.is(e)) armaTag(e.id, ipx, []);
         var ifx = (ch.fx || {})[e.id] || D4EArma.auto(e, 'pw');
         if (ifx && window.D4EFx) {
           var ifo = D4EFx.compile(D4EFx.parse(ifx, false).ops, {
@@ -350,8 +352,9 @@
       pasSoloG = (ch.pg || {}).soloG || {},
       pasBtn = function (lab, sub, items) {
         var passiveFx = function (it) {
+          /* 아르마 기본 구문은 그 아르마의 속성 줄(i:)에만 — 조건부 보정 줄(k:)에도 붙으면 같은 보정이 두 번 들어간다 */
           var pel = (it.el && db.byId[it.el]) || {},
-            t = (ch.fx || {})['p:' + it.key] || MK.pas(pel.n) || D4EArma.auto(pel, 'pas');
+            t = (ch.fx || {})['p:' + it.key] || MK.pas(pel.n) || (/^i:/.test(it.key) ? D4EArma.auto(pel, 'pas') : '');
           if (!t || !window.D4EFx) return null;
           var o = D4EFx.compile(D4EFx.parse(t, false).ops, {
             str: P.strmod,
@@ -397,7 +400,9 @@
         if (rows.pfx.length) x.args.pfx = rows.pfx;
         powers.push(x);
       };
-    passiveGroups(ch, r).groups.forEach(function (g) {
+    var pasG = passiveGroups(ch, r).groups,
+      pasAr = armaPasSplit(pasG);
+    pasG.forEach(function (g) {
       var one = function (it) {
           return pasSoloG[g.id] || pasSolo[it.key];
         },
@@ -409,9 +414,16 @@
         if (one(it)) pasBtn(clean(it.n) || '패시브', '패시브 효과 · ' + g.n, [it]);
       });
     });
+    Object.keys(pasAr).forEach(function (id) {
+      var n0 = pmAll.length,
+        t0 = trAll.length;
+      pasBtn('패시브 · ' + clean(db.byId[id].n) + ' (아르마)', '아르마 패시브', pasAr[id]);
+      armaTag(id, powers[powers.length - 1], pmAll.slice(n0).concat(trAll.slice(t0)));
+    });
     powers.forEach(function (p) {
       if (!p.src) p.src = /^장비/.test(p.args.pkind) ? 'item' : 'power';
     });
+    powers = armaLast(powers);
     P.pm4e = JSON.stringify(pmAll);
     P.tr4e = JSON.stringify(trAll);
     return {
@@ -423,7 +435,41 @@
       cut: ch.cut || '',
       props: P,
       skills: skills,
-      powers: powers
+      powers: powers,
+      arma: inner ? undefined : armaMtOf(ch)
     };
+  }
+  /* 아르마 몫 표시: 맵툴 ar_do 가 이 표(ar)를 보고 파워를 켜고 끄고, 상시 보정(pm4e · tr4e)을 넣고 뺀다 */
+  function armaTag(id, power, extras) {
+    power.src = 'arma';
+    power.ar = id;
+    extras.forEach(function (x) {
+      x.ar = id;
+    });
+  }
+  /* 패시브 묶음에서 아르마 몫(속성 · 조건부 보정)을 떼어 아르마마다 모은다 — 맵툴에서 끼고 뺄 때 통째로 켜고 끈다 */
+  function armaPasSplit(groups) {
+    var by = {};
+    groups.forEach(function (g) {
+      g.items = g.items.filter(function (it) {
+        var e = it.el && db.byId[it.el];
+        if (!D4EArma.is(e)) return true;
+        (by[e.id] = by[e.id] || []).push(it);
+        return false;
+      });
+    });
+    return by;
+  }
+  /* 아르마 파워는 뒤로 모은다(가방 것이 그 뒤에 붙어 단추 번호가 이어진다) */
+  function armaLast(powers) {
+    return powers
+      .filter(function (p) {
+        return !p.ar;
+      })
+      .concat(
+        powers.filter(function (p) {
+          return p.ar;
+        })
+      );
   }
 

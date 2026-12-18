@@ -12,17 +12,18 @@
   };
   /* 12-19 망령 「아르마」: 영웅 티어 4개 · 정점 티어 5개, 보통 1개 = 슬롯 1. 「부위」가 같은 것끼리는 같이 못 낀다. 장비 조건이 붙은 것도 있다 */
   var PARTS = ['주 방어구', '보조 방어구', '공격성', '기동', '장식품'];
+  /* [룰 수치 이름, 화면 이름, 맵툴 열쇠] — 맵툴 열쇠는 Lib:4E ar_do 가 토큰 속성으로 바꾼다(AC → MaxAC, hit → ar_hit …) */
   var STATS = [
-    ['AC', 'AC'],
-    ['Fortitude Defense', '체질'],
-    ['Reflex Defense', '반사'],
-    ['Will Defense', '의지'],
-    ['Speed', '이동력'],
-    ['Hit Points', '최대 HP'],
-    ['Healing Surges', '원기 횟수'],
-    ['Initiative', '우선권'],
-    ['attack rolls', '명중'],
-    ['damage rolls', '피해']
+    ['AC', 'AC', 'AC'],
+    ['Fortitude Defense', '체질', 'Fort'],
+    ['Reflex Defense', '반사', 'Reflex'],
+    ['Will Defense', '의지', 'Will'],
+    ['Speed', '이동력', 'Mov'],
+    ['Hit Points', '최대 HP', 'HP'],
+    ['Healing Surges', '원기 횟수', 'Surge'],
+    ['Initiative', '우선권', 'Ini'],
+    ['attack rolls', '명중', 'hit'],
+    ['damage rolls', '피해', 'dmg']
   ];
   var USES = [
     ['Encounter', '조우'],
@@ -137,6 +138,36 @@
      캐릭터의 구문 칸(ch.fx)이 비어 있으면 이것이 맵툴로 나간다 — 표식 기본값과 같은 자리 */
   function auto(e, kind) {
     return (is(e) && e.auto && e.auto[kind]) || '';
+  }
+  /* 12-19 망령 「맵툴에 적용 되는지도」: 맵툴에서 끼고 뺄 때 더하고 빼는 수치 — 조건 없는 수치 규칙만, 고르는 효과는 pick 번호의 것.
+     [{k 맵툴 열쇠, v 수, ty 보너스 종류}] */
+  function bonusesOf(rules) {
+    var out = [];
+    (rules || []).forEach(function (x) {
+      var a = x[1] || {},
+        s = STATS.filter(function (y) {
+          return y[0] === a.name;
+        })[0];
+      if (x[0] !== 'statadd' || !s || a.condition || !isFinite(+a.value) || !+a.value) return;
+      out.push({ k: s[2], v: +a.value, ty: a.type || '' });
+    });
+    return out;
+  }
+  /* 낀 것들의 합: 종류 없는 것은 더하고, 같은 종류끼리는 가장 큰 것만(엔진과 같은 규칙 — Lib:4E ar_tot 도 같은 셈) */
+  function totalsOf(lists) {
+    var sum = {},
+      top = {};
+    lists.forEach(function (bs) {
+      bs.forEach(function (b) {
+        if (!b.ty) sum[b.k] = (sum[b.k] || 0) + b.v;
+        else if (top[b.k + '|' + b.ty] == null || b.v > top[b.k + '|' + b.ty]) top[b.k + '|' + b.ty] = b.v;
+      });
+    });
+    Object.keys(top).forEach(function (key) {
+      var k = key.split('|')[0];
+      sum[k] = (sum[k] || 0) + top[key];
+    });
+    return sum;
   }
   /* 목록 한 줄: 부위 · 슬롯 · 조건 */
   function line(e) {
@@ -571,6 +602,10 @@
     blocks: blocks,
     problems: problems,
     line: line,
+    listOf: listOf,
+    addOf: addOf,
+    bonusesOf: bonusesOf,
+    totalsOf: totalsOf,
     powerKo: powerKo,
     auto: auto,
     edit: edit,

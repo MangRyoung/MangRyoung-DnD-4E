@@ -2605,7 +2605,8 @@
       return none;
     }
   }
-  function mtData(ch0, r0) {
+  /* inner = 가방 아르마를 세려고 한 번 더 부를 때(armaBagRun) — 아르마 자료를 또 만들지 않는다 */
+  function mtData(ch0, r0, inner) {
     var MK = markPlan(ch0 || cur, r0 || res);
     if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal(((ch0 || cur || {}).st || []).concat(MK.st));
     var ch = ch0 || cur,
@@ -2874,8 +2875,9 @@
           '-',
           txt(e, k),
           sp['Property'] ? '속성: ' + txt(e, 'Property') : '',
-          act === '-' ? '0. 장비' : ''
+          D4EArma.is(e) ? '7. 아르마' : act === '-' ? '0. 장비' : ''
         );
+        if (D4EArma.is(e)) armaTag(e.id, ipx, []);
         var ifx = (ch.fx || {})[e.id] || D4EArma.auto(e, 'pw');
         if (ifx && window.D4EFx) {
           var ifo = D4EFx.compile(D4EFx.parse(ifx, false).ops, {
@@ -2900,8 +2902,9 @@
       pasSoloG = (ch.pg || {}).soloG || {},
       pasBtn = function (lab, sub, items) {
         var passiveFx = function (it) {
+          /* 아르마 기본 구문은 그 아르마의 속성 줄(i:)에만 — 조건부 보정 줄(k:)에도 붙으면 같은 보정이 두 번 들어간다 */
           var pel = (it.el && db.byId[it.el]) || {},
-            t = (ch.fx || {})['p:' + it.key] || MK.pas(pel.n) || D4EArma.auto(pel, 'pas');
+            t = (ch.fx || {})['p:' + it.key] || MK.pas(pel.n) || (/^i:/.test(it.key) ? D4EArma.auto(pel, 'pas') : '');
           if (!t || !window.D4EFx) return null;
           var o = D4EFx.compile(D4EFx.parse(t, false).ops, {
             str: P.strmod,
@@ -2947,7 +2950,9 @@
         if (rows.pfx.length) x.args.pfx = rows.pfx;
         powers.push(x);
       };
-    passiveGroups(ch, r).groups.forEach(function (g) {
+    var pasG = passiveGroups(ch, r).groups,
+      pasAr = armaPasSplit(pasG);
+    pasG.forEach(function (g) {
       var one = function (it) {
           return pasSoloG[g.id] || pasSolo[it.key];
         },
@@ -2959,9 +2964,16 @@
         if (one(it)) pasBtn(clean(it.n) || '패시브', '패시브 효과 · ' + g.n, [it]);
       });
     });
+    Object.keys(pasAr).forEach(function (id) {
+      var n0 = pmAll.length,
+        t0 = trAll.length;
+      pasBtn('패시브 · ' + clean(db.byId[id].n) + ' (아르마)', '아르마 패시브', pasAr[id]);
+      armaTag(id, powers[powers.length - 1], pmAll.slice(n0).concat(trAll.slice(t0)));
+    });
     powers.forEach(function (p) {
       if (!p.src) p.src = /^장비/.test(p.args.pkind) ? 'item' : 'power';
     });
+    powers = armaLast(powers);
     P.pm4e = JSON.stringify(pmAll);
     P.tr4e = JSON.stringify(trAll);
     return {
@@ -2973,8 +2985,42 @@
       cut: ch.cut || '',
       props: P,
       skills: skills,
-      powers: powers
+      powers: powers,
+      arma: inner ? undefined : armaMtOf(ch)
     };
+  }
+  /* 아르마 몫 표시: 맵툴 ar_do 가 이 표(ar)를 보고 파워를 켜고 끄고, 상시 보정(pm4e · tr4e)을 넣고 뺀다 */
+  function armaTag(id, power, extras) {
+    power.src = 'arma';
+    power.ar = id;
+    extras.forEach(function (x) {
+      x.ar = id;
+    });
+  }
+  /* 패시브 묶음에서 아르마 몫(속성 · 조건부 보정)을 떼어 아르마마다 모은다 — 맵툴에서 끼고 뺄 때 통째로 켜고 끈다 */
+  function armaPasSplit(groups) {
+    var by = {};
+    groups.forEach(function (g) {
+      g.items = g.items.filter(function (it) {
+        var e = it.el && db.byId[it.el];
+        if (!D4EArma.is(e)) return true;
+        (by[e.id] = by[e.id] || []).push(it);
+        return false;
+      });
+    });
+    return by;
+  }
+  /* 아르마 파워는 뒤로 모은다(가방 것이 그 뒤에 붙어 단추 번호가 이어진다) */
+  function armaLast(powers) {
+    return powers
+      .filter(function (p) {
+        return !p.ar;
+      })
+      .concat(
+        powers.filter(function (p) {
+          return p.ar;
+        })
+      );
   }
 
   /* ── 조각 07_power_card.js — 파워 카드 ── */
@@ -4088,7 +4134,7 @@
             it.key.charAt(0) === 'i'
               ? [esp['Property'], esp['Critical'], esp['Special']].filter(Boolean).join(' ')
               : esp['Benefit'] || esp['Short Description'] || (el && el.body) || '',
-          mkp = MK.pas(el && el.n) || D4EArma.auto(el, 'pas'),
+          mkp = MK.pas(el && el.n) || (it.key.charAt(0) === 'i' ? D4EArma.auto(el, 'pas') : ''),
           sug = (SUG[id] = mkp ? mkp.split('\n') : src ? F.suggest({ Effect: src }, false) : []),
           pr = F.parse(have, false),
           same = have && sug.join('\n') === F.str(pr.ops, false);
@@ -5636,6 +5682,18 @@
       })
       .filter(Boolean);
   }
+  /* 12-19 망령 「맵툴에서도 끼고 빼기」: 가방 = 가졌지만 지금 안 낀 아르마(eq.armaBag, id 목록). 빼면 가방으로 가고, 맵툴 토큰에도 실려 세션 중에 다시 낄 수 있다 */
+  function armaBag(ch) {
+    var worn = (ch.eq || {}).arma || [];
+    return ((ch.eq || {}).armaBag || [])
+      .filter(function (id) {
+        return worn.indexOf(id) < 0;
+      })
+      .map(function (id) {
+        return db.byId[id];
+      })
+      .filter(Boolean);
+  }
   function armaAll() {
     return (db.byType['Magic Item'] || []).filter(D4EArma.is).sort(function (a, b) {
       return a.n < b.n ? -1 : 1;
@@ -5693,15 +5751,31 @@
   function armaWear(id) {
     var q = (cur.eq = cur.eq || {});
     q.arma = (q.arma || []).concat([id]);
+    armaBagSet(q, id, false);
     armaChanged();
   }
+  /* 빼면 가방으로 — 고른 효과(armaPick)도 그대로 두어 다시 낄 때 같은 것 */
   function armaTakeOff(id) {
     var q = (cur.eq = cur.eq || {});
     q.arma = (q.arma || []).filter(function (x) {
       return x !== id;
     });
+    armaBagSet(q, id, true);
+    armaChanged();
+  }
+  function armaBagDrop(id) {
+    var q = (cur.eq = cur.eq || {});
+    armaBagSet(q, id, false);
     if (q.armaPick) delete q.armaPick[id];
     armaChanged();
+  }
+  function armaBagSet(q, id, on) {
+    var bag = (q.armaBag || []).filter(function (x) {
+      return x !== id;
+    });
+    if (on) bag.push(id);
+    if (bag.length) q.armaBag = bag;
+    else delete q.armaBag;
   }
   function armaChoose(id, i) {
     var q = (cur.eq = cur.eq || {});
@@ -5720,6 +5794,15 @@
         }
       });
     else acts.push(armaWearAct(e, worn));
+    if (worn.indexOf(e) < 0 && armaBag(cur).indexOf(e) < 0)
+      acts.push({
+        label: '가방에 넣기',
+        ghost: true,
+        fn: function () {
+          armaBagSet((cur.eq = cur.eq || {}), e.id, true);
+          armaChanged();
+        }
+      });
     if (isGM('house'))
       acts.push({
         label: '고치기 (GM)',
@@ -5802,6 +5885,7 @@
       (worn.length ? worn.map(armaCardHtml).join('') : '<p class="hint">아직 낀 아르마가 없어요. 아래에서 눌러 끼워요.</p>') +
       '</div>' +
       (bad.length ? '<p class="hint bad">' + bad.map(esc).join('<br>') + '</p>' : '') +
+      armaBagHtml(worn) +
       armaShelfHtml(worn) +
       armaActsHtml()
     );
@@ -5817,9 +5901,10 @@
   }
   /* 12-19 망령 「조작 편의성이랑 ui 개선도 미리미리」: 고르는 창을 거치지 않고 부위별 단추를 한 번 눌러 낀다. 못 끼는 것은 흐리게, 까닭은 단추 위 글로 */
   function armaShelfHtml(worn) {
-    var rest = armaAll().filter(function (e) {
-      return worn.indexOf(e) < 0;
-    });
+    var bag = armaBag(cur),
+      rest = armaAll().filter(function (e) {
+        return worn.indexOf(e) < 0 && bag.indexOf(e) < 0;
+      });
     if (!rest.length) return '';
     var groups = D4EArma.PARTS.concat(['']).map(function (p) {
       var es = rest.filter(function (e) {
@@ -5830,6 +5915,29 @@
         : '';
     });
     return '<div class="ar-shelf"><small class="hint">눌러서 끼기</small>' + groups.join('') + '</div>';
+  }
+  /* 가방 줄: 누르면 끼기, × 는 가방에서 꺼내기(가진 것에서 지움) */
+  function armaBagHtml(worn) {
+    var bag = armaBag(cur);
+    if (!bag.length) return '';
+    var chip = armaChipHtml(worn);
+    return (
+      '<div class="ar-bag"><small class="hint">가방 — 빼 둔 아르마 · 맵툴 토큰에도 실려 세션 중에 끼고 뺄 수 있어요</small><span>' +
+      bag
+        .map(function (e) {
+          return (
+            '<span class="ar-bagi">' +
+            chip(e) +
+            '<button class="mini ghost" data-arma-bagdel="' +
+            esc(e.id) +
+            '" title="가방에서 지우기" aria-label="' +
+            esc(e.n) +
+            ' 가방에서 지우기">×</button></span>'
+          );
+        })
+        .join('') +
+      '</span></div>'
+    );
   }
   function armaChipHtml(worn) {
     return function (e) {
@@ -5872,6 +5980,7 @@
       act = t.getAttribute('data-arma'),
       off = t.getAttribute('data-arma-off'),
       on = t.getAttribute('data-arma-on'),
+      bagDel = t.getAttribute('data-arma-bagdel'),
       el = t.getAttribute('data-el');
     if (act === 'add' || el) armaAside();
     if (act === 'add') armaPickOpen();
@@ -5879,6 +5988,7 @@
     else if (act === 'seed') D4EArma.importSeed(cur.set);
     else if (act === 'more' || act === 'less') armaSlotsBy(act === 'more' ? 1 : -1);
     else if (on) armaQuickWear(on);
+    else if (bagDel) armaBagDrop(bagDel);
     else if (off) armaTakeOff(off);
     else if (el) openDetail(db.byId[el]);
   }
@@ -5980,6 +6090,80 @@
         if (e.img && !/^data:/.test(e.img)) o.i = e.img;
         return o;
       })
+    };
+  }
+  /* 12-19 망령 「맵툴에 적용 되는지도 체크하고 맵툴 기능도」: 토큰의 ar4e — 맵툴(Lib:4E ar_do)이 끼고 뺄 때 읽는 규칙 · 수치.
+     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, pk 고르는 것, pi 고른 번호, on}], bag 가방 것의 파워 · 보정}
+     파워 · 패시브 단추 번호는 mt.js newPack 이 붙인다 */
+  function armaMtOf(ch) {
+    var worn = armaWorn(ch),
+      bag = armaBag(ch);
+    if (!worn.length && !bag.length) return undefined;
+    var list = worn
+      .map(function (e) {
+        return armaMtItem(ch, e, 1);
+      })
+      .concat(
+        bag.map(function (e) {
+          return armaMtItem(ch, e, 0);
+        })
+      );
+    return {
+      max: D4EArma.slotsFor(ch.level) + armaAdd(ch),
+      x: D4EArma.totalsOf(
+        list
+          .filter(function (it) {
+            return it.on;
+          })
+          .map(armaMtBonus)
+      ),
+      list: list,
+      bag: armaBagRun(ch, bag)
+    };
+  }
+  function armaMtItem(ch, e, on) {
+    var o = {
+      id: e.id,
+      n: e.n,
+      p: D4EArma.partOf(e),
+      s: D4EArma.costOf(e),
+      add: D4EArma.addOf(e),
+      ban: D4EArma.listOf(e, '착용 불가 부위'),
+      two: D4EArma.listOf(e, '부위 2개'),
+      lv: +((e.sp || {})['Level'] || 0),
+      t: armaShort(ch, e),
+      b: D4EArma.bonusesOf(e.r),
+      on: on
+    };
+    if (e.pick && e.pick.length) {
+      o.pk = e.pick.map(function (x) {
+        return { n: x.n, b: D4EArma.bonusesOf(x.r) };
+      });
+      o.pi = Math.min(+(((ch.eq || {}).armaPick || {})[e.id] || 0), e.pick.length - 1);
+    }
+    return o;
+  }
+  function armaMtBonus(it) {
+    return it.b.concat(it.pk ? it.pk[it.pi].b : []);
+  }
+  /* 가방의 아르마도 파워 · 패시브 · 상시 보정을 토큰에 실어 둔다(꺼 둔 채로): 가방 것까지 낀 셈으로 한 번 더 세어 그 아르마 몫만 가져온다 */
+  function armaBagRun(ch, bag) {
+    if (!bag.length) return { powers: [], pm: [], tr: [] };
+    var ids = bag.map(function (e) {
+        return e.id;
+      }),
+      eq = Object.assign({}, ch.eq, { arma: ((ch.eq || {}).arma || []).concat(ids) }),
+      ch2 = Object.assign({}, ch, { eq: eq, equip: equipIds(eq) }),
+      d = mtData(ch2, E.build(db, ch2), true),
+      mine = function (x) {
+        return ids.indexOf(x.ar) >= 0;
+      };
+    return {
+      powers: d.powers.filter(mine).map(function (p) {
+        return Object.assign(p, { off: 1 });
+      }),
+      pm: JSON.parse(d.props.pm4e).filter(mine),
+      tr: JSON.parse(d.props.tr4e).filter(mine)
     };
   }
   /* ── 조각 11_equip.js — 장비 ── */
@@ -6473,15 +6657,18 @@
   }
   var GROW = { '무기': 'main,mainM,impl', '갑옷': 'body,bodyM', '목': 'neck', '아르마': 'arma' };
   function syncEquip() {
-    var q = cur.eq || {},
-      ids = [];
+    cur.equip = equipIds(cur.eq || {});
+  }
+  /* 장비 칸(eq) → 찬 것 id 목록. 맵툴 내보내기가 가방의 아르마까지 낀 셈으로 한 번 더 셀 때도 쓴다 */
+  function equipIds(q) {
+    var ids = [];
     EQ_SLOTS.forEach(function (sl) {
       if (q[sl[0]]) ids.push(q[sl[0]]);
     });
     (q.other || []).concat(q.arma || []).forEach(function (id) {
       ids.push(id);
     });
-    cur.equip = ids;
+    return ids;
   }
   var FIGURE =
     '<svg viewBox="0 0 120 260" class="fig" aria-hidden="true"><g fill="currentColor" opacity=".16"><circle cx="60" cy="26" r="18"/><rect x="52" y="42" width="16" height="12" rx="4"/>' +

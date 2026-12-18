@@ -303,6 +303,8 @@
       }
     }
     if (a.pfx) w.pfx = a.pfx;
+    if (p.ar) w.ar = p.ar;
+    if (p.off) w.off = 1;
     if (a.fx && a.fx.length) {
       w.fx = a.fx;
       if (
@@ -337,11 +339,14 @@
   function newPack(d) {
     var pw = [],
       macros = [];
-    chosen(d).forEach(function (p, i) {
-      var x = newPower(p, i);
-      pw.push(x.data);
-      if (!/^패시브/.test(x.macro.label)) macros.push(x.macro);
-    });
+    chosen(d)
+      .concat(d.arma ? d.arma.bag.powers : [])
+      .forEach(function (p, i) {
+        var x = newPower(p, i);
+        pw.push(x.data);
+        if (!/^패시브/.test(x.macro.label) && !p.off) macros.push(x.macro);
+        if (p.ar) armaPw(d.arma, p.ar, i, x.macro);
+      });
     var sk = d.skills
       .slice()
       .sort(function (x, y) {
@@ -356,18 +361,23 @@
       ['기능', 'skill', 'blue', 'white', '기능 · 능력 판정'],
       ['상태', 'state', 'maroon', 'white', '피해 · 회복 · 치유 서지 · 내성 · 행동점 · 걸린 효과'],
       ['패시브', 'passive', 'gray25', 'white', '패시브 모음'],
+      ['아르마', 'arma', 'orange', 'black', '아르마 끼고 빼기 — 슬롯 · 부위 · 수치 · 단추가 같이 바뀌어요'],
       ['설정', 'cfg', 'gray', 'white', '수치 · 이름 · 연출 고치기']
-    ].forEach(function (b) {
-      macros.push({
-        label: b[0],
-        group: '0. 행동판',
-        color: b[2],
-        font: b[3],
-        sort: '',
-        command: '[h, macro("sheet@Lib:4E"): currentToken() + "|' + b[1] + '"]',
-        tip: b[4]
+    ]
+      .filter(function (b) {
+        return b[1] !== 'arma' || d.arma;
+      })
+      .forEach(function (b) {
+        macros.push({
+          label: b[0],
+          group: '0. 행동판',
+          color: b[2],
+          font: b[3],
+          sort: '',
+          command: '[h, macro("sheet@Lib:4E"): currentToken() + "|' + b[1] + '"]',
+          tip: b[4]
+        });
       });
-    });
     macros.push({
       label: '전투 현황판',
       group: '0. 행동판',
@@ -399,7 +409,44 @@
     props.pw4e = JSON.stringify(pw);
     props.pw_used = '[]';
     props.sk4e = JSON.stringify(sk);
+    if (d.arma) Object.assign(props, armaProps(d.arma, props));
     return { props: props, macros: macros };
+  }
+  /* 12-19 망령 「맵툴에서도 끼고 빼기」: 아르마 파워의 자리(pw4e 번호)와 단추 모양을 그 아르마 줄에 적어 둔다 — Lib:4E ar_do 가 끼면 단추를 만들고 빼면 지운다.
+     패시브(이름이 「패시브」로 시작)는 단추 없이 행동판 패시브 탭에만 */
+  function armaPw(arma, id, i, m) {
+    var it = arma.list.filter(function (x) {
+      return x.id === id;
+    })[0];
+    if (!it) return;
+    (it.pw = it.pw || []).push(i);
+    if (!/^패시브/.test(m.label)) (it.mk = it.mk || []).push({ i: i, l: m.label, g: m.group, c: m.color, f: m.font, s: m.sort, tip: m.tip });
+  }
+  /* 토큰 속성: ar4e(아르마 자료 — 줄마다 그 아르마의 상시 보정 pm · tr 도. pm4e/tr4e 에는 낀 것만, 가방 것은 끼면 ar_do 가 넣는다) · ar_hit/ar_dmg(내보낸 뒤 끼고 뺀 명중 · 피해 차이) · arma4e(오버레이 카드의 아르마 이름) */
+  function armaProps(arma, props) {
+    var pm = JSON.parse(props.pm4e || '[]').concat(arma.bag.pm),
+      tr = JSON.parse(props.tr4e || '[]').concat(arma.bag.tr);
+    arma.list.forEach(function (it) {
+      var mine = function (x) {
+        return x.ar === it.id;
+      };
+      it.pm = pm.filter(mine);
+      it.tr = tr.filter(mine);
+    });
+    return {
+      ar4e: JSON.stringify({ v: 1, max: arma.max, x: arma.x, list: arma.list }),
+      ar_hit: 0,
+      ar_dmg: 0,
+      arma4e: JSON.stringify(
+        arma.list
+          .filter(function (it) {
+            return it.on;
+          })
+          .map(function (it) {
+            return it.n;
+          })
+      )
+    };
   }
   function baseCmd(tok, label, cmd) {
     var re = new RegExp(
@@ -411,7 +458,7 @@
   }
   function chosen(d) {
     return d.powers.filter(function (p) {
-      return p.src === 'power' || want[p.src];
+      return p.src === 'power' || p.src === 'arma' || want[p.src];
     });
   }
   function allMacros(d) {
@@ -916,6 +963,23 @@
       im.src = src;
     });
   }
+  /* 내보내기 창의 아르마 한 줄: 낀 것 · 가방 수와 맵툴에서 끼고 빼는 곳 */
+  function armaNote(d) {
+    if (!d.arma) return '';
+    var on = d.arma.list.filter(function (it) {
+      return it.on;
+    }).length;
+    return (
+      '<p class="hint">아르마: 낀 것 ' +
+      on +
+      ' · 가방 ' +
+      (d.arma.list.length - on) +
+      (fmt() === 'new'
+        ? ' — 토큰에 같이 실려요. 맵툴 행동판의 「아르마」 탭에서 끼고 빼면 수치 · 단추가 같이 바뀌어요.'
+        : ' — 예전 꼴에는 낀 것의 단추만 들어가요(맵툴에서 끼고 빼기는 새 캠페인 꼴).') +
+      '</p>'
+    );
+  }
   function open() {
     if (!A() || !A().hasChar()) {
       alert('먼저 데이터를 불러오고 캐릭터를 골라 주세요.');
@@ -961,6 +1025,7 @@
         ? '토큰에는 자료와 한 줄 호출만 들어가요. Lib:4E 가 있는 새 캠페인에서만 돌아요. 몬스터 · 조우 내보내기도 이 선택을 따라요.'
         : '매크로 글이 토큰에 통째로 들어가는 예전 꼴이에요. 몬스터 · 조우 내보내기도 이 선택을 따라요.') +
       '</span></div>' +
+      armaNote(d) +
       '<div class="mtwant"><b>버튼으로 더 넣을 것</b>' +
       [
         ['item', '장비 파워', nItem],

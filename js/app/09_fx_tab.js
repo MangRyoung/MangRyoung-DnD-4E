@@ -191,7 +191,7 @@
             it.key.charAt(0) === 'i'
               ? [esp['Property'], esp['Critical'], esp['Special']].filter(Boolean).join(' ')
               : esp['Benefit'] || esp['Short Description'] || (el && el.body) || '',
-          mkp = MK.pas(el && el.n) || D4EArma.auto(el, 'pas'),
+          mkp = MK.pas(el && el.n) || (it.key.charAt(0) === 'i' ? D4EArma.auto(el, 'pas') : ''),
           sug = (SUG[id] = mkp ? mkp.split('\n') : src ? F.suggest({ Effect: src }, false) : []),
           pr = F.parse(have, false),
           same = have && sug.join('\n') === F.str(pr.ops, false);

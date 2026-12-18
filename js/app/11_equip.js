@@ -489,15 +489,18 @@
   }
   var GROW = { '무기': 'main,mainM,impl', '갑옷': 'body,bodyM', '목': 'neck', '아르마': 'arma' };
   function syncEquip() {
-    var q = cur.eq || {},
-      ids = [];
+    cur.equip = equipIds(cur.eq || {});
+  }
+  /* 장비 칸(eq) → 찬 것 id 목록. 맵툴 내보내기가 가방의 아르마까지 낀 셈으로 한 번 더 셀 때도 쓴다 */
+  function equipIds(q) {
+    var ids = [];
     EQ_SLOTS.forEach(function (sl) {
       if (q[sl[0]]) ids.push(q[sl[0]]);
     });
     (q.other || []).concat(q.arma || []).forEach(function (id) {
       ids.push(id);
     });
-    cur.equip = ids;
+    return ids;
   }
   var FIGURE =
     '<svg viewBox="0 0 120 260" class="fig" aria-hidden="true"><g fill="currentColor" opacity=".16"><circle cx="60" cy="26" r="18"/><rect x="52" y="42" width="16" height="12" rx="4"/>' +
