@@ -58,6 +58,17 @@ const H = require('./h');
   await f.fill('#sgName', '시험 PL'); await f.fill('#sgSecret', 'abc'); await f.click('#sgSave'); await p.waitForTimeout(1500);
   out.sign.push(await f.isVisible('#signBox'), await f.isVisible('#signBtn2'), await f.textContent('#syncState'), (await got()).length);
   await p.screenshot({ path: 'shots/' + tag + 'notes_sign.png' });
+  /* 12-18: 미리 띄워 둔 창 — ready 를 알리고, {d4n:'open'} 을 받을 때마다 새로 부르지 않고 그 화면을 편다 */
+  f = await frame('?warm=1', 'body.embed');
+  await p.waitForFunction(() => window.__got.some((x) => x.d4e === 'ready'), null, { timeout: 30000 });
+  const send = (q) => p.evaluate((q) => document.getElementById('fr').contentWindow.postMessage({ d4n: 'open', q }, location.origin), q);
+  await send('?enc=e_t'); await f.waitForSelector('#encName', { timeout: 30000 });
+  out.warm = [await f.inputValue('#encName')];
+  await send('?sheet=c_o&edit=1'); await f.waitForFunction(() => document.getElementById('chName').value && !document.getElementById('tab-edit').hidden, null, { timeout: 30000 });
+  out.warm.push(await f.inputValue('#chName'), await f.isVisible('#tab-mon'));
+  await send('?sheet=c_t'); await f.waitForSelector('#teamSheet .shead', { timeout: 30000 });
+  out.warm.push(await f.isVisible('#tab-edit'), (await p.evaluate(() => window.__got.filter((x) => x.d4e === 'opened').length)));
+  await p.screenshot({ path: 'shots/' + tag + 'notes_warm.png' });
   console.log(JSON.stringify(out, null, 1)); console.log('errors', t.errors);
   await t.close();
 })().catch((e) => { console.error(e); process.exit(1); });
