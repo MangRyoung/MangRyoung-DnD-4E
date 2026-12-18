@@ -255,6 +255,12 @@
     await window.D4EShare.put(out.id, doc, KIND);
     await refresh();
   }
+  /* 여럿을 한 번에(아르마 카드 들여오기): 다 올린 뒤 한 번만 다시 읽는다 */
+  async function putEls(els, set) {
+    var by = localStorage.getItem('d4e_me') || '';
+    for (var i = 0; i < els.length; i++) await window.D4EShare.put(els[i].id, { el: els[i], set: set || viewSet, by: by, at: Date.now() }, KIND);
+    await refresh();
+  }
   async function dropEl(id) {
     await window.D4EShare.del(id, KIND);
     await refresh();
@@ -1076,6 +1082,7 @@
     custom: custom,
     newId: newId,
     saveEl: saveEl,
+    putEls: putEls,
     dropEl: dropEl,
     isCommon: function (id) {
       return !!docs[id] && !docs[id].set;

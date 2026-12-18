@@ -398,6 +398,30 @@
     };
   }
 
+  /* ---------- 캠페인 카드 들여오기 (GM) ---------- */
+  /* 12-19 망령 「조작 편의성 · UI 개선도 미리미리」: 맵툴 캠페인(26.12.19 운명의 대투기장)의 아르마 카드 23장을 data/arma_arena.json 으로 옮겨 두고,
+     GM 이 한 번 눌러 그 세팅의 하우스룰로 넣는다. id 가 정해져 있어 다시 눌러도 이미 있는 것은 건너뛴다 */
+  var SEED = 'data/arma_arena.json';
+  async function seedList() {
+    var r = await fetch(SEED + '?v=' + Date.now());
+    if (!r.ok) throw new Error('카드 파일을 읽지 못했어요');
+    return (await r.json()).list || [];
+  }
+  async function importSeed(set) {
+    if (!A().canGM('하우스룰')) return;
+    try {
+      var fresh = (await seedList()).filter(function (e) {
+        return !D4EHouse.elOf(e.id);
+      });
+      if (!fresh.length) return A().status('대투기장 아르마 카드는 이미 다 들어와 있어요');
+      if (!confirm('대투기장 아르마 카드 ' + fresh.length + '장을 이 세팅에 넣을까요? 팀 모두에게 반영돼요.')) return;
+      await D4EHouse.putEls(fresh, set);
+      A().status('아르마 카드 ' + fresh.length + '장을 넣었어요');
+    } catch (err) {
+      alert('넣지 못했어요: ' + err.message);
+    }
+  }
+
   window.D4EArma = {
     PARTS: PARTS,
     is: is,
@@ -409,6 +433,7 @@
     problems: problems,
     line: line,
     powerKo: powerKo,
-    edit: edit
+    edit: edit,
+    importSeed: importSeed
   };
 })();

@@ -113,35 +113,88 @@
       '</small></div>'
     );
   }
+  /* 슬롯 칸: 찬 만큼 채운 네모 */
+  function armaPips(used, max) {
+    var a = [];
+    for (var i = 0; i < Math.max(used, max); i++) a.push('<i class="' + (i < used ? (i < max ? 'on' : 'over') : '') + '"></i>');
+    return '<span class="ar-pips" aria-hidden="true">' + a.join('') + '</span>';
+  }
   function armaPanelHtml() {
     var worn = armaWorn(cur),
       max = D4EArma.slotsFor(cur.level),
       used = D4EArma.usedOf(worn),
       bad = D4EArma.problems(worn, cur.level);
     return (
-      '<div class="ar-h"><b>아르마</b><span class="ar-n' +
+      '<div class="ar-h"><b>아르마</b>' +
+      armaPips(used, max) +
+      '<span class="ar-n' +
       (used > max ? ' bad' : '') +
       '">' +
       used +
       ' / ' +
       max +
       ' 슬롯</span><span class="hint">11레벨부터 5칸 · 같은 부위는 하나만</span></div><div class="ar-list">' +
-      (worn.length ? worn.map(armaCardHtml).join('') : '<p class="hint">아직 낀 아르마가 없어요.</p>') +
+      (worn.length ? worn.map(armaCardHtml).join('') : '<p class="hint">아직 낀 아르마가 없어요. 아래에서 눌러 끼워요.</p>') +
       '</div>' +
       (bad.length ? '<p class="hint bad">' + bad.map(esc).join('<br>') + '</p>' : '') +
-      '<div class="ar-acts"><button class="mini" data-arma="add">+ 아르마 끼기</button>' +
-      (isGM('house') ? '<button class="mini ghost" data-arma="new">새 아르마 만들기 (GM)</button>' : '') +
+      armaShelfHtml(worn) +
+      armaActsHtml()
+    );
+  }
+  /* 12-19 망령 「조작 편의성이랑 ui 개선도 미리미리」: 고르는 창을 거치지 않고 부위별 단추를 한 번 눌러 낀다. 못 끼는 것은 흐리게, 까닭은 단추 위 글로 */
+  function armaShelfHtml(worn) {
+    var rest = armaAll().filter(function (e) {
+      return worn.indexOf(e) < 0;
+    });
+    if (!rest.length) return '';
+    var groups = D4EArma.PARTS.concat(['']).map(function (p) {
+      var es = rest.filter(function (e) {
+        return D4EArma.partOf(e) === p || (!p && D4EArma.PARTS.indexOf(D4EArma.partOf(e)) < 0);
+      });
+      return es.length
+        ? '<div class="ar-g"><small>' + esc(p || '그 밖') + '</small><span>' + es.map(armaChipHtml(worn)).join('') + '</span></div>'
+        : '';
+    });
+    return '<div class="ar-shelf"><small class="hint">눌러서 끼기</small>' + groups.join('') + '</div>';
+  }
+  function armaChipHtml(worn) {
+    return function (e) {
+      var why = D4EArma.blocks(e, worn, cur.level);
+      var tip = why.length ? '못 껴요 — ' + why.join(' · ') : armaShort(cur, e) || D4EArma.line(e);
+      return (
+        '<button class="ar-chip' + (why.length ? ' no' : '') + '" data-arma-on="' + esc(e.id) + '" title="' + esc(tip) + '">' + esc(e.n) + '</button>'
+      );
+    };
+  }
+  function armaActsHtml() {
+    var gm = isGM('house');
+    return (
+      '<div class="ar-acts"><button class="mini ghost" data-arma="add">찾아서 보기 · 끼기</button>' +
+      (gm ? '<button class="mini ghost" data-arma="new">새 아르마 만들기 (GM)</button>' : '') +
+      (gm
+        ? '<button class="mini ghost" data-arma="seed" title="맵툴 캠페인의 아르마 카드 23장을 이 세팅에 넣어요">대투기장 카드 들여오기 (GM)</button>'
+        : '') +
       '</div>'
     );
+  }
+  /* 단추 하나로 끼기: 못 끼면 까닭만 알린다 */
+  function armaQuickWear(id) {
+    var e = db.byId[id],
+      why = e ? D4EArma.blocks(e, armaWorn(cur), cur.level) : ['없는 아르마예요'];
+    if (why.length) status('못 껴요 — ' + why.join(' · '));
+    else armaWear(id);
   }
   function armaPanelClick(ev) {
     var t = ev.target,
       act = t.getAttribute('data-arma'),
       off = t.getAttribute('data-arma-off'),
+      on = t.getAttribute('data-arma-on'),
       el = t.getAttribute('data-el');
     if (act === 'add' || el) armaAside();
     if (act === 'add') armaPickOpen();
     else if (act === 'new') D4EArma.edit();
+    else if (act === 'seed') D4EArma.importSeed(cur.set);
+    else if (on) armaQuickWear(on);
     else if (off) armaTakeOff(off);
     else if (el) openDetail(db.byId[el]);
   }

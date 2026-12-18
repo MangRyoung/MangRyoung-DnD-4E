@@ -311,7 +311,12 @@ body:not(.is-gm) button.gm{display:none}select.mini{padding:1px 6px;font-size:13
 .ar-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .ar-card b{cursor:pointer}.ar-card small{grid-column:1/-1;color:var(--sub);line-height:1.5}
 .ar-part{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:color-mix(in srgb,#9a6a2f 18%,var(--card));color:#9a6a2f;white-space:nowrap}
-.ar-acts{display:flex;flex-wrap:wrap;gap:6px}.mtin .arma{border:0;margin:0;padding:0;background:none}
+.ar-acts{display:flex;flex-wrap:wrap;gap:6px}
+.ar-pips{display:inline-flex;gap:3px}.ar-pips i{width:12px;height:12px;border-radius:3px;border:1.5px solid #9a6a2f}.ar-pips i.on{background:#9a6a2f}.ar-pips i.over{background:#b3412f;border-color:#b3412f}
+.ar-shelf{display:flex;flex-direction:column;gap:5px;margin:6px 0 10px;padding-top:8px;border-top:1px dashed var(--line)}
+.ar-g{display:grid;grid-template-columns:66px minmax(0,1fr);gap:4px;align-items:start}.ar-g>small{padding-top:5px;font-size:11px;color:var(--sub)}.ar-g>span{display:flex;flex-wrap:wrap;gap:4px}
+.ar-chip{border:1px solid color-mix(in srgb,#9a6a2f 45%,var(--line));background:var(--card);color:inherit;border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
+.ar-chip:hover{background:color-mix(in srgb,#9a6a2f 14%,var(--card))}.ar-chip.no{opacity:.45;cursor:not-allowed;text-decoration:line-through}.mtin .arma{border:0;margin:0;padding:0;background:none}
 .ar-ed .ar-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:4px}.ar-ed .ar-row input[type=number]{width:64px}.ar-ed .ar-row input[type=text]{flex:1 1 160px;width:auto}.ar-ed .ar-row select{width:auto}.ar-ed .ar-row textarea{flex:1 1 100%;min-height:48px}
 .pedb{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:#b08a3c;color:#fff;margin-left:6px}
 .pedform .tf.chg{box-shadow:inset 3px 0 0 #b08a3c}.pedform textarea{min-height:54px}

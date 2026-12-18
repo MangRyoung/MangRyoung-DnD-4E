@@ -96,6 +96,28 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.evaluate(() => D4EApp.onePage());
   await p.waitForTimeout(500);
   out.onePage = await p.evaluate(() => [...document.querySelectorAll('.op-gr')].map((x) => x.innerText.replace(/\s+/g, ' ')).filter((x) => /아르마/.test(x)));
+  /* 12-19 편의: 부위별 단추 한 번으로 끼기 · 못 끼는 것은 흐림 · 대투기장 카드 들여오기 */
+  await p.goto(base + '?sheet=c_o&edit=1');
+  await p.waitForFunction(() => document.querySelector('#sheet .gmain.arma'), null, { timeout: 60000 });
+  await p.waitForTimeout(400);
+  await open();
+  await p.click('#armaBox [data-arma-on="ID_HOUSE_ARMA_T1"]');
+  await p.waitForTimeout(400);
+  out.quick = await p.$$eval('#armaBox .ar-chip', (b) => b.map((x) => x.textContent + (x.classList.contains('no') ? ':no' : '')));
+  out.quickWorn = await p.$$eval('#armaBox .ar-card b', (b) => b.map((x) => x.textContent));
+  await p.click('#armaBox [data-arma-on="ID_HOUSE_ARMA_T4"]');
+  await p.waitForTimeout(300);
+  out.quickNo = [await p.textContent('#status'), await p.$$eval('#armaBox .ar-card b', (b) => b.length)];
+  await p.screenshot({ path: 'shots/' + tag + 'arma_shelf.png' });
+  await p.click('#armaBox [data-arma="seed"]');
+  await p.waitForFunction(() => Object.keys(window.__FAKE_DB.dnd4e_house).filter((k) => /ARENA/.test(k)).length === 23, null, { timeout: 30000 });
+  await p.waitForTimeout(800);
+  out.seed = await p.evaluate(() => [
+    Object.values(window.__FAKE_DB.dnd4e_house).filter((d) => /ARENA/.test(d.el.id))[0].set,
+    D4EApp.db().byType['Magic Item'].filter((e) => /ARENA/.test(e.id)).length,
+    document.querySelectorAll('#armaBox .ar-chip').length
+  ]);
+  await p.screenshot({ path: 'shots/' + tag + 'arma_seed.png' });
   /* 세션 노트의 아르마 목록에서 여는 창(?arma=…&embed=1) — 고치기 · 캠페인 세팅으로 새로 */
   await p.goto(base + '?arma=ID_HOUSE_ARMA_T2&embed=1');
   await p.waitForSelector('#armaEd #arN', { timeout: 60000 });
