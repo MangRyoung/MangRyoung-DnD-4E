@@ -759,6 +759,8 @@
       openSearch: openSearch,
       status: status,
       houseChanged: function () {
+        /* 12-19: 아르마 · 자작 물품의 파워 글을 고치면 아이템 파워 카드도 다시 만든다 */
+        ITEMPW = {};
         if (!$('tab-edit').hidden) renderEdit();
         status('룰 요소 ' + Object.keys(db.byId).length.toLocaleString() + '개 · 하우스룰 ' + D4EHouse.count() + '개');
       }

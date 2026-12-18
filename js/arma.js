@@ -1,0 +1,412 @@
+/* 아르마(Arma): 「운명의 대투기장」 캠페인의 장비 카드. 무기 · 갑옷 · 목 칸과 따로, 아르마 슬롯에 낀다.
+ * 아르마 하나 = 하우스룰 요소 하나(kind dnd4e_house, id ID_HOUSE_ARMA_…) — t 'Magic Item' · sp['Magic Item Type'] 'Arma'.
+ *   그래서 늘 켜진 효과(Property · Special)는 패시브에, 파워(Power 글)는 파워 카드 · 맵툴 단추에 그대로 들어간다.
+ *   수치는 규칙(r 의 statadd), 착용 때 하나 고르는 수치는 pick = [{n, r}] (고른 번호는 캐릭터의 eq.armaPick[id]).
+ * 여기에는 착용 규칙(슬롯 · 부위 · 조건)과 GM 이 쓰는 만들기 · 고치기 창만 둔다. 장비 탭 · 시트의 아르마 칸은 js/app/11_arma.js. */
+(function () {
+  'use strict';
+  var $ = D4EUtil.$,
+    esc = D4EUtil.esc;
+  var A = function () {
+    return window.D4EApp;
+  };
+  /* 12-19 망령 「아르마」: 영웅 티어 4개 · 정점 티어 5개, 보통 1개 = 슬롯 1. 「부위」가 같은 것끼리는 같이 못 낀다. 장비 조건이 붙은 것도 있다 */
+  var PARTS = ['주 방어구', '보조 방어구', '공격성', '기동', '장식품'];
+  var STATS = [
+    ['AC', 'AC'],
+    ['Fortitude Defense', '체질'],
+    ['Reflex Defense', '반사'],
+    ['Will Defense', '의지'],
+    ['Speed', '이동력'],
+    ['Hit Points', '최대 HP'],
+    ['Healing Surges', '원기 횟수'],
+    ['Initiative', '우선권'],
+    ['attack rolls', '명중'],
+    ['damage rolls', '피해']
+  ];
+  var USES = [
+    ['Encounter', '조우'],
+    ['Daily', '일일'],
+    ['At-Will', '무한']
+  ];
+  var ACTS = [
+    ['Minor Action', '간략'],
+    ['Standard Action', '표준'],
+    ['Move Action', '이동'],
+    ['Free Action', '자유'],
+    ['Immediate Interrupt', '즉각 간섭'],
+    ['Immediate Reaction', '즉각 대응'],
+    ['No Action', '행동 없음']
+  ];
+  /* 「+1 아르마 보너스」는 4판 보너스 종류 하나 — 같은 수치에 둘이면 큰 것만 */
+  var BONUS = 'Arma';
+
+  /* ---------- 착용 규칙 ---------- */
+  function is(e) {
+    return !!(e && e.t === 'Magic Item' && e.sp && e.sp['Magic Item Type'] === 'Arma');
+  }
+  function partOf(e) {
+    var p = String((e.sp || {})['부위'] || '').trim();
+    return p === '없음' ? '' : p;
+  }
+  function costOf(e) {
+    var s = String((e.sp || {})['슬롯'] || '').trim();
+    return s === '' ? 1 : Math.max(0, +s || 0);
+  }
+  function listOf(e, key) {
+    return String((e.sp || {})[key] || '')
+      .split(/[,·]/)
+      .map(function (x) {
+        return x.trim();
+      })
+      .filter(Boolean);
+  }
+  function slotsFor(level) {
+    return +level >= 11 ? 5 : 4;
+  }
+  function usedOf(worn) {
+    return worn.reduce(function (a, e) {
+      return a + costOf(e);
+    }, 0);
+  }
+  /* 같은 부위는 하나만 — 「부위 2개」 칸에 그 부위를 적은 아르마(결전의 종: 공격성)를 끼고 있으면 둘까지 */
+  function partBlock(e, worn) {
+    var p = partOf(e);
+    if (!p) return '';
+    var same = worn.filter(function (w) {
+        return partOf(w) === p;
+      }),
+      two = worn.concat([e]).some(function (w) {
+        return listOf(w, '부위 2개').indexOf(p) >= 0;
+      });
+    if (same.length < (two ? 2 : 1)) return '';
+    return '「' + p + '」 부위는 ' + same.map(nameOf).join(' · ') + '(으)로 찼어요';
+  }
+  /* 「착용 불가 부위」: 열정의 토템은 주 방어구와, 결전의 종은 보조 방어구와 같이 못 낀다 (어느 쪽에 적혀 있어도) */
+  function banBlock(e, worn) {
+    var p = partOf(e);
+    var hit = worn.filter(function (w) {
+      return listOf(e, '착용 불가 부위').indexOf(partOf(w)) >= 0 || (p && listOf(w, '착용 불가 부위').indexOf(p) >= 0);
+    });
+    return hit.length ? hit.map(nameOf).join(' · ') + '와(과) 같이 못 껴요' : '';
+  }
+  /* 이 아르마를 지금 낄 수 없는 까닭들. worn = 이미 낀 아르마(이것은 빼고) */
+  function blocks(e, worn, level) {
+    var out = [],
+      lv = +((e.sp || {})['Level'] || 0),
+      max = slotsFor(level),
+      used = usedOf(worn);
+    if (lv > +level) out.push(lv + '레벨부터 낄 수 있어요');
+    if (used + costOf(e) > max) out.push('슬롯이 모자라요 (' + used + ' / ' + max + ', 이것 ' + costOf(e) + ')');
+    [partBlock(e, worn), banBlock(e, worn)].forEach(function (x) {
+      if (x) out.push(x);
+    });
+    return out;
+  }
+  /* 낀 것 전체를 다시 볼 때(레벨이 내려갔거나 결전의 종을 뺐을 때): 하나씩 나머지와 맞춰 본다 */
+  function problems(worn, level) {
+    var out = [];
+    worn.forEach(function (e, i) {
+      var before = worn.slice(0, i);
+      blocks(e, before, level).forEach(function (x) {
+        out.push(nameOf(e) + ': ' + x);
+      });
+    });
+    return out;
+  }
+  function nameOf(e) {
+    return e ? e.n : '';
+  }
+  /* 목록 한 줄: 부위 · 슬롯 · 조건 */
+  function line(e) {
+    var a = [partOf(e) || '부위 없음'];
+    if (costOf(e) !== 1) a.push('슬롯 ' + costOf(e));
+    if ((e.sp || {})['장비 조건']) a.push('조건: ' + e.sp['장비 조건']);
+    return a.join(' · ');
+  }
+
+  /* ---------- 파워 글 ↔ 칸 ---------- */
+  /* 아이템 파워 글 꼴(「Power (Encounter): Minor Action. 효과 글」)로 적어 두면 파워 카드 · 맵툴 단추가 그대로 읽는다(js/app/07_power_card.js itemPowersOf) */
+  function powerText(rows) {
+    return rows
+      .filter(function (p) {
+        return p.text.trim();
+      })
+      .map(function (p) {
+        return 'Power (' + p.use + '): ' + p.act + '. ' + p.text.trim();
+      })
+      .join('\n');
+  }
+  /* 한 줄 보기: 「Power (Encounter): Minor Action. 3칸 순보」 → 「조우 · 간략 — 3칸 순보」 */
+  function powerKo(text) {
+    var ko = function (list, v) {
+      var m = list.filter(function (x) {
+        return x[0] === v;
+      })[0];
+      return m ? m[1] : v;
+    };
+    return powerRows(text)
+      .map(function (p) {
+        return ko(USES, p.use) + ' · ' + ko(ACTS, p.act) + ' — ' + p.text;
+      })
+      .join(' / ');
+  }
+  function powerRows(text) {
+    return String(text || '')
+      .split(/\n(?=Power \()/)
+      .filter(function (x) {
+        return x.trim();
+      })
+      .map(function (x) {
+        var m = /^Power \(([^)]*)\):\s*([A-Za-z ]+?)\.\s*([\s\S]*)$/.exec(x.trim());
+        return m ? { use: m[1], act: m[2], text: m[3] } : { use: 'Encounter', act: 'Minor Action', text: x.trim() };
+      });
+  }
+
+  /* ---------- GM 의 만들기 · 고치기 창 ---------- */
+  function blank() {
+    return { id: '', n: '', t: 'Magic Item', src: ['아르마'], sp: { 'Magic Item Type': 'Arma', '부위': '', '슬롯': '1' }, r: [], pick: [], fl: '' };
+  }
+  function opts(list, val) {
+    return list
+      .map(function (o) {
+        return '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      })
+      .join('');
+  }
+  function statRow(rule, named) {
+    var a = (rule && rule[1]) || {};
+    return (
+      '<div class="ar-row" data-ar="' +
+      (named ? 'pick' : 'stat') +
+      '">' +
+      (named ? '<input type="text" data-k="n" placeholder="고를 때 이름" value="' + esc(named === true ? '' : named) + '">' : '') +
+      '<select data-k="name">' +
+      opts(STATS, a.name) +
+      '</select><input type="number" data-k="value" value="' +
+      esc(a.value || '1') +
+      '"><select data-k="type">' +
+      opts(
+        [
+          [BONUS, '아르마 보너스'],
+          ['', '종류 없음']
+        ],
+        a.type == null ? BONUS : a.type
+      ) +
+      '</select>' +
+      (named
+        ? ''
+        : '<input type="text" data-k="condition" placeholder="조건(있으면) — 예: HP가 가득 찬 적" value="' + esc(a.condition || '') + '">') +
+      '<button class="mini ghost" data-ar-del>×</button></div>'
+    );
+  }
+  function powerRow(p) {
+    p = p || { use: 'Encounter', act: 'Minor Action', text: '' };
+    return (
+      '<div class="ar-row" data-ar="pw"><select data-k="use">' +
+      opts(USES, p.use) +
+      '</select><select data-k="act">' +
+      opts(ACTS, p.act) +
+      '</select><textarea data-k="text" placeholder="효과 — 예: 3칸 순보합니다.">' +
+      esc(p.text) +
+      '</textarea><button class="mini ghost" data-ar-del>×</button></div>'
+    );
+  }
+  function field(label, html, hint) {
+    return '<label>' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label>' + html;
+  }
+  function text(id, v, ph) {
+    return '<input type="text" id="' + id + '" value="' + esc(v || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
+  }
+  function area(id, v, ph) {
+    return '<textarea id="' + id + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>' + esc(v || '') + '</textarea>';
+  }
+  function formHtml(el, common) {
+    var sp = el.sp || {};
+    return (
+      '<div class="mtin ar-ed"><button class="mtx" data-ar-x>×</button><h3>' +
+      (el.id ? '아르마 고치기' : '새 아르마') +
+      '</h3><div class="form">' +
+      '<label><input type="checkbox" id="arAll"' +
+      (common ? ' checked' : '') +
+      '> 모든 세팅에 공통 <span class="hint">(끄면 지금 세팅에서만)</span></label>' +
+      field('이름', text('arN', el.n)) +
+      field(
+        '부위',
+        text('arP', sp['부위'], '비우면 부위 없음') +
+          '<datalist id="arParts">' +
+          opts(
+            PARTS.map(function (p) {
+              return [p, p];
+            })
+          ) +
+          '</datalist>',
+        PARTS.join(' · ')
+      ) +
+      field('슬롯', '<input type="number" id="arS" min="0" value="' + esc(sp['슬롯'] == null ? '1' : sp['슬롯']) + '">') +
+      field('같이 못 끼는 부위', text('arBan', sp['착용 불가 부위'], '예: 주 방어구'), '쉼표로 여럿') +
+      field('둘까지 낄 수 있게 하는 부위', text('arTwo', sp['부위 2개'], '예: 공격성 (결전의 종)')) +
+      field('장비 조건', text('arC', sp['장비 조건'], '글로 — GM 이 보고 판단'), '레벨 조건은 아래 칸') +
+      field('최소 레벨', '<input type="number" id="arL" min="0" value="' + esc(sp['Level'] || '') + '">') +
+      field(
+        '수치',
+        '<div id="arStats">' + statRows(el.r) + '</div><button class="mini ghost" data-ar-add="stat">+ 수치</button>',
+        '시트에 바로 더해져요'
+      ) +
+      field(
+        '착용 때 하나 고르기',
+        '<div id="arPicks">' + pickRows(el.pick) + '</div><button class="mini ghost" data-ar-add="pick">+ 고를 것</button>',
+        '예: 강철 흉갑 「체질 or 반사 +2」'
+      ) +
+      field('늘 켜진 효과', area('arProp', sp['Property'], '예: 저항 2(무기 공격)'), '패시브 칸에 나와요') +
+      field(
+        '파워',
+        '<div id="arPws">' + powerRows(sp['Power']).map(powerRow).join('') + '</div><button class="mini ghost" data-ar-add="pw">+ 파워</button>',
+        '파워 카드 · 맵툴 단추가 돼요'
+      ) +
+      field('그 밖의 효과', area('arSpec', sp['Special'])) +
+      field('설명', area('arFl', el.fl, '맛글')) +
+      '</div><div class="pick"><button data-ar-save>저장</button>' +
+      (el.id ? '<button class="ghost" data-ar-drop>지우기</button>' : '') +
+      '<span class="hint" id="arMsg"></span></div></div>'
+    );
+  }
+  function statRows(r) {
+    return (r || [])
+      .filter(function (x) {
+        return x[0] === 'statadd';
+      })
+      .map(function (x) {
+        return statRow(x, false);
+      })
+      .join('');
+  }
+  function pickRows(pick) {
+    return (pick || [])
+      .map(function (o) {
+        return statRow((o.r || [])[0], o.n || true);
+      })
+      .join('');
+  }
+  function rowVal(row, k) {
+    var i = row.querySelector('[data-k="' + k + '"]');
+    return i ? i.value.trim() : '';
+  }
+  function statOf(row) {
+    var a = { name: rowVal(row, 'name'), value: rowVal(row, 'value') || '0', type: rowVal(row, 'type') };
+    var c = rowVal(row, 'condition');
+    if (c) a.condition = c;
+    return ['statadd', a];
+  }
+  function statLabel(a) {
+    var s = STATS.filter(function (x) {
+      return x[0] === a.name;
+    })[0];
+    return (s ? s[1] : a.name) + ' ' + (+a.value > 0 ? '+' : '') + a.value;
+  }
+  function rowsOf(box, kind) {
+    return [].slice.call(box.querySelectorAll('[data-ar="' + kind + '"]'));
+  }
+  function setSp(sp, key, v) {
+    if (v) sp[key] = v;
+    else delete sp[key];
+  }
+  function collect(box, el) {
+    var out = JSON.parse(JSON.stringify(el)),
+      sp = out.sp;
+    out.n = $('arN').value.trim();
+    setSp(sp, '부위', $('arP').value.trim());
+    sp['슬롯'] = String(Math.max(0, +$('arS').value || 0));
+    setSp(sp, '착용 불가 부위', $('arBan').value.trim());
+    setSp(sp, '부위 2개', $('arTwo').value.trim());
+    setSp(sp, '장비 조건', $('arC').value.trim());
+    setSp(sp, 'Level', +$('arL').value > 0 ? String(+$('arL').value) : '');
+    setSp(sp, 'Property', $('arProp').value.trim());
+    setSp(sp, 'Special', $('arSpec').value.trim());
+    setSp(sp, 'Power', powerText(rowsOf(box, 'pw').map(powerOf)));
+    out.fl = $('arFl').value.trim();
+    out.r = (el.r || []).filter(function (x) {
+      return x[0] !== 'statadd';
+    });
+    out.r = rowsOf(box, 'stat').map(statOf).concat(out.r);
+    out.pick = rowsOf(box, 'pick').map(function (row) {
+      var r = statOf(row);
+      return { n: rowVal(row, 'n') || statLabel(r[1]), r: [r] };
+    });
+    return out;
+  }
+  function powerOf(row) {
+    return { use: rowVal(row, 'use'), act: rowVal(row, 'act'), text: rowVal(row, 'text') };
+  }
+  function addRow(box, kind) {
+    var host = { stat: 'arStats', pick: 'arPicks', pw: 'arPws' }[kind],
+      html = kind === 'pw' ? powerRow() : statRow(null, kind === 'pick');
+    $(host).insertAdjacentHTML('beforeend', html);
+  }
+  async function save(box, el) {
+    if (!A().canGM('하우스룰')) return;
+    var out = collect(box, el);
+    if (!out.n) {
+      $('arMsg').textContent = '이름을 적어 주세요.';
+      return;
+    }
+    if (!out.id) out.id = D4EHouse.newId('ARMA');
+    try {
+      await D4EHouse.saveEl(out, $('arAll').checked);
+      box.style.display = 'none';
+      A().status('아르마 「' + out.n + '」를 저장했어요');
+    } catch (err) {
+      $('arMsg').textContent = '저장하지 못했어요: ' + err.message;
+    }
+  }
+  async function drop(box, el) {
+    if (!A().canGM('하우스룰')) return;
+    if (!confirm('아르마 「' + el.n + '」를 지울까요? 낀 캐릭터에게서도 빠져요.')) return;
+    try {
+      await D4EHouse.dropEl(el.id);
+      box.style.display = 'none';
+    } catch (err) {
+      $('arMsg').textContent = '지우지 못했어요: ' + err.message;
+    }
+  }
+  function onClick(ev, box, el) {
+    var t = ev.target;
+    if (t === box || t.hasAttribute('data-ar-x')) box.style.display = 'none';
+    else if (t.hasAttribute('data-ar-del')) t.parentNode.remove();
+    else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'));
+    else if (t.hasAttribute('data-ar-save')) save(box, el);
+    else if (t.hasAttribute('data-ar-drop')) drop(box, el);
+  }
+  /* el 이 없으면 새 아르마. GM(하우스룰 권한)만 연다 */
+  function edit(el) {
+    if (!A().canGM('하우스룰')) return;
+    el = el ? JSON.parse(JSON.stringify(el)) : blank();
+    var box = $('armaEd');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'armaEd';
+      box.className = 'mtbox';
+      document.body.appendChild(box);
+    }
+    box.innerHTML = formHtml(el, el.id ? D4EHouse.isCommon(el.id) : false);
+    $('arP').setAttribute('list', 'arParts');
+    box.style.display = 'flex';
+    box.onclick = function (ev) {
+      onClick(ev, box, el);
+    };
+  }
+
+  window.D4EArma = {
+    PARTS: PARTS,
+    is: is,
+    partOf: partOf,
+    costOf: costOf,
+    slotsFor: slotsFor,
+    usedOf: usedOf,
+    blocks: blocks,
+    problems: problems,
+    line: line,
+    powerKo: powerKo,
+    edit: edit
+  };
+})();

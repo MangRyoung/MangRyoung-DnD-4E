@@ -174,9 +174,15 @@
     };
     var used = {},
       grow = function (lab, keys) {
-        var es = keys
-          .map(function (k) {
-            return db.byId[q[k]];
+        var es = [].concat
+          .apply(
+            [],
+            keys.map(function (k) {
+              return [].concat(q[k] || []);
+            })
+          )
+          .map(function (id) {
+            return db.byId[id];
           })
           .filter(Boolean);
         if (!es.length) return '';
@@ -211,7 +217,8 @@
       grow('발', ['feet']) +
       grow('반지', ['ring1']) +
       grow('반지', ['ring2']) +
-      grow('문신', ['tattoo']);
+      grow('문신', ['tattoo']) +
+      grow('아르마', ['arma']);
     var gear = (r.worn || [])
         .filter(function (e) {
           return !used[e.id];

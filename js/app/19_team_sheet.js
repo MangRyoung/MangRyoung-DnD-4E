@@ -106,10 +106,10 @@
         st: d.st || [],
         pg: d.pg || {},
         bio: d.bio || {},
-        set: d.set || ''
+        set: d.set || '',
+        eq: d.eq || {}
       },
       r = E.build(db, ch);
-    ch.eq = d.eq || {};
     return { ch: ch, r: r };
   }
   /* 이 시트를 고칠 수 있는 사람: 주인 · GM (주인이 안 적힌 옛 시트는 누구나) */

@@ -227,7 +227,8 @@
         b.className = 'mini';
         b.textContent = '고치기';
         b.onclick = function () {
-          edit(JSON.parse(JSON.stringify(d.el)), false, d.set ? false : true);
+          if (window.D4EArma && D4EArma.is(d.el)) D4EArma.edit(d.el);
+          else edit(JSON.parse(JSON.stringify(d.el)), false, d.set ? false : true);
         };
         row.appendChild(b);
       }
@@ -238,8 +239,7 @@
         if (!A().canGM('하우스룰')) return;
         if (!confirm('「' + e.n + '」: ' + x.textContent + ' 할까요? 팀 모두에게 반영돼요.')) return;
         try {
-          await window.D4EShare.del(id, KIND);
-          await refresh();
+          await dropEl(id);
         } catch (err) {
           alert('하지 못했어요: ' + err.message);
         }
@@ -247,6 +247,17 @@
       row.appendChild(x);
       box.appendChild(row);
     });
+  }
+  /* 요소 하나를 하우스룰 문서로 저장하고 다시 읽는다. common = 모든 세팅 공통(아니면 지금 보는 세팅에서만) */
+  async function saveEl(out, common) {
+    var doc = { el: out, by: localStorage.getItem('d4e_me') || '', at: Date.now() };
+    if (!common) doc.set = viewSet;
+    await window.D4EShare.put(out.id, doc, KIND);
+    await refresh();
+  }
+  async function dropEl(id) {
+    await window.D4EShare.del(id, KIND);
+    await refresh();
   }
   async function refresh() {
     var app = A();
@@ -889,10 +900,7 @@
       if (!out) return;
       if (!out.id) out.id = newId(out.t);
       try {
-        var doc = { el: out, by: localStorage.getItem('d4e_me') || '', at: Date.now() };
-        if (!$('hfAll').checked) doc.set = viewSet;
-        await window.D4EShare.put(out.id, doc, KIND);
-        await refresh();
+        await saveEl(out, $('hfAll').checked);
         edit(JSON.parse(JSON.stringify(out)), false, $('hfAll').checked);
         $('hfCard').innerHTML = app.card(out);
         app.status('하우스룰을 저장했어요 (' + new Date().toLocaleTimeString() + ')');
@@ -975,6 +983,9 @@
     $('hNew').onclick = function () {
       edit(blank(), true);
     };
+    $('hNewArma').onclick = function () {
+      D4EArma.edit();
+    };
     $('hRefresh').onclick = refresh;
     $('hFrom').onclick = function () {
       pickExisting(null);
@@ -1024,12 +1035,12 @@
     }
   }
 
-  /* 홈브류: 새로 만든 요소(ID_HOUSE_…) 가운데 지금 세팅에서 쓰는 것. 만들기의 「홈브류」 탭에서 PL 이 고른다 */
+  /* 홈브류: 새로 만든 요소(ID_HOUSE_…) 가운데 지금 세팅에서 쓰는 것. 만들기의 「홈브류」 탭에서 PL 이 고른다(아르마 ID_HOUSE_ARMA_… 는 장비 탭에서 끼므로 뺀다) */
   function custom(db) {
     return Object.keys(docs)
       .filter(function (id) {
         var d = docs[id];
-        return d.el && /^ID_HOUSE_/.test(id) && !d.off && (!d.set || d.set === appliedSet) && db.byId[id];
+        return d.el && /^ID_HOUSE_/.test(id) && !/^ID_HOUSE_ARMA_/.test(id) && !d.off && (!d.set || d.set === appliedSet) && db.byId[id];
       })
       .map(function (id) {
         return db.byId[id];
@@ -1063,6 +1074,12 @@
   }
   window.D4EHouse = {
     custom: custom,
+    newId: newId,
+    saveEl: saveEl,
+    dropEl: dropEl,
+    isCommon: function (id) {
+      return !!docs[id] && !docs[id].set;
+    },
     newEl: newEl,
     editEl: editEl,
     CFG: CFG,

@@ -186,6 +186,7 @@
     );
   }
   function eqLine(e) {
+    if (D4EArma.is(e)) return D4EArma.line(e);
     var sp = e.sp || {},
       a = [];
     if (e.t === 'Weapon') {
@@ -351,7 +352,7 @@
     });
     skey = 'other';
     (r.worn || []).forEach(function (e) {
-      if (!used[e.id]) tile('etc', '소지품', e.t === 'Magic Item' ? null : e, e.t === 'Magic Item' ? e : null);
+      if (!used[e.id] && !D4EArma.is(e)) tile('etc', '소지품', e.t === 'Magic Item' ? null : e, e.t === 'Magic Item' ? e : null);
     });
     var gold = '';
     if (st.gold) {
@@ -376,7 +377,15 @@
       ch === cur
         ? '<div class="gadd"><button class="mini ghost" data-gadd="off,offM">방패 · 보조 손</button><button class="mini ghost" data-gadd="head">머리</button><button class="mini ghost" data-gadd="arms">팔</button><button class="mini ghost" data-gadd="hands">손</button><button class="mini ghost" data-gadd="waist">허리</button><button class="mini ghost" data-gadd="feet">발</button><button class="mini ghost" data-gadd="ring1">반지 1</button><button class="mini ghost" data-gadd="ring2">반지 2</button><button class="mini ghost" data-gadd="tattoo">문신</button><button class="mini" data-gadd="other">+ 그 밖의 물품</button></div>'
         : '';
-    return '<div class="gmains">' + mains + '</div>' + (tiles.length ? '<div class="gtiles">' + tiles.join('') + '</div>' : '') + addBar + gold;
+    return (
+      '<div class="gmains">' +
+      mains +
+      armaGearHtml(ch) +
+      '</div>' +
+      (tiles.length ? '<div class="gtiles">' + tiles.join('') + '</div>' : '') +
+      addBar +
+      gold
+    );
   }
   /* 시트의 장비 칸에서 바로 고르기: keys = 'body,bodyM' 처럼 그 줄에 딸린 자리들 */
   function gearPick(keys) {
@@ -385,6 +394,10 @@
     EQ_SLOTS.forEach(function (sl) {
       byKey[sl[0]] = sl;
     });
+    if (keys === 'arma') {
+      armaManage();
+      return;
+    }
     if (keys === 'other') {
       openSearch(
         '그 밖의 물품 더하기',
@@ -400,9 +413,7 @@
             }
           ];
         },
-        eqList(function (e) {
-          return e.t === 'Gear' || (e.t === 'Magic Item' && !slotOf(e) && !/^(Armor|Weapon)$/.test(mit(e)) && !IMPL.test(mit(e)));
-        })
+        eqList(isOtherItem)
       );
       return;
     }
@@ -476,14 +487,14 @@
       }
     };
   }
-  var GROW = { '무기': 'main,mainM,impl', '갑옷': 'body,bodyM', '목': 'neck' };
+  var GROW = { '무기': 'main,mainM,impl', '갑옷': 'body,bodyM', '목': 'neck', '아르마': 'arma' };
   function syncEquip() {
     var q = cur.eq || {},
       ids = [];
     EQ_SLOTS.forEach(function (sl) {
       if (q[sl[0]]) ids.push(q[sl[0]]);
     });
-    (q.other || []).forEach(function (id) {
+    (q.other || []).concat(q.arma || []).forEach(function (id) {
       ids.push(id);
     });
     cur.equip = ids;
@@ -620,9 +631,7 @@
             }
           ];
         },
-        eqList(function (e) {
-          return e.t === 'Gear' || (e.t === 'Magic Item' && !slotOf(e) && !/^(Armor|Weapon)$/.test(mit(e)) && !IMPL.test(mit(e)));
-        })
+        eqList(isOtherItem)
       );
     };
     colR.appendChild(o);
@@ -630,6 +639,11 @@
     doll.appendChild(mid);
     doll.appendChild(colR);
     box.appendChild(doll);
+    if (armaShown(cur)) box.appendChild(armaPanel());
+  }
+  /* 「그 밖의 물품」에 고를 것: 일반 장비 · 자리 없는 마법 물품(아르마는 따로 낀다) */
+  function isOtherItem(e) {
+    return e.t === 'Gear' || (e.t === 'Magic Item' && !slotOf(e) && !/^(Armor|Weapon|Arma)$/.test(mit(e)) && !IMPL.test(mit(e)));
   }
   function eqList(pred) {
     var out = [];

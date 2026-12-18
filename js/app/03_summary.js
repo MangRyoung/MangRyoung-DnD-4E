@@ -86,6 +86,7 @@
       role: ((ownedOf(r, 'Class')[0] || {}).sp || {})['Role'] || '',
       path: one('Paragon Path'),
       epic: one('Epic Destiny'),
+      arma: armaSum(ch),
       ko: summaryKo(ch, r)
     };
   }

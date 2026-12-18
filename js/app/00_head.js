@@ -37,7 +37,8 @@
     'Familiar': '패밀리어',
     'Companion': '동료',
     'Domain': '권역',
-    'Skill Specialization': '기술 특화'
+    'Skill Specialization': '기술 특화',
+    'Arma': '아르마'
   };
   var AB_KO = { Strength: '근력', Constitution: '건강', Dexterity: '민첩', Intelligence: '지능', Wisdom: '지혜', Charisma: '매력' };
   var typeKo = function (t) {

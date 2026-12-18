@@ -1,0 +1,105 @@
+/* 아르마(12-19): 시트의 아르마 줄 → 끼기 · 빼기 · 부위 막기 · 착용 때 고르기 · 수치 반영 · GM 새 아르마. node test/ui/arma.js [m] */
+const H = require('./h');
+const arma = (id, n, sp, r, extra) => ({ el: Object.assign({ id, n, t: 'Magic Item', src: ['아르마'], sp: Object.assign({ 'Magic Item Type': 'Arma', '슬롯': '1' }, sp), r: r || [] }, extra || {}), by: '시험', at: 1 });
+const add = (name, value, type) => ['statadd', { name, value: String(value), type: type == null ? 'Arma' : type }];
+(async () => {
+  const mobile = process.argv[2] === 'm';
+  const t = await H.start(mobile ? { viewport: { width: 390, height: 844 }, touch: true } : {});
+  const p = t.page, tag = mobile ? 'm_' : 'd_', out = {};
+  const base = p.url();
+  const doc = { name: '아르마 시험', level: 6, owner: '시험', ownerHash: '', team: '', priv: false, choices: {}, abilities: { Strength: 16, Constitution: 14, Dexterity: 14, Intelligence: 10, Wisdom: 12, Charisma: 10 }, sum: {}, set: 'set_bidan' };
+  const house = {
+    ID_HOUSE_ARMA_T1: arma('ID_HOUSE_ARMA_T1', '세그만타타', { '부위': '주 방어구', 'Property': '저항 2(무기 공격)' }, [add('AC', 1), add('Reflex Defense', 1)]),
+    ID_HOUSE_ARMA_T2: arma('ID_HOUSE_ARMA_T2', '강철 흉갑', { '부위': '주 방어구' }, [add('AC', 2), add('Speed', -1, '')], { pick: [{ n: '체질 +2', r: [add('Fortitude Defense', 2)] }, { n: '반사 +2', r: [add('Reflex Defense', 2)] }] }),
+    ID_HOUSE_ARMA_T3: arma('ID_HOUSE_ARMA_T3', '속보의 신발', { '부위': '기동', 'Power': 'Power (Encounter): Minor Action. 3칸 순보합니다.' }, [add('Speed', 1, '')]),
+    ID_HOUSE_ARMA_T4: arma('ID_HOUSE_ARMA_T4', '열정의 토템', { '부위': '공격성', '착용 불가 부위': '주 방어구' }, [add('damage rolls', 4)])
+  };
+  await p.context().addInitScript((d) => {
+    window.__FAKE_DB = { dnd4e_char: { c_o: d.doc }, dnd4e_house: d.house };
+  }, { doc, house });
+  p.on('dialog', (d) => d.accept().catch(() => {}));
+  await p.goto(base + '?sheet=c_o&edit=1');
+  await p.waitForFunction(() => document.getElementById('chName') && document.getElementById('chName').value && document.querySelector('#sheet [data-why="ac"]'), null, { timeout: 60000 });
+  await p.waitForTimeout(500);
+  /* 맵툴 내보내기 값으로 본다(이 시험 캐릭터는 종족이 없어 시트의 이동 칸이 비어 있다) */
+  const stats = () =>
+    p.evaluate(() => {
+      const P = D4EApp.mtData().props;
+      return { ac: P.AC, ref: P.Reflex, fort: P.Fort, speed: P.Mov };
+    });
+  out.before = await stats();
+  out.row = await p.$$eval('#sheet .gmain.arma', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
+  /* 시트 줄을 누르면 아르마 창 → 「+ 아르마 끼기」 → 고르는 창에서 하나 골라 끼기 */
+  const open = async () => {
+    if (!(await p.isVisible('#armaBox'))) await p.click('#sheet .gmain.arma .gm-l');
+  };
+  /* 끼고 나면 아르마 창이 다시 뜬다 */
+  const wear = async (name) => {
+    await open();
+    await p.click('#armaBox [data-arma="add"]');
+    await p.click('#mList >> text=' + name);
+    const btn = await p.$$eval('#mActs button', (b) => b.map((x) => x.textContent));
+    await p.click('#mActs button >> nth=0');
+    await p.waitForTimeout(300);
+    return btn;
+  };
+  out.wear1 = await wear('세그만타타');
+  out.after1 = await stats();
+  out.box = await p.$eval('#armaIn', (b) => b.innerText.replace(/\s+/g, ' '));
+  await p.screenshot({ path: 'shots/' + tag + 'arma_box.png' });
+  out.block = await wear('강철 흉갑');
+  out.block2 = await wear('열정의 토템');
+  out.wear3 = await wear('속보의 신발');
+  out.after3 = await stats();
+  await p.click('#armaBox .mtx');
+  out.itemPw = await p.$$eval('#sheet .pn', (c) => c.filter((x) => /속보의 신발/.test(x.textContent)).length);
+  out.passive = /저항 2/.test(await p.textContent('#sheet'));
+  /* 세그만타타를 빼고 강철 흉갑(고르기 있음)으로 */
+  await open();
+  await p.click('#armaBox [data-arma-off="ID_HOUSE_ARMA_T1"]');
+  await p.waitForTimeout(300);
+  out.wear2 = await wear('강철 흉갑');
+  out.pick0 = await stats();
+  await p.selectOption('#armaBox [data-arma-pick="ID_HOUSE_ARMA_T2"]', '1');
+  await p.waitForTimeout(400);
+  out.pick1 = await stats();
+  await p.screenshot({ path: 'shots/' + tag + 'arma_pick.png' });
+  await p.click('#armaBox .mtx');
+  await p.screenshot({ path: 'shots/' + tag + 'arma_sheet.png', fullPage: true });
+  out.sum = await p.evaluate(() => {
+    const r = window.__FAKE_DB.dnd4e_char.c_o;
+    const d = Object.assign({}, r, { eq: { arma: ['ID_HOUSE_ARMA_T2', 'ID_HOUSE_ARMA_T3'], armaPick: { ID_HOUSE_ARMA_T2: 1 } }, equip: ['ID_HOUSE_ARMA_T2', 'ID_HOUSE_ARMA_T3'] });
+    const s = D4EApp.sumOfRow({ id: 'c_o', data: d }),
+      s0 = D4EApp.sumOfRow({ id: 'c_o', data: r });
+    return [s.ac - s0.ac, s.ref - s0.ref, s.fort - s0.fort, s.arma];
+  });
+  /* GM(이 가짜 DB 에는 GM 이 없어 누구나) — 새 아르마를 만들어 저장하면 고르는 창에 보인다 */
+  await open();
+  await p.click('#armaBox [data-arma="new"]');
+  await p.fill('#arN', '시험 투구');
+  await p.fill('#arP', '');
+  await p.click('#armaEd [data-ar-add="stat"]');
+  await p.fill('#armaEd [data-ar="stat"] [data-k="value"]', '3');
+  await p.click('#armaEd [data-ar-add="pw"]');
+  await p.fill('#armaEd [data-ar="pw"] [data-k="text"]', '우선권을 굴릴 때 임시 HP 5.');
+  await p.screenshot({ path: 'shots/' + tag + 'arma_edit.png', fullPage: true });
+  await p.click('#armaEd [data-ar-save]');
+  await p.waitForTimeout(800);
+  out.saved = await p.evaluate(() =>
+    Object.values(window.__FAKE_DB.dnd4e_house)
+      .filter((d) => d.el && d.el.n === '시험 투구')
+      .map((d) => [d.el.id.slice(0, 15), d.el.sp['Power'], JSON.stringify(d.el.r), d.set || ''])
+  );
+  out.list = await p.evaluate(() => D4EApp.db().byType['Magic Item'].filter((e) => e.sp['Magic Item Type'] === 'Arma').map((e) => e.n));
+  out.homebrew = await p.evaluate(() => D4EHouse.custom(D4EApp.db()).map((e) => e.n));
+  /* 한 장 요약에도 아르마 줄 */
+  await p.evaluate(() => D4EApp.onePage());
+  await p.waitForTimeout(500);
+  out.onePage = await p.evaluate(() => [...document.querySelectorAll('.op-gr')].map((x) => x.innerText.replace(/\s+/g, ' ')).filter((x) => /아르마/.test(x)));
+  console.log(JSON.stringify(out, null, 1));
+  console.log('errors', t.errors);
+  await t.close();
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

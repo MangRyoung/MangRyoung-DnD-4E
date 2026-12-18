@@ -303,6 +303,16 @@ body:not(.is-gm) button.gm{display:none}select.mini{padding:1px 6px;font-size:13
 .gmain[data-gslot]{cursor:pointer}.gmain[data-gslot]:hover{border-color:var(--gc)}.gtile[data-gkey]{cursor:pointer}.gtile[data-gkey]:hover{border-color:var(--gc)}
 .gadd{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center}.gadd::before{content:"더 차기";font-size:12px;color:var(--sub);margin-right:4px}
 .gpl{display:flex;flex-direction:column;gap:6px;margin-top:8px}.gpl>div{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px}.gpl small{color:var(--sub)}.gpl span{display:flex;gap:4px}
+/* 12-19 아르마: 시트 줄 · 장비 탭 칸 · GM 편집 창 */
+.gmain.arma,.gtile.arma{--gc:#9a6a2f}
+.arma{margin-top:12px;border:1px solid var(--line);border-left:5px solid #9a6a2f;border-radius:12px;padding:10px 12px;background:var(--card)}
+.ar-h{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.ar-n{font-weight:700;color:#9a6a2f}.ar-n.bad,.arma .bad{color:#b3412f}
+.ar-list{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.ar-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.ar-card b{cursor:pointer}.ar-card small{grid-column:1/-1;color:var(--sub);line-height:1.5}
+.ar-part{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:color-mix(in srgb,#9a6a2f 18%,var(--card));color:#9a6a2f;white-space:nowrap}
+.ar-acts{display:flex;flex-wrap:wrap;gap:6px}.mtin .arma{border:0;margin:0;padding:0;background:none}
+.ar-ed .ar-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:4px}.ar-ed .ar-row input[type=number]{width:64px}.ar-ed .ar-row input[type=text]{flex:1 1 160px;width:auto}.ar-ed .ar-row select{width:auto}.ar-ed .ar-row textarea{flex:1 1 100%;min-height:48px}
 .pedb{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:#b08a3c;color:#fff;margin-left:6px}
 .pedform .tf.chg{box-shadow:inset 3px 0 0 #b08a3c}.pedform textarea{min-height:54px}
 .ft-a{display:flex;align-items:center;gap:4px;margin-top:4px}.ft-a i{font-style:normal;font-size:11px;color:var(--sub);margin-right:auto}.ft-a .mini{padding:0 7px;font-size:12px}

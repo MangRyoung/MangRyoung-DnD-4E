@@ -327,8 +327,18 @@
       if (e) {
         worn.push(e);
         apply(e, 'equip');
+        applyPick(e);
       }
     });
+    /* 12-19 망령 「아르마」: 낄 때 하나 고르는 효과(강철 흉갑 「체질 or 반사 +2」)는 고른 줄의 수치만 더한다(출처는 그 아르마). 고른 번호는 ch.eq.armaPick[아르마 id] */
+    function applyPick(e) {
+      var i = +(((ch.eq || {}).armaPick || {})[e.id] || 0),
+        o = e.pick && e.pick[i];
+      ((o && o.r) || []).forEach(function (x) {
+        var a = x[1] || {};
+        if (x[0] === 'statadd') st.adds.push({ stat: a.name, value: a.value, type: a.type || '', src: e.id, condition: a.condition });
+      });
+    }
     function wears(expr) {
       var i = String(expr).indexOf(':'),
         kind = lc(i < 0 ? expr : expr.slice(0, i)),
