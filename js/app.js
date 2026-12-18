@@ -10171,6 +10171,11 @@
     armaDrop: function (id) {
       return D4EHouse.dropEl(id);
     },
+    /* 12-19 망령 「아르마 ui 디자인도 이거보단 더 개선하고」: 노트 자료 탭의 아르마 한 장도 제작기와 같은 카드로 */
+    armaCard: function (doc, el, o) {
+      D4EArma.useCss(doc);
+      return D4EArmaCard.html(el, o);
+    },
     async unsaved() {
       if (window.D4EEnc && D4EEnc.dirty()) return '조우 판에 저장하지 않은 것이 있어요.';
       if (window.D4EMon && D4EMon.editing()) return '고치던 몬스터를 아직 저장하지 않았어요.';

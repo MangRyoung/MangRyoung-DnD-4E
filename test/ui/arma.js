@@ -79,6 +79,9 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await open();
   await p.click('#armaBox [data-arma="new"]');
   await p.fill('#arN', '시험 투구');
+  /* 12-19 고치기 창: 부위 단추 → 글 칸 · 미리 보기 카드가 적는 대로 바뀜 */
+  await p.click('#armaEd [data-ar-tg="arP"][data-v="기동"]');
+  out.tagPart = [await p.inputValue('#arP'), await p.textContent('#arPv .arc-part'), await p.textContent('#arPv h3')];
   await p.fill('#arP', '');
   await p.click('#armaEd [data-ar-add="stat"]');
   await p.fill('#armaEd [data-ar="stat"] [data-k="value"]', '3');
@@ -88,6 +91,7 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.setInputFiles('#arImgF', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await p.click('.crop-back [data-crop="ok"]');
   await p.waitForSelector('#armaEd .ar-pic-pick img');
+  await p.click('#armaEd details.ar-grp > summary');
   await p.fill('#arFxPas', '상시: 보정 피해+2 엉터리조건');
   await p.click('#armaEd [data-ar-save]');
   await p.waitForTimeout(300);

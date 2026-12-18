@@ -152,46 +152,14 @@
       '</div>'
     );
   }
-  function line(label, v) {
-    return v ? '<p class="adb-l"><b>' + label + '</b> ' + esc(v).replace(/\n/g, '<br>') + '</p>' : '';
-  }
+  /* 12-19 망령 「아르마 ui 디자인도 이거보단 더 개선하고」: 한 장은 카드 보기(js/arma_card.js) + 아래 GM 단추 */
   function viewHtml(d) {
-    if (!d) return '<p class="hint">왼쪽에서 아르마를 고르면 내용과 낀 캐릭터가 여기에 나와요.</p>';
-    var e = d.el,
-      sp = e.sp || {},
-      w = wearers(d.id),
-      g = gm();
+    if (!d) return '<p class="hint">왼쪽에서 아르마를 고르면 카드와 낀 캐릭터가 여기에 나와요.</p>';
+    var e = d.el;
     return (
-      '<div class="adb-v"><div class="adb-head">' +
-      pic(e, 'adb-big') +
-      '<div><h3>' +
-      esc(e.n) +
-      '</h3><p class="hint">' +
-      esc([D4EArma.partOf(e) || '부위 없음', '슬롯 ' + D4EArma.costOf(e), setName(d.set)].join(' · ')) +
-      '</p>' +
-      (D4EArma.statsKo(e) ? '<p class="adb-stat">' + esc(D4EArma.statsKo(e)) + '</p>' : '') +
-      '</div></div>' +
-      line('장비 조건', [lvOf(e) ? lvOf(e) + '레벨 이상' : '', sp['장비 조건']].filter(Boolean).join(' · ')) +
-      line('같이 못 끼는 부위', sp['착용 불가 부위']) +
-      line('끼면 슬롯', sp['슬롯 더함'] ? '+' + sp['슬롯 더함'] : '') +
-      line(
-        '고르기',
-        (e.pick || [])
-          .map(function (p) {
-            return p.n;
-          })
-          .join(' / ')
-      ) +
-      line('늘 켜진 효과', sp['Property']) +
-      line('파워', D4EArma.powerKo(sp['Power'])) +
-      line('그 밖의 효과', sp['Special']) +
-      line('자동화 · 파워', (e.auto || {}).pw) +
-      line('자동화 · 패시브', (e.auto || {}).pas) +
-      line('설명', e.fl) +
-      '<p class="adb-l"><b>낀 캐릭터</b> ' +
-      (V.wear ? (w.length ? esc(w.join(', ')) : '아직 없어요') : '읽는 중…') +
-      '</p>' +
-      (g
+      '<div class="adb-v">' +
+      D4EArmaCard.html(e, { set: setName(d.set), wear: V.wear ? wearers(d.id) : null, auto: true }) +
+      (gm()
         ? '<p class="adb-acts"><button data-adb="edit">고치기</button><button class="ghost" data-adb="copy" title="같은 내용으로 새 아르마를 만들어요(저장해야 생겨요)">복제</button><button class="ghost" data-adb="del">지우기</button></p>'
         : '') +
       '<p class="hint dexid">' +

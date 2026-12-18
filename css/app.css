@@ -322,8 +322,6 @@ body:not(.is-gm) button.gm{display:none}select.mini{padding:1px 6px;font-size:13
 .ar-chip{display:inline-flex;align-items:center;border:1px solid color-mix(in srgb,#9a6a2f 45%,var(--line));background:var(--card);color:inherit;border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
 .ar-chip:hover{background:color-mix(in srgb,#9a6a2f 14%,var(--card))}.ar-chip.no{opacity:.45;cursor:not-allowed;text-decoration:line-through}.mtin .arma{border:0;margin:0;padding:0;background:none}
 .ar-ico{width:20px;height:20px;border-radius:5px;object-fit:cover;margin:0 6px 0 -6px}.gt-pic{width:30px;height:30px;border-radius:6px;object-fit:cover;flex:none;border:1px solid var(--line)}
-.ar-ed-img{display:flex;gap:8px;align-items:flex-end}.ar-pic-pick{width:96px;height:96px;border:1px dashed var(--line);border-radius:10px;background:var(--card);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;overflow:hidden}.ar-pic-pick img{width:100%;height:100%;object-fit:cover;pointer-events:none}
-.ar-ed .ar-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:4px}.ar-ed .ar-row input[type=number]{width:64px}.ar-ed .ar-row input[type=text]{flex:1 1 160px;width:auto}.ar-ed .ar-row select{width:auto}.ar-ed .ar-row textarea{flex:1 1 100%;min-height:48px}
 .pedb{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:#b08a3c;color:#fff;margin-left:6px}
 .pedform .tf.chg{box-shadow:inset 3px 0 0 #b08a3c}.pedform textarea{min-height:54px}
 .ft-a{display:flex;align-items:center;gap:4px;margin-top:4px}.ft-a i{font-style:normal;font-size:11px;color:var(--sub);margin-right:auto}.ft-a .mini{padding:0 7px;font-size:12px}
@@ -828,8 +826,7 @@ body.embed .mform>.mbar{top:0}
 /* 12-19 데이터 탭 · 아르마 DB (js/arma_db.js) */
 .adb-row{border-left-color:#b8860b}.adb-ic{width:28px;height:28px;border-radius:6px;object-fit:cover;flex:none;border:1px solid var(--line)}.adb-ic.none{display:inline-block;background:var(--acc2)}
 .adb-w{font-style:normal;font-size:11px;padding:1px 6px;border-radius:9px;background:var(--acc2);color:var(--sub);white-space:nowrap}
-.adb-v h3{margin:0 0 2px}.adb-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}.adb-big{width:96px;height:96px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}.adb-big.none{display:none}
-.adb-stat{font-weight:700;margin:4px 0 0}.adb-l{margin:4px 0;font-size:13.5px;line-height:1.55}.adb-l b{color:var(--sub);font-weight:600;margin-right:4px}.adb-acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.adb-acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 /* 12-19 상태변화 아이콘(js/statdb.js · img/cond/) */
 .sdt .hbt-h{justify-content:flex-start;align-items:center;gap:8px}.sdt .hbt-h .hbb{margin-left:auto}
 .sdi{flex:none;width:30px;height:30px;border-radius:7px;object-fit:contain;image-rendering:auto}.sdi.none{display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,#8a5b9f 18%,var(--card));color:#6d3f85;font-weight:700;font-size:14px}

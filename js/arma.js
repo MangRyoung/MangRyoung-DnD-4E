@@ -196,17 +196,23 @@
   }
   /* 한 줄 보기: 「Power (Encounter): Minor Action. 3칸 순보」 → 「조우 · 간략 — 3칸 순보」 */
   function powerKo(text) {
+    return powersKo(text)
+      .map(function (p) {
+        return p.useKo + ' · ' + p.actKo + ' — ' + p.text;
+      })
+      .join(' / ');
+  }
+  /* 파워 글을 줄마다 [{use, useKo 조우 · 일일 · 무한, actKo 간략 …, text}] — 카드 보기가 쓴다 */
+  function powersKo(text) {
     var ko = function (list, v) {
       var m = list.filter(function (x) {
         return x[0] === v;
       })[0];
       return m ? m[1] : v;
     };
-    return powerRows(text)
-      .map(function (p) {
-        return ko(USES, p.use) + ' · ' + ko(ACTS, p.act) + ' — ' + p.text;
-      })
-      .join(' / ');
+    return powerRows(text).map(function (p) {
+      return { use: p.use, useKo: ko(USES, p.use), actKo: ko(ACTS, p.act), text: p.text };
+    });
   }
   function powerRows(text) {
     return String(text || '')
@@ -270,7 +276,88 @@
     );
   }
   function field(label, html, hint) {
-    return '<label>' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label><div class="ar-f">' + html + '</div>';
+    return '<div class="ar-fd"><label>' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label>' + html + '</div>';
+  }
+  /* 12-19 망령 「아르마 고치기는 UI 꼬라지가 이것 밖에 안돼?」: 칸을 기본 · 착용 규칙 · 수치 · 고르기 · 효과 · 자동화 · 설명 덩어리로 묶는다 */
+  function group(title, hint, body) {
+    return '<section class="ar-grp"><h4>' + title + (hint ? '<small>' + hint + '</small>' : '') + '</h4>' + body + '</section>';
+  }
+  function num(id, v, min) {
+    return '<input type="number" id="' + id + '"' + (min != null ? ' min="' + min + '"' : '') + ' value="' + esc(v == null ? '' : v) + '">';
+  }
+  function rowsBox(id, html, kind, label) {
+    return (
+      '<div id="' + id + '" class="ar-rows">' + html + '</div><button type="button" class="ar-add" data-ar-add="' + kind + '">' + label + '</button>'
+    );
+  }
+  /* 부위 단추: 누르면 글 칸에 들어간다(부위는 하나, 같이 못 끼는 부위 · 둘까지는 여럿). 글 칸에 직접 적어도 된다 */
+  function partTags(id, v, multi, ph) {
+    return (
+      '<div class="ar-tgs">' +
+      PARTS.map(function (p) {
+        var c = D4EArmaCard.colorOf({ sp: { '부위': p } });
+        return (
+          '<button type="button" class="ar-tg" data-ar-tg="' +
+          id +
+          '"' +
+          (multi ? ' data-multi' : '') +
+          ' data-v="' +
+          esc(p) +
+          '" style="--tg:' +
+          c +
+          '">' +
+          esc(p) +
+          '</button>'
+        );
+      }).join('') +
+      text(id, v, ph) +
+      '</div>'
+    );
+  }
+  function tagClick(box, b) {
+    var inp = find(box, b.getAttribute('data-ar-tg')),
+      v = b.getAttribute('data-v'),
+      cur = inp.value
+        .split(/[,·]/)
+        .map(function (x) {
+          return x.trim();
+        })
+        .filter(Boolean);
+    if (!b.hasAttribute('data-multi')) inp.value = cur.join() === v ? '' : v;
+    else
+      inp.value = (
+        cur.indexOf(v) >= 0
+          ? cur.filter(function (x) {
+              return x !== v;
+            })
+          : cur.concat([v])
+      ).join(', ');
+  }
+  function syncTags(box) {
+    box.querySelectorAll('[data-ar-tg]').forEach(function (b) {
+      var vals = find(box, b.getAttribute('data-ar-tg'))
+        .value.split(/[,·]/)
+        .map(function (x) {
+          return x.trim();
+        });
+      b.classList.toggle('on', vals.indexOf(b.getAttribute('data-v')) >= 0);
+    });
+  }
+  /* 미리 보기: 적는 대로 카드 한 장을 다시 그린다 */
+  function preview(box, el) {
+    var pv = find(box, 'arPv');
+    syncTags(box);
+    if (pv) pv.innerHTML = D4EArmaCard.html(collect(box, el), { auto: true });
+  }
+  /* 세션 노트 문서에 그릴 때는 모양(css/arma.css)을 그 문서에 한 번 붙인다 */
+  function useCss(doc) {
+    var mine = document.querySelector('link[href*="css/arma.css"]');
+    if (doc === document || !mine || doc.querySelector('link[data-arma-css]')) return;
+    var l = doc.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = mine.href;
+    l.setAttribute('data-arma-css', '');
+    doc.head.appendChild(l);
   }
   function text(id, v, ph) {
     return '<input type="text" id="' + id + '" value="' + esc(v || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
@@ -283,8 +370,8 @@
      문서는 제작기 · 노트를 열 때마다 통째로 읽히므로 작게. 저장소에 못 올리면(설정 없음) 256px webp 그대로 둔다 */
   function imgField(el) {
     return (
-      '<div class="ar-ed-img"><button type="button" class="ar-pic-pick" data-ar-img title="눌러서 그림 고르기">' +
-      (el.img ? '<img src="' + esc(el.img) + '" alt="">' : '<span class="hint">그림 고르기</span>') +
+      '<div class="ar-ed-img"><button type="button" class="ar-pic-pick" data-ar-img title="눌러서 고르기 · 끌어다 놓기 — 정사각형으로 잘라요">' +
+      (el.img ? '<img src="' + esc(D4EArmaCard.srcOf(el.img)) + '" alt="">' : '<span>그림 고르기</span>') +
       '</button>' +
       (el.img ? '<button class="mini ghost" data-ar-imgdel>그림 빼기</button>' : '') +
       '<input type="file" id="arImgF" accept="image/*" hidden></div>'
@@ -294,6 +381,7 @@
     el.img = url;
     box.querySelector('.ar-ed-img').outerHTML = imgField(el);
     wireImg(box, el);
+    preview(box, el);
   }
   function readPicked(box, el, file) {
     if (!file || !window.D4EMon) return;
@@ -380,6 +468,9 @@
   function autoFields(el) {
     var a = el.auto || {};
     return (
+      '<details class="ar-grp"' +
+      (a.pw || a.pas ? ' open' : '') +
+      '><summary><h4>자동화 구문<small>맵툴 · 노트 전투가 실행해요 — 비워 두면 글만</small></h4></summary>' +
       field(
         '자동화 구문 — 파워 단추',
         area('arFxPw', a.pw, '예) 회복 서지+1d6 자신 · 상태 멍함 대상 내다음턴끝'),
@@ -389,7 +480,8 @@
         '자동화 구문 — 패시브',
         area('arFxPas', a.pas, '예) 상시: 보정 피해+4 대상혈흔 · 발동 단추: 임시HP 레벨 자신'),
         '「상시:」 는 조건이 맞을 때 굴림에 더해지고, 그냥 적으면 패시브 탭에 발동 단추가 생겨요'
-      )
+      ) +
+      '</details>'
     );
   }
   /* 구문이 틀렸으면 저장하지 않고 몇째 줄인지 알린다 */
@@ -416,54 +508,50 @@
   function formHtml(el, common) {
     var sp = el.sp || {};
     return (
-      '<div class="mtin ar-ed"><button class="mtx" data-ar-x>×</button><h3>' +
+      '<div class="mtin ar-ed"><header class="ar-ed-top"><h3>' +
       (el.id ? '아르마 고치기' : '새 아르마') +
-      '</h3><div class="form">' +
-      '<label><input type="checkbox" id="arAll"' +
+      '</h3><label class="ar-common"><input type="checkbox" id="arAll"' +
       (common ? ' checked' : '') +
-      '> 모든 세팅에 공통 <span class="hint">(끄면 지금 세팅에서만)</span></label>' +
-      field('이름', text('arN', el.n)) +
-      field('그림', imgField(el), '눌러서 고르기 · 끌어다 놓기 — 정사각형으로 잘라요') +
-      field(
-        '부위',
-        text('arP', sp['부위'], '비우면 부위 없음') +
-          '<datalist id="arParts">' +
-          opts(
-            PARTS.map(function (p) {
-              return [p, p];
-            })
-          ) +
-          '</datalist>',
-        PARTS.join(' · ')
+      '> 모든 세팅에 공통</label><button class="mtx" data-ar-x title="닫기">×</button></header>' +
+      '<div class="ar-ed-cols"><aside class="ar-ed-prev"><div id="arPv"></div><p>미리 보기 — 적는 대로 바로 바뀌어요</p></aside><div class="ar-ed-main">' +
+      basicGroup(el, sp) +
+      group(
+        '착용 규칙',
+        '',
+        field('같이 못 끼는 부위', partTags('arBan', sp['착용 불가 부위'], true, '직접 적기 — 쉼표로 여럿')) +
+          field('둘까지 낄 수 있게 하는 부위', partTags('arTwo', sp['부위 2개'], true, '직접 적기'), '예: 결전의 종 — 공격성') +
+          field('장비 조건', text('arC', sp['장비 조건'], '글로 — GM 이 보고 판단'), '레벨 조건은 위 「최소 레벨」')
       ) +
-      field('슬롯', '<input type="number" id="arS" min="0" value="' + esc(sp['슬롯'] == null ? '1' : sp['슬롯']) + '">') +
-      field('끼면 늘어나는 슬롯', '<input type="number" id="arAdd" value="' + esc(sp['슬롯 더함'] || '') + '">', '비우면 0') +
-      field('같이 못 끼는 부위', text('arBan', sp['착용 불가 부위'], '예: 주 방어구'), '쉼표로 여럿') +
-      field('둘까지 낄 수 있게 하는 부위', text('arTwo', sp['부위 2개'], '예: 공격성 (결전의 종)')) +
-      field('장비 조건', text('arC', sp['장비 조건'], '글로 — GM 이 보고 판단'), '레벨 조건은 아래 칸') +
-      field('최소 레벨', '<input type="number" id="arL" min="0" value="' + esc(sp['Level'] || '') + '">') +
-      field(
-        '수치',
-        '<div id="arStats">' + statRows(el.r) + '</div><button class="mini ghost" data-ar-add="stat">+ 수치</button>',
-        '시트에 바로 더해져요'
+      group('수치', '시트에 바로 더해져요', rowsBox('arStats', statRows(el.r), 'stat', '+ 수치')) +
+      group('낄 때 하나 고르기', '예: 강철 흉갑 「체질 또는 반사 +2」', rowsBox('arPicks', pickRows(el.pick), 'pick', '+ 고를 것')) +
+      group(
+        '효과 · 파워',
+        '',
+        field('늘 켜진 효과', area('arProp', sp['Property'], '예: 저항 2(무기 공격)'), '패시브 칸에 나와요') +
+          field('파워', rowsBox('arPws', powerRows(sp['Power']).map(powerRow).join(''), 'pw', '+ 파워'), '파워 카드 · 맵툴 단추가 돼요') +
+          field('그 밖의 효과', area('arSpec', sp['Special']))
       ) +
-      field(
-        '착용 때 하나 고르기',
-        '<div id="arPicks">' + pickRows(el.pick) + '</div><button class="mini ghost" data-ar-add="pick">+ 고를 것</button>',
-        '예: 강철 흉갑 「체질 or 반사 +2」'
-      ) +
-      field('늘 켜진 효과', area('arProp', sp['Property'], '예: 저항 2(무기 공격)'), '패시브 칸에 나와요') +
-      field(
-        '파워',
-        '<div id="arPws">' + powerRows(sp['Power']).map(powerRow).join('') + '</div><button class="mini ghost" data-ar-add="pw">+ 파워</button>',
-        '파워 카드 · 맵툴 단추가 돼요'
-      ) +
-      field('그 밖의 효과', area('arSpec', sp['Special'])) +
       autoFields(el) +
-      field('설명', area('arFl', el.fl, '맛글')) +
-      '</div><div class="pick"><button data-ar-save>저장</button>' +
+      group('설명', '카드 아래에 맛글로 나와요', area('arFl', el.fl, '맛글')) +
+      '</div></div><footer class="ar-ed-foot"><button data-ar-save>저장</button>' +
       (el.id ? '<button class="ghost" data-ar-drop>지우기</button>' : '') +
-      '<span class="hint" id="arMsg"></span></div></div>'
+      '<span id="arMsg"></span></footer></div>'
+    );
+  }
+  function basicGroup(el, sp) {
+    return group(
+      '기본',
+      '',
+      '<div class="ar-basic">' +
+        imgField(el) +
+        '<div>' +
+        field('이름', text('arN', el.n, '예: 세그만타타')) +
+        field('부위', partTags('arP', sp['부위'], false, '직접 적기 — 비우면 부위 없음'), '같은 부위끼리는 같이 못 껴요') +
+        '</div></div><div class="ar-fr">' +
+        field('슬롯', num('arS', sp['슬롯'] == null ? '1' : sp['슬롯'], 0)) +
+        field('끼면 늘어나는 슬롯', num('arAdd', sp['슬롯 더함'] || ''), '비우면 0') +
+        field('최소 레벨', num('arL', sp['Level'] || '', 0)) +
+        '</div>'
     );
   }
   function statRows(r) {
@@ -501,14 +589,21 @@
   }
   /* 수치 한 줄: 「AC +1 · 피해 +4 (HP가 가득 찬 적)」 — 데이터 탭 아르마 DB 가 보인다 */
   function statsKo(e) {
+    return statList(e)
+      .map(function (x) {
+        return x.t + (x.c ? ' (' + x.c + ')' : '');
+      })
+      .join(' · ');
+  }
+  /* 수치를 하나씩: [{t 「AC +1」, c 조건}] — 카드 보기의 수치 알약 */
+  function statList(e) {
     return (e.r || [])
       .filter(function (x) {
         return x[0] === 'statadd';
       })
       .map(function (x) {
-        return statLabel(x[1]) + (x[1].condition ? ' (' + x[1].condition + ')' : '');
-      })
-      .join(' · ');
+        return { t: statLabel(x[1]), c: x[1].condition || '' };
+      });
   }
   function rowsOf(box, kind) {
     return [].slice.call(box.querySelectorAll('[data-ar="' + kind + '"]'));
@@ -598,10 +693,12 @@
     if (t === box || t.hasAttribute('data-ar-x')) opts.close();
     else if (t.hasAttribute('data-ar-del')) t.parentNode.remove();
     else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'));
+    else if (t.hasAttribute('data-ar-tg')) tagClick(box, t);
     else if (t.hasAttribute('data-ar-save')) save(box, el, opts);
     else if (t.hasAttribute('data-ar-drop')) drop(box, el, opts);
     else if (t.closest('[data-ar-img]')) find(box, 'arImgF').click();
     else if (t.hasAttribute('data-ar-imgdel')) setImg(box, el, '');
+    if (t.matches('[data-ar-del],[data-ar-add],[data-ar-tg]')) preview(box, el);
   }
   /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 고치는 칸을 아무 상자(box)에나 그린다 — 제작기의 창도, 세션 노트 자기 화면의 창도 이 하나를 쓴다.
      opts: set 저장할 세팅 · common 새것을 모든 세팅 공통으로 · close 닫기 · saved(out | null 지움) · trusted 노트가 GM 을 확인함 */
@@ -613,12 +710,16 @@
         box.style.display = 'none';
       };
     el = el ? JSON.parse(JSON.stringify(el)) : blank();
+    useCss(box.ownerDocument);
     box.innerHTML = formHtml(el, el.id ? D4EHouse.isCommon(el.id) : !!opts.common);
-    find(box, 'arP').setAttribute('list', 'arParts');
     box.onclick = function (ev) {
       onClick(ev, box, el, opts);
     };
+    box.oninput = function () {
+      preview(box, el);
+    };
     wireImg(box, el);
+    preview(box, el);
   }
   /* 제작기의 창: el 이 없으면 새 아르마. set = 저장할 세팅(없으면 지금 보는 세팅) */
   function edit(el, set, opts) {
@@ -685,6 +786,8 @@
     problems: problems,
     line: line,
     statsKo: statsKo,
+    statList: statList,
+    powersKo: powersKo,
     mtImgOf: mtImgOf,
     listOf: listOf,
     addOf: addOf,
@@ -694,6 +797,7 @@
     auto: auto,
     edit: edit,
     mount: mount,
+    useCss: useCss,
     saveEl: saveEl,
     blank: blank,
     importSeed: importSeed
