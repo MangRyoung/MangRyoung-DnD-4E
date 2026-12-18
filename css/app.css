@@ -825,3 +825,8 @@ body.embed-view .tsbar{position:static}
 /* 붙박이 줄: 머리가 없는 만큼 위로 */
 body.embed .mform>.mbar{top:0}
 @media(min-width:901px){body.embed .mf-cols>.mf-prev{top:55px}body.embed .encgrid:not(.wide)>.encside{top:8px;max-height:calc(100vh - 16px)}}
+/* 12-19 데이터 탭 · 아르마 DB (js/arma_db.js) */
+.adb-row{border-left-color:#b8860b}.adb-ic{width:28px;height:28px;border-radius:6px;object-fit:cover;flex:none;border:1px solid var(--line)}.adb-ic.none{display:inline-block;background:var(--acc2)}
+.adb-w{font-style:normal;font-size:11px;padding:1px 6px;border-radius:9px;background:var(--acc2);color:var(--sub);white-space:nowrap}
+.adb-v h3{margin:0 0 2px}.adb-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}.adb-big{width:96px;height:96px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}.adb-big.none{display:none}
+.adb-stat{font-weight:700;margin:4px 0 0}.adb-l{margin:4px 0;font-size:13.5px;line-height:1.55}.adb-l b{color:var(--sub);font-weight:600;margin-right:4px}.adb-acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}

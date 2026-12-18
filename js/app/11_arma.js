@@ -37,12 +37,7 @@
     return D4EArma.maxOf(ch.level, armaWorn(ch), armaAdd(ch));
   }
   function armaSlotsBy(d) {
-    var q = (cur.eq = cur.eq || {}),
-      n = armaAdd(cur) + d;
-    if (D4EArma.slotsFor(cur.level) + n < 0) return;
-    if (n) q.armaSlots = n;
-    else delete q.armaSlots;
-    armaChanged();
+    armaDo({ k: 'slots', d: d });
   }
   /* 슬롯 수 옆 설명: 기본 · 더한 것 · 아르마가 늘린 것 */
   function armaMaxNote(ch) {
@@ -74,26 +69,59 @@
     rebuild();
     armaRedraw();
   }
-  function armaWear(id) {
-    var q = (cur.eq = cur.eq || {});
-    q.arma = (q.arma || []).concat([id]);
-    armaBagSet(q, id, false);
-    armaChanged();
+  /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 아르마 칸을 고치는 일은 이 표 한 벌 — 제작기 화면(cur)과 세션 노트(20_from_notes noteArma)가 같이 쓴다.
+     x = {k 할 일, id 아르마, i 고른 번호, d 슬롯 ±}. 못 하면 까닭 글을 돌려준다 */
+  var ARMA_OPS = {
+    on: function (ch, q, x) {
+      var e = db.byId[x.id],
+        why = e ? D4EArma.blocks(e, armaWorn(ch), ch.level, armaAdd(ch)) : ['없는 아르마예요'];
+      if (why.length) return '못 껴요 — ' + why.join(' · ');
+      q.arma = (q.arma || []).concat([x.id]);
+      armaBagSet(q, x.id, false);
+    },
+    /* 빼면 가방으로 — 고른 효과(armaPick)도 그대로 두어 다시 낄 때 같은 것 */
+    off: function (ch, q, x) {
+      q.arma = (q.arma || []).filter(function (y) {
+        return y !== x.id;
+      });
+      armaBagSet(q, x.id, true);
+    },
+    bag: function (ch, q, x) {
+      if (!db.byId[x.id]) return '없는 아르마예요';
+      armaBagSet(q, x.id, true);
+    },
+    drop: function (ch, q, x) {
+      armaBagSet(q, x.id, false);
+      if (q.armaPick) delete q.armaPick[x.id];
+    },
+    pick: function (ch, q, x) {
+      (q.armaPick = q.armaPick || {})[x.id] = +x.i;
+    },
+    slots: function (ch, q, x) {
+      var n = armaAdd(ch) + x.d;
+      if (D4EArma.slotsFor(ch.level) + n < 0) return '슬롯을 더 줄일 수 없어요';
+      if (n) q.armaSlots = n;
+      else delete q.armaSlots;
+    }
+  };
+  function armaOp(ch, x) {
+    var fn = ARMA_OPS[x.k];
+    return fn ? fn(ch, (ch.eq = ch.eq || {}), x) || '' : '모르는 일이에요';
   }
-  /* 빼면 가방으로 — 고른 효과(armaPick)도 그대로 두어 다시 낄 때 같은 것 */
+  /* 제작기 화면: 지금 캐릭터에 하고 다시 그린다 */
+  function armaDo(x) {
+    var err = armaOp(cur, x);
+    if (err) status(err);
+    else armaChanged();
+  }
+  function armaWear(id) {
+    armaDo({ k: 'on', id: id });
+  }
   function armaTakeOff(id) {
-    var q = (cur.eq = cur.eq || {});
-    q.arma = (q.arma || []).filter(function (x) {
-      return x !== id;
-    });
-    armaBagSet(q, id, true);
-    armaChanged();
+    armaDo({ k: 'off', id: id });
   }
   function armaBagDrop(id) {
-    var q = (cur.eq = cur.eq || {});
-    armaBagSet(q, id, false);
-    if (q.armaPick) delete q.armaPick[id];
-    armaChanged();
+    armaDo({ k: 'drop', id: id });
   }
   function armaBagSet(q, id, on) {
     var bag = (q.armaBag || []).filter(function (x) {
@@ -104,9 +132,7 @@
     else delete q.armaBag;
   }
   function armaChoose(id, i) {
-    var q = (cur.eq = cur.eq || {});
-    (q.armaPick = q.armaPick || {})[id] = +i;
-    armaChanged();
+    armaDo({ k: 'pick', id: id, i: i });
   }
   /* 고르는 창의 단추: 낀 것은 빼기, 못 끼는 것은 까닭, GM 은 고치기 */
   function armaActs(e) {
@@ -125,8 +151,7 @@
         label: '가방에 넣기',
         ghost: true,
         fn: function () {
-          armaBagSet((cur.eq = cur.eq || {}), e.id, true);
-          armaChanged();
+          armaDo({ k: 'bag', id: e.id });
         }
       });
     if (isGM('house'))
@@ -294,13 +319,6 @@
       '</div>'
     );
   }
-  /* 단추 하나로 끼기: 못 끼면 까닭만 알린다 */
-  function armaQuickWear(id) {
-    var e = db.byId[id],
-      why = e ? D4EArma.blocks(e, armaWorn(cur), cur.level, armaAdd(cur)) : ['없는 아르마예요'];
-    if (why.length) status('못 껴요 — ' + why.join(' · '));
-    else armaWear(id);
-  }
   function armaPanelClick(ev) {
     var t = ev.target,
       act = t.getAttribute('data-arma'),
@@ -313,7 +331,7 @@
     else if (act === 'new') D4EArma.edit();
     else if (act === 'seed') D4EArma.importSeed(cur.set);
     else if (act === 'more' || act === 'less') armaSlotsBy(act === 'more' ? 1 : -1);
-    else if (on) armaQuickWear(on);
+    else if (on) armaWear(on);
     else if (bagDel) armaBagDrop(bagDel);
     else if (off) armaTakeOff(off);
     else if (el) openDetail(db.byId[el]);
@@ -490,5 +508,41 @@
       }),
       pm: JSON.parse(d.props.pm4e).filter(mine),
       tr: JSON.parse(d.props.tr4e).filter(mine)
+    };
+  }
+  /* 세션 노트가 자기 화면에 그리는 아르마 칸 — 낀 것 · 가방 · 낄 수 있는 것(못 끼면 까닭), 슬롯 */
+  function armaModel(ch) {
+    var worn = armaWorn(ch),
+      bag = armaBag(ch),
+      card = function (e) {
+        var o = { id: e.id, n: e.n, p: D4EArma.partOf(e), t: armaShort(ch, e), line: D4EArma.line(e) };
+        if (e.img && !/^data:/.test(e.img)) o.i = e.img;
+        return o;
+      },
+      withWhy = function (e) {
+        return Object.assign(card(e), { why: D4EArma.blocks(e, worn, ch.level, armaAdd(ch)) });
+      };
+    return {
+      used: D4EArma.usedOf(worn),
+      max: armaMax(ch),
+      note: armaMaxNote(ch),
+      bad: D4EArma.problems(worn, ch.level, armaAdd(ch)),
+      worn: worn.map(function (e) {
+        var o = card(e),
+          c = armaChosen(ch, e);
+        if (e.pick && e.pick.length) {
+          o.picks = e.pick.map(function (x) {
+            return x.n;
+          });
+          o.pi = e.pick.indexOf(c);
+        }
+        return o;
+      }),
+      bag: bag.map(withWhy),
+      shelf: armaAll()
+        .filter(function (e) {
+          return worn.indexOf(e) < 0 && bag.indexOf(e) < 0;
+        })
+        .map(withWhy)
     };
   }

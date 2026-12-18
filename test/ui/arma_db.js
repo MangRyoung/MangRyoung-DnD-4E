@@ -1,0 +1,55 @@
+/* 데이터 탭 · 아르마 DB(12-19): 모든 세팅의 아르마 목록 · 걸러 보기 · 낀 캐릭터 · 복제 · 고치기 · 지우기 · 파일로 내보내기. node test/ui/arma_db.js [m] */
+const H = require('./h');
+const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르마'], sp: Object.assign({ 'Magic Item Type': 'Arma', '슬롯': '1' }, sp), r: [['statadd', { name: 'AC', value: '1', type: 'Arma' }]] }, set, by: '시험', at: 1 });
+(async () => {
+  const mobile = process.argv[2] === 'm';
+  const t = await H.start(mobile ? { viewport: { width: 390, height: 844 }, touch: true } : {});
+  const p = t.page, tag = mobile ? 'm_' : 'd_', out = {};
+  const base = p.url();
+  const doc = { name: '낀 사람', level: 6, owner: '시험', ownerHash: '', team: '', priv: false, choices: {}, abilities: {}, sum: {}, set: 'set_bidan', eq: { arma: ['ID_HOUSE_ARMA_T1'] } };
+  const house = {
+    ID_HOUSE_ARMA_T1: arma('ID_HOUSE_ARMA_T1', '세그만타타', { '부위': '주 방어구', 'Property': '저항 2(무기 공격)' }, 'set_bidan'),
+    ID_HOUSE_ARMA_T2: arma('ID_HOUSE_ARMA_T2', '열정의 토템', { '부위': '공격성', 'Level': '5' }, 'set_bidan'),
+    ID_HOUSE_ARMA_T3: arma('ID_HOUSE_ARMA_T3', '넓은 허리띠', { '부위': '장식품' }),
+    ID_HOUSE_ARMA_T4: arma('ID_HOUSE_ARMA_T4', '다른 세팅 반지', { '부위': '장식품' }, 'set_other')
+  };
+  await p.context().addInitScript((d) => {
+    window.__FAKE_DB = { dnd4e_char: { c_o: d.doc }, dnd4e_house: d.house };
+  }, { doc, house });
+  p.on('dialog', (d) => d.accept().catch(() => {}));
+  await p.goto(base);
+  await p.waitForFunction(() => window.D4EApp && D4EApp.db && D4EApp.db() && window.D4EHouse && D4EHouse.count() > 0, null, { timeout: 60000 });
+  await p.click('.tabs [data-tab="data"]');
+  await p.waitForSelector('#adbList .adb-row');
+  await p.waitForFunction(() => /낌/.test(document.getElementById('adbList').textContent), null, { timeout: 10000 });
+  const names = () => p.$$eval('#adbList .adb-row b', (x) => x.map((e) => e.textContent));
+  out.all = await names();
+  await p.selectOption('#adbSet', '_common'); out.common = await names();
+  await p.selectOption('#adbSet', ''); await p.fill('#adbQ', '토템'); out.q = await names();
+  await p.fill('#adbQ', ''); await p.selectOption('#adbSort', 'lv'); out.lv = await names();
+  await p.click('#adbList [data-adb-id="ID_HOUSE_ARMA_T1"]');
+  out.view = (await p.innerText('#adbView')).replace(/\s+/g, ' ');
+  await p.screenshot({ path: 'shots/' + tag + 'arma_db.png', fullPage: !mobile });
+  /* 복제 → 고치는 창(이름에 「(복제)」) → 저장하면 목록에 하나 더 */
+  await p.click('#adbView [data-adb="copy"]');
+  await p.waitForSelector('#armaEd #arN');
+  out.copyName = await p.inputValue('#armaEd #arN');
+  await p.screenshot({ path: 'shots/' + tag + 'arma_db_edit.png' });
+  await p.click('#armaEd [data-ar-save]');
+  await p.waitForFunction(() => document.querySelectorAll('#adbList .adb-row').length === 5, null, { timeout: 10000 });
+  out.afterCopy = await names();
+  out.sel = await p.$eval('#adbList .adb-row.on b', (b) => b.textContent);
+  /* 고르고 지우기 */
+  await p.click('#adbView [data-adb="del"]');
+  await p.waitForFunction(() => document.querySelectorAll('#adbList .adb-row').length === 4, null, { timeout: 10000 });
+  out.afterDel = await names();
+  const dl = p.waitForEvent('download');
+  await p.click('#adbBar [data-adb="export"]');
+  out.file = (await dl).suggestedFilename();
+  console.log(JSON.stringify(out, null, 1));
+  console.log('errors', t.errors);
+  await t.close();
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

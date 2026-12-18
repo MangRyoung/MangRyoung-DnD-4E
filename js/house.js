@@ -1092,6 +1092,12 @@
     isCommon: function (id) {
       return !!docs[id] && !docs[id].set;
     },
+    /* 모든 세팅의 문서 [{id, el, set, by, at, off}] — 데이터 탭의 아르마 DB(js/arma_db.js)가 세팅을 가리지 않고 본다 */
+    all: function () {
+      return Object.keys(docs).map(function (id) {
+        return Object.assign({ id: id }, docs[id]);
+      });
+    },
     /* 지금 세팅에 얹히지 않은 것까지, 문서에 적힌 요소 그대로 */
     elOf: function (id) {
       return (docs[id] || {}).el || null;

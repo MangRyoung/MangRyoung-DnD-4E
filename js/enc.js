@@ -792,6 +792,12 @@
     render();
   }
   /* 세션 노트의 액자(js/app/20_from_notes.js): 있는 조우는 id 로, 없으면 init 으로 새로 만들어 연다 */
+  /* 12-19 망령 「(NPC · 몬스터에서) 클릭하면 나오는게 조우 관련 창 · 돌아갈 방법도 없고」: 노트가 몬스터를 열 때는 몬스터 목록 쪽으로 돌려 둔다.
+     전에는 미리 띄운 창이 방금 연 조우 판(또는 이 브라우저가 기억한 「조우 판」)에 머물러 몬스터 대신 조우가 보였다 */
+  function showList() {
+    view = 'list';
+    sync();
+  }
   function openFor(id, init) {
     view = 'enc';
     if (id) wantOpen = id;
@@ -2899,6 +2905,7 @@
   }
   window.D4EEnc = {
     openFor: openFor,
+    showList: showList,
     dirty: function () {
       return !!enc && dirty;
     },

@@ -295,6 +295,7 @@
       $('tab-' + t).hidden = t !== name;
     });
     if (name === 'mon' && window.D4EMon) D4EMon.render();
+    if (name === 'data' && window.D4EArmaDb) D4EArmaDb.render();
     if (name === 'data' && window.D4EDex) {
       D4EDex.render();
       loadShTr().then(function () {
@@ -763,6 +764,7 @@
         ITEMPW = {};
         if (!$('tab-edit').hidden) renderEdit();
         armaRedraw();
+        if (window.D4EArmaDb && !$('tab-data').hidden) D4EArmaDb.render();
         status('룰 요소 ' + Object.keys(db.byId).length.toLocaleString() + '개 · 하우스룰 ' + D4EHouse.count() + '개');
       }
     };

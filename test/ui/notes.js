@@ -43,8 +43,10 @@ const H = require('./h');
   await p.screenshot({ path: 'shots/' + tag + 'notes_enc.png' });
   f = await frame('?newenc=1&fold=f1&name=' + encodeURIComponent('새 판') + '&plv=6&pn=4', '#encName');
   out.newenc = [await f.inputValue('#encName')]; await f.click('#encSave'); await p.waitForTimeout(700); out.newenc.push((await got()).length);
+  /* 12-19: 이 브라우저가 「조우 판」을 기억하고 있어도 몬스터를 열면 몬스터가 보여야 한다 */
+  await p.evaluate(() => localStorage.setItem('d4e_monview', 'enc'));
   f = await frame('?mon=m_t', '#monView [data-mact=edit]'); await p.screenshot({ path: 'shots/' + tag + 'notes_mon.png' });
-  out.mon = { list: await f.isVisible('#monList'), edit: await f.isVisible('#monView [data-mact=edit]') };
+  out.mon = { list: await f.isVisible('#monList'), edit: await f.isVisible('#monView [data-mact=edit]'), enc: await f.isVisible('#encWrap') };
   await f.click('#monView [data-mact=edit]'); out.monDirty = await f.evaluate(() => D4ENotes.unsaved());
   await p.screenshot({ path: 'shots/' + tag + 'notes_mon2.png' });
   f = await frame('?newmon=1', '.mform'); out.newmon = true;

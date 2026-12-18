@@ -10,6 +10,10 @@
   var A = function () {
     return window.D4EApp;
   };
+  /* 고치는 칸은 제작기 문서에도 세션 노트 문서에도 그려지므로, 칸은 늘 그 상자 안에서 찾는다 */
+  var find = function (box, id) {
+    return box.querySelector('#' + id);
+  };
   /* 12-19 망령 「아르마」: 영웅 티어 4개 · 정점 티어 5개, 보통 1개 = 슬롯 1. 「부위」가 같은 것끼리는 같이 못 낀다. 장비 조건이 붙은 것도 있다 */
   var PARTS = ['주 방어구', '보조 방어구', '공격성', '기동', '장식품'];
   /* [룰 수치 이름, 화면 이름, 맵툴 열쇠] — 맵툴 열쇠는 Lib:4E ar_do 가 토큰 속성으로 바꾼다(AC → MaxAC, hit → ar_hit …) */
@@ -298,7 +302,7 @@
     }, D4EMon.imgFail);
   }
   function wireImg(box, el) {
-    var f = $('arImgF'),
+    var f = find(box, 'arImgF'),
       pad = box.querySelector('[data-ar-img]');
     f.onchange = function () {
       readPicked(box, el, f.files[0]);
@@ -352,9 +356,9 @@
     });
     return errs;
   }
-  function collectAuto(out) {
-    var pw = $('arFxPw').value.trim(),
-      pas = $('arFxPas').value.trim();
+  function collectAuto(box, out) {
+    var pw = find(box, 'arFxPw').value.trim(),
+      pas = find(box, 'arFxPas').value.trim();
     if (pw || pas) out.auto = { pw: pw, pas: pas };
     else delete out.auto;
   }
@@ -445,6 +449,17 @@
     })[0];
     return (s ? s[1] : a.name) + ' ' + (+a.value > 0 ? '+' : '') + a.value;
   }
+  /* 수치 한 줄: 「AC +1 · 피해 +4 (HP가 가득 찬 적)」 — 데이터 탭 아르마 DB 가 보인다 */
+  function statsKo(e) {
+    return (e.r || [])
+      .filter(function (x) {
+        return x[0] === 'statadd';
+      })
+      .map(function (x) {
+        return statLabel(x[1]) + (x[1].condition ? ' (' + x[1].condition + ')' : '');
+      })
+      .join(' · ');
+  }
   function rowsOf(box, kind) {
     return [].slice.call(box.querySelectorAll('[data-ar="' + kind + '"]'));
   }
@@ -455,19 +470,19 @@
   function collect(box, el) {
     var out = JSON.parse(JSON.stringify(el)),
       sp = out.sp;
-    out.n = $('arN').value.trim();
-    setSp(sp, '부위', $('arP').value.trim());
-    sp['슬롯'] = String(Math.max(0, +$('arS').value || 0));
-    setSp(sp, '슬롯 더함', +$('arAdd').value ? String(+$('arAdd').value) : '');
-    setSp(sp, '착용 불가 부위', $('arBan').value.trim());
-    setSp(sp, '부위 2개', $('arTwo').value.trim());
-    setSp(sp, '장비 조건', $('arC').value.trim());
-    setSp(sp, 'Level', +$('arL').value > 0 ? String(+$('arL').value) : '');
-    setSp(sp, 'Property', $('arProp').value.trim());
-    setSp(sp, 'Special', $('arSpec').value.trim());
+    out.n = find(box, 'arN').value.trim();
+    setSp(sp, '부위', find(box, 'arP').value.trim());
+    sp['슬롯'] = String(Math.max(0, +find(box, 'arS').value || 0));
+    setSp(sp, '슬롯 더함', +find(box, 'arAdd').value ? String(+find(box, 'arAdd').value) : '');
+    setSp(sp, '착용 불가 부위', find(box, 'arBan').value.trim());
+    setSp(sp, '부위 2개', find(box, 'arTwo').value.trim());
+    setSp(sp, '장비 조건', find(box, 'arC').value.trim());
+    setSp(sp, 'Level', +find(box, 'arL').value > 0 ? String(+find(box, 'arL').value) : '');
+    setSp(sp, 'Property', find(box, 'arProp').value.trim());
+    setSp(sp, 'Special', find(box, 'arSpec').value.trim());
     setSp(sp, 'Power', powerText(rowsOf(box, 'pw').map(powerOf)));
-    out.fl = $('arFl').value.trim();
-    collectAuto(out);
+    out.fl = find(box, 'arFl').value.trim();
+    collectAuto(box, out);
     if (!out.img) delete out.img;
     out.r = (el.r || []).filter(function (x) {
       return x[0] !== 'statadd';
@@ -485,57 +500,78 @@
   function addRow(box, kind) {
     var host = { stat: 'arStats', pick: 'arPicks', pw: 'arPws' }[kind],
       html = kind === 'pw' ? powerRow() : statRow(null, kind === 'pick');
-    $(host).insertAdjacentHTML('beforeend', html);
+    find(box, host).insertAdjacentHTML('beforeend', html);
   }
-  async function save(box, el) {
-    if (!A().canGM('하우스룰')) return;
-    var out = collect(box, el);
-    if (!out.n) {
-      $('arMsg').textContent = '이름을 적어 주세요.';
-      return;
-    }
+  /* 저장 · 지우기는 GM 만: 제작기에서는 GM 서명, 세션 노트에서는 노트가 캠페인 GM 인지 보고 trusted 로 넘긴다 */
+  function gmOk(opts) {
+    return !!opts.trusted || A().canGM('하우스룰');
+  }
+  function say(box, msg) {
+    find(box, 'arMsg').textContent = msg;
+  }
+  /* 다 채운 아르마 하나를 올린다(그림은 저장소로). 구문이 틀렸으면 올리지 않고 까닭을 던진다 */
+  async function saveEl(out, common, set) {
     var errs = autoErrs(out);
-    if (errs.length) {
-      $('arMsg').textContent = '구문을 고쳐 주세요 — ' + errs.join(' · ');
-      return;
-    }
+    if (!out.n) throw new Error('이름을 적어 주세요.');
+    if (errs.length) throw new Error('구문을 고쳐 주세요 — ' + errs.join(' · '));
     if (!out.id) out.id = D4EHouse.newId('ARMA');
-    $('arMsg').textContent = '저장하는 중…';
     await uploadImg(out);
+    await D4EHouse.saveEl(out, common, set);
+    return out;
+  }
+  async function save(box, el, opts) {
+    if (!gmOk(opts)) return;
+    say(box, '저장하는 중…');
     try {
-      await D4EHouse.saveEl(out, $('arAll').checked, editSet);
-      box.style.display = 'none';
+      var out = await saveEl(collect(box, el), find(box, 'arAll').checked, opts.set);
+      opts.close();
+      if (opts.saved) opts.saved(out);
       A().status('아르마 「' + out.n + '」를 저장했어요');
     } catch (err) {
-      $('arMsg').textContent = '저장하지 못했어요: ' + err.message;
+      say(box, '저장하지 못했어요: ' + err.message);
     }
   }
-  async function drop(box, el) {
-    if (!A().canGM('하우스룰')) return;
+  async function drop(box, el, opts) {
+    if (!gmOk(opts)) return;
     if (!confirm('아르마 「' + el.n + '」를 지울까요? 낀 캐릭터에게서도 빠져요.')) return;
     try {
       await D4EHouse.dropEl(el.id);
-      box.style.display = 'none';
+      opts.close();
+      if (opts.saved) opts.saved(null);
     } catch (err) {
-      $('arMsg').textContent = '지우지 못했어요: ' + err.message;
+      say(box, '지우지 못했어요: ' + err.message);
     }
   }
-  function onClick(ev, box, el) {
+  function onClick(ev, box, el, opts) {
     var t = ev.target;
-    if (t === box || t.hasAttribute('data-ar-x')) box.style.display = 'none';
+    if (t === box || t.hasAttribute('data-ar-x')) opts.close();
     else if (t.hasAttribute('data-ar-del')) t.parentNode.remove();
     else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'));
-    else if (t.hasAttribute('data-ar-save')) save(box, el);
-    else if (t.hasAttribute('data-ar-drop')) drop(box, el);
-    else if (t.closest('[data-ar-img]')) $('arImgF').click();
+    else if (t.hasAttribute('data-ar-save')) save(box, el, opts);
+    else if (t.hasAttribute('data-ar-drop')) drop(box, el, opts);
+    else if (t.closest('[data-ar-img]')) find(box, 'arImgF').click();
     else if (t.hasAttribute('data-ar-imgdel')) setImg(box, el, '');
   }
-  /* el 이 없으면 새 아르마. GM(하우스룰 권한)만 연다. set = 저장할 세팅(세션 노트가 캠페인의 메이킹 세팅을 넘긴다 — 없으면 지금 보는 세팅) */
-  var editSet = '';
-  function edit(el, set) {
-    if (!A().canGM('하우스룰')) return;
-    editSet = set || '';
+  /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 고치는 칸을 아무 상자(box)에나 그린다 — 제작기의 창도, 세션 노트 자기 화면의 창도 이 하나를 쓴다.
+     opts: set 저장할 세팅 · common 새것을 모든 세팅 공통으로 · close 닫기 · saved(out | null 지움) · trusted 노트가 GM 을 확인함 */
+  function mount(box, el, opts) {
+    opts = Object.assign({}, opts);
+    opts.close =
+      opts.close ||
+      function () {
+        box.style.display = 'none';
+      };
     el = el ? JSON.parse(JSON.stringify(el)) : blank();
+    box.innerHTML = formHtml(el, el.id ? D4EHouse.isCommon(el.id) : !!opts.common);
+    find(box, 'arP').setAttribute('list', 'arParts');
+    box.onclick = function (ev) {
+      onClick(ev, box, el, opts);
+    };
+    wireImg(box, el);
+  }
+  /* 제작기의 창: el 이 없으면 새 아르마. set = 저장할 세팅(없으면 지금 보는 세팅) */
+  function edit(el, set, opts) {
+    if (!A().canGM('하우스룰')) return;
     var box = $('armaEd');
     if (!box) {
       box = document.createElement('div');
@@ -543,13 +579,8 @@
       box.className = 'mtbox';
       document.body.appendChild(box);
     }
-    box.innerHTML = formHtml(el, el.id ? D4EHouse.isCommon(el.id) : false);
-    $('arP').setAttribute('list', 'arParts');
+    mount(box, el, Object.assign({ set: set || '' }, opts));
     box.style.display = 'flex';
-    box.onclick = function (ev) {
-      onClick(ev, box, el);
-    };
-    wireImg(box, el);
   }
 
   /* ---------- 캠페인 카드 들여오기 (GM) ---------- */
@@ -602,6 +633,7 @@
     blocks: blocks,
     problems: problems,
     line: line,
+    statsKo: statsKo,
     listOf: listOf,
     addOf: addOf,
     bonusesOf: bonusesOf,
@@ -609,6 +641,9 @@
     powerKo: powerKo,
     auto: auto,
     edit: edit,
+    mount: mount,
+    saveEl: saveEl,
+    blank: blank,
     importSeed: importSeed
   };
 })();

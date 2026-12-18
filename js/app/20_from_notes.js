@@ -7,7 +7,8 @@
        ?enc=<조우 id>                   조우 판 · ?newenc=1&fold=&name=&plv=&pn= 새 조우
        ?mon=<몬스터 id>[&edit=1]        몬스터 · ?newmon=1 새 몬스터
        ?arma=<아르마 id>|new[&set=]     아르마 고치기 · 새 아르마(GM, 12-19) — 저장하면 kind dnd4e_house
-     저장하면 js/share.js 가 노트에 알리고({d4e:'saved'|'deleted', kind, id}), 닫기 전에 노트가 D4ENotes 로 안 저장한 것을 묻는다. */
+     저장하면 js/share.js 가 노트에 알리고({d4e:'saved'|'deleted', kind, id}), 닫기 전에 노트가 D4ENotes 로 안 저장한 것을 묻는다.
+     창 없이 부르는 일: D4ENotes.arma(시트 id, 할 일) — 노트가 자기 화면에서 아르마를 끼고 뺀다(아래 noteArma) */
   var FROM_NOTES = new URLSearchParams(location.search);
   function noteJob(q) {
     var embed = q.get('embed') === '1',
@@ -81,6 +82,7 @@
       $('monNote').textContent = '제작기에 GM 으로 서명한 브라우저에서만 열 수 있어요.';
       return;
     }
+    if (!isEnc) D4EEnc.showList();
     if (!isEnc)
       return D4EMon.load().then(function () {
         D4EMon.openFor(q.get('mon'), edit);
@@ -148,8 +150,52 @@
         : '새 시트를 만들었어요. 위의 「서명하기」를 먼저 하면 저절로 저장돼요. 다 짜면 「팀에 올리기」를 눌러 주세요'
     );
   }
+  /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 노트는 자기 화면에서 아르마를 끼고 빼고, 계산(수치 · 요약)과 저장만 숨겨 둔 이 제작기가 한다.
+     x 가 없으면 지금 모양만, 있으면 ARMA_OPS 의 일을 하고 올린 뒤 {can 고칠 수 있나, model 아르마 칸, sum 새 요약} */
+  async function noteArma(id, x) {
+    for (var i = 0; i < 120 && !db; i++) await new Promise(sleepTick);
+    if (!db) throw new Error('룰 데이터를 아직 못 읽었어요');
+    var row = await D4EShare.get(id);
+    if (!row) throw new Error('이 시트가 제작기에 없어요');
+    var can = teamCanEdit(row),
+      d = row.data || {};
+    if (x) {
+      if (!can) throw new Error('이 시트는 주인이나 GM 만 고칠 수 있어요. 제작기에 서명한 브라우저인지 확인해 주세요.');
+      d.eq = JSON.parse(JSON.stringify(d.eq || {}));
+      var err = armaOp(teamBuilt(row).ch, x);
+      if (err) throw new Error(err);
+      d.equip = equipIds(d.eq);
+      var bb = teamBuilt(row);
+      d.sum = summary(bb.ch, bb.r);
+      d.at = Date.now();
+      await D4EShare.put(id, d);
+      noteArmaLocal(id, d);
+    }
+    return { can: can, model: armaModel(teamBuilt(row).ch), sum: d.sum };
+  }
+  function sleepTick(ok) {
+    setTimeout(ok, 500);
+  }
+  /* 이 브라우저에 같은 시트가 있으면 맞춰 둔다 — 그대로 두면 다음 저장이 옛 아르마로 덮는다 */
+  function noteArmaLocal(id, d) {
+    var c = chars[id];
+    if (!c) return;
+    var clean = !chUnsaved(c);
+    c.eq = JSON.parse(JSON.stringify(d.eq));
+    c.equip = d.equip.slice();
+    if (clean && c.foreign) markForeign(c, d.at);
+    else if (clean) c.mt = c.sy = d.at;
+    SNAP[id] = sig(c);
+    saveRaw();
+    if (c === cur) rebuild();
+  }
   /* 노트가 액자를 닫기 전에 부른다. 내 시트는 여기서 바로 올리고, 남은 것이 있으면 그 글을 돌려준다 */
   window.D4ENotes = {
+    arma: noteArma,
+    /* 노트 자기 화면의 상자에 아르마 고치는 칸을 그린다 — 칸 · 검사 · 그림 올리기 · 저장은 js/arma.js 하나(D4EArma.mount) */
+    armaEdit: function (box, el, opts) {
+      D4EArma.mount(box, el, opts);
+    },
     async unsaved() {
       if (window.D4EEnc && D4EEnc.dirty()) return '조우 판에 저장하지 않은 것이 있어요.';
       if (window.D4EMon && D4EMon.editing()) return '고치던 몬스터를 아직 저장하지 않았어요.';
