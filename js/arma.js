@@ -341,6 +341,7 @@
           return x.trim();
         });
       b.classList.toggle('on', vals.indexOf(b.getAttribute('data-v')) >= 0);
+      b.setAttribute('aria-pressed', String(b.classList.contains('on')));
     });
   }
   /* 미리 보기: 적는 대로 카드 한 장을 다시 그린다 */
@@ -679,7 +680,7 @@
   }
   async function drop(box, el, opts) {
     if (!gmOk(opts)) return;
-    if (!confirm('아르마 「' + el.n + '」를 지울까요? 낀 캐릭터에게서도 빠져요.')) return;
+    if (!askBox(box, '아르마 「' + el.n + '」를 지울까요? 낀 캐릭터에게서도 빠져요.')) return;
     try {
       await D4EHouse.dropEl(el.id);
       opts.close();
@@ -688,9 +689,37 @@
       say(box, '지우지 못했어요: ' + err.message);
     }
   }
+  /* 12-19 망령 「더 개선하거나 추가할 부분 없는지 검토」: 고친 것이 있으면 닫기 전에 묻는다 · Esc 닫기 · Ctrl+S 저장.
+     묻는 창은 그 상자가 있는 문서(세션 노트면 노트 창)에서 띄운다 */
+  function askBox(box, msg) {
+    return box.ownerDocument.defaultView.confirm(msg);
+  }
+  function closeAsk(box, el, opts) {
+    if (JSON.stringify(collect(box, el)) !== box._start && !askBox(box, '고친 것을 저장하지 않고 닫을까요?')) return;
+    opts.close();
+  }
+  function onKey(ev, box, el, opts) {
+    if (ev.key === 'Escape') {
+      ev.stopPropagation();
+      closeAsk(box, el, opts);
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
+      ev.preventDefault();
+      save(box, el, opts);
+    }
+  }
+  /* 글 칸 밖을 눌러 둔 때도 Esc 가 듣게 문서에 건다. 창이 문서에서 빠지면 스스로 뗀다 */
+  function keyWire(box, el, opts) {
+    var doc = box.ownerDocument;
+    if (box._key) doc.removeEventListener('keydown', box._key);
+    box._key = function (ev) {
+      if (!box.isConnected) doc.removeEventListener('keydown', box._key);
+      else if (box.getClientRects().length) onKey(ev, box, el, opts);
+    };
+    doc.addEventListener('keydown', box._key);
+  }
   function onClick(ev, box, el, opts) {
     var t = ev.target;
-    if (t === box || t.hasAttribute('data-ar-x')) opts.close();
+    if (t === box || t.hasAttribute('data-ar-x')) closeAsk(box, el, opts);
     else if (t.hasAttribute('data-ar-del')) t.parentNode.remove();
     else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'));
     else if (t.hasAttribute('data-ar-tg')) tagClick(box, t);
@@ -718,8 +747,10 @@
     box.oninput = function () {
       preview(box, el);
     };
+    keyWire(box, el, opts);
     wireImg(box, el);
     preview(box, el);
+    box._start = JSON.stringify(collect(box, el));
   }
   /* 제작기의 창: el 이 없으면 새 아르마. set = 저장할 세팅(없으면 지금 보는 세팅) */
   function edit(el, set, opts) {

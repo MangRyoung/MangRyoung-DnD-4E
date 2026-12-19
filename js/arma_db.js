@@ -139,6 +139,8 @@
     return (
       '<div class="drow adb-row' +
       (V.sel === d.id ? ' on' : '') +
+      '" style="border-left-color:' +
+      D4EArmaCard.colorOf(e) +
       '" data-adb-id="' +
       esc(d.id) +
       '">' +

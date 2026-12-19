@@ -16,7 +16,11 @@ const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르�
   await p.context().addInitScript((d) => {
     window.__FAKE_DB = { dnd4e_char: { c_o: d.doc }, dnd4e_house: d.house };
   }, { doc, house });
-  p.on('dialog', (d) => d.accept().catch(() => {}));
+  const said = [];
+  p.on('dialog', (d) => {
+    said.push(d.message());
+    d.accept().catch(() => {});
+  });
   await p.goto(base);
   await p.waitForFunction(() => window.D4EApp && D4EApp.db && D4EApp.db() && window.D4EHouse && D4EHouse.count() > 0, null, { timeout: 60000 });
   await p.click('.tabs [data-tab="data"]');
@@ -30,6 +34,15 @@ const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르�
   await p.click('#adbList [data-adb-id="ID_HOUSE_ARMA_T1"]');
   out.view = (await p.innerText('#adbView')).replace(/\s+/g, ' ');
   await p.screenshot({ path: 'shots/' + tag + 'arma_db.png', fullPage: !mobile });
+  /* 12-19 닫기 묻기: 그대로면 바로 닫히고, 고친 뒤 Esc 면 묻고 닫는다 */
+  await p.click('#adbView [data-adb="edit"]');
+  await p.waitForSelector('#armaEd #arN');
+  await p.keyboard.press('Escape');
+  out.closeClean = [await p.isVisible('#armaEd'), said.length];
+  await p.click('#adbView [data-adb="edit"]');
+  await p.fill('#armaEd #arN', '세그만타타 고침');
+  await p.keyboard.press('Escape');
+  out.closeDirty = [await p.isVisible('#armaEd'), said.slice(-1)[0]];
   /* 복제 → 고치는 창(이름에 「(복제)」) → 저장하면 목록에 하나 더 */
   await p.click('#adbView [data-adb="copy"]');
   await p.waitForSelector('#armaEd #arN');
