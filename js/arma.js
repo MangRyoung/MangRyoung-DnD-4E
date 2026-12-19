@@ -349,6 +349,7 @@
     var pv = find(box, 'arPv');
     syncTags(box);
     if (pv) pv.innerHTML = D4EArmaCard.html(collect(box, el), { auto: true });
+    sugShow(box, el);
   }
   /* 세션 노트 문서에 그릴 때는 모양(css/arma.css)을 그 문서에 한 번 붙인다 */
   function useCss(doc) {
@@ -467,11 +468,13 @@
 
   /* ---------- 자동화 구문 ---------- */
   function autoFields(el) {
-    var a = el.auto || {};
+    var a = el.auto || {},
+      s = suggestAuto(el);
     return (
       '<details class="ar-grp"' +
-      (a.pw || a.pas ? ' open' : '') +
+      (a.pw || a.pas || s.pw.length || s.pas.length ? ' open' : '') +
       '><summary><h4>자동화 구문<small>맵툴 · 노트 전투가 실행해요 — 비워 두면 글만</small></h4></summary>' +
+      '<div class="ar-sug" id="arSug" hidden></div>' +
       field(
         '자동화 구문 — 파워 단추',
         area('arFxPw', a.pw, '예) 회복 서지+1d6 자신 · 상태 멍함 대상 내다음턴끝'),
@@ -484,6 +487,275 @@
       ) +
       '</details>'
     );
+  }
+  /* ---------- 자동화 추천 ---------- */
+  /* 12-19 망령 「자동화 구문은 추천기가 있긴 해야될 것 같은데?」 · 「호환 구문을 되게 다양하게 미리 만들어둬야」: 아르마 효과 글(한글)을 읽어 구문 줄을 추천한다.
+     표 한 줄 = [무리, 정규식, 줄 만들기(m, 문장)]. 한 문장에서 무리마다 처음 맞은 줄 하나만 — 위에 둔 것이 더 자세한 꼴.
+     대상에게 거는 상태 · 밀기는 몬스터 추천기(D4EMonFx.suggestKo), 조건 붙은 상시 보정은 D4EMonFx.suggestTrait 를 같이 쓴다 */
+  var KO_DUR_A = [
+    [/내성\s*(?:종료|굴림으로 (?:끝|종료))|\(내성\)/, '내성'],
+    [/(?:자신의|내|당신의) 다음 (?:차례|턴) (?:시작)/, '내다음턴시작'],
+    [/(?:자신의|내|당신의) 다음 (?:차례|턴) (?:종료|끝)/, '내다음턴끝'],
+    [/(?:대상|적|그)의 다음 (?:차례|턴) (?:시작)/, '대상다음턴시작'],
+    [/(?:대상|적|그)의 다음 (?:차례|턴) (?:종료|끝)/, '대상다음턴끝'],
+    [/이번 (?:차례|턴) (?:종료|끝)/, '내턴끝'],
+    [/조우 (?:종료|끝|가 끝날)/, '조우']
+  ];
+  function durKo(s) {
+    for (var i = 0; i < KO_DUR_A.length; i++) if (KO_DUR_A[i][0].test(s)) return KO_DUR_A[i][1];
+    return '';
+  }
+  /* 「1d6+레벨」 · 「지혜 수정치」 · 「레벨의 절반」 → 구문 식. 못 읽으면 '' */
+  var EXPR_KO = /^(?:\d+d\d+|\d+|레벨|반레벨|근력|건강|민첩|지능|지혜|매력)(?:[+-](?:\d+d\d+|\d+|레벨|반레벨|근력|건강|민첩|지능|지혜|매력))*$/;
+  function exprKo(t) {
+    var x = String(t || '')
+      .replace(/레벨의\s*(?:절반|반)|레벨\s*\/\s*2|1\/2\s*레벨/g, '반레벨')
+      .replace(/(근력|건강|민첩|지능|지혜|매력)\s*(?:능력\s*)?수정치/g, '$1')
+      .replace(/자신의|당신의|\s+/g, '')
+      .replace(/D/g, 'd');
+    return EXPR_KO.test(x) ? x : '';
+  }
+  var DEF_KO = [
+    [/AC/, 'AC'],
+    [/체질|인내/, '인내'],
+    [/반사/, '반사'],
+    [/의지/, '의지'],
+    [/모든 방어/, '모든방어']
+  ];
+  function durTail(s) {
+    var d = durKo(s);
+    return d ? ' ' + d : '';
+  }
+  var AUTO_KO = [
+    /* 회복: 원기 + 더하기 → 원기만 → HP 만 */
+    [
+      'heal',
+      /원기(?:를|를 1회|\s*1회)?\s*소모(?:하고|하여|해|한 뒤)[^.]*?HP를\s*([^.]+?)만큼\s*(?:추가로\s*|더\s*)?회복/,
+      function (m) {
+        var e = exprKo(m[1]);
+        return e ? '회복 서지+' + e + ' 자신' : '회복 서지 자신';
+      }
+    ],
+    [
+      'heal',
+      /원기(?:를|를 1회|\s*1회)?\s*소모(?:하여|해|하고)?\s*(?:HP를\s*)?회복|원기를 소모한 것처럼 회복/,
+      function () {
+        return '회복 서지 자신';
+      }
+    ],
+    [
+      'heal',
+      /HP를\s*([^.]+?)(?:만큼|을|를)?\s*회복/,
+      function (m) {
+        var e = exprKo(m[1]);
+        return e ? '회복 ' + e + ' 자신' : '';
+      }
+    ],
+    /* 임시 HP */
+    [
+      'thp',
+      /((?:자신의\s*)?(?:레벨의\s*(?:절반|반)|(?:근력|건강|민첩|지능|지혜|매력)\s*(?:능력\s*)?수정치|[^.\s]+?))만큼의 임시 HP|임시 HP(?:를)?\s*([^.\s]+?)(?:만큼|을|를)?\s*(?:얻|받|\.|$)|([^.\s]+?)의 임시 HP/,
+      function (m) {
+        var e = exprKo(m[1] || m[2] || m[3]);
+        return e ? '임시HP ' + e + ' 자신' : '';
+      }
+    ],
+    /* 내성 굴림(+보너스) */
+    [
+      'save',
+      /내성 굴림(?:에|을)?\s*\+(\d+)[^.]*?(?:굴|합)|\+(\d+) 보너스를 받아 내성 굴림/,
+      function (m) {
+        return '내성굴림 +' + (m[1] || m[2]);
+      }
+    ],
+    [
+      'save',
+      /내성 굴림을\s*(?:한 번\s*)?(?:굴립|합|굴린|한다|할 수)/,
+      function () {
+        return '내성굴림';
+      }
+    ],
+    /* 자기 이동 */
+    [
+      'move',
+      /(\d+)\s*칸(?:까지)?\s*(?:을\s*)?순보/,
+      function (m) {
+        return '시프트 ' + m[1] + ' 자신';
+      }
+    ],
+    [
+      'move',
+      /(\d+)\s*칸(?:까지)?\s*(?:을\s*)?순간\s*이동/,
+      function (m) {
+        return '순간이동 ' + m[1] + ' 자신';
+      }
+    ],
+    /* 자신에게 거는 글 효과(지속이 적혀 있을 때만): 투명 · 은신 · 저항 · 방어 · 명중 · 피해 보정 */
+    [
+      'self',
+      /(투명화|투명|은신|비행)\s*(?:상태가 됩니다|상태가 된다|상태로|합니다|해집니다)/,
+      function (m, s) {
+        return '기타 ' + (m[1] === '투명' ? '투명화' : m[1]) + ' 자신' + durTail(s);
+      }
+    ],
+    [
+      'res',
+      /모든 피해에\s*(?:대해\s*)?저항\s*(\d+)|저항\s*(\d+)\s*\(모든 피해\)/,
+      function (m, s) {
+        return durKo(s) ? '기타 저항 ' + (m[1] || m[2]) + ' 자신' + durTail(s) : '';
+      }
+    ],
+    [
+      'def',
+      /((?:AC|체질|인내|반사|의지|모든 방어)(?:(?:와|과|,|및|\s)+(?:AC|체질|인내|반사|의지|모든 방어))*)\s*(?:방어)?에\s*\+(\d+)/,
+      function (m, s) {
+        if (!durKo(s) || /or|또는|중 하나/.test(m[1])) return '';
+        var ks = DEF_KO.filter(function (d) {
+          return d[0].test(m[1]);
+        }).map(function (d) {
+          return d[1] + '+' + m[2];
+        });
+        return ks.length ? '보정 ' + ks.join(',') + ' 자신' + durTail(s) : '';
+      }
+    ],
+    [
+      'atk',
+      /(명중|공격 굴림|피해 굴림|피해)에\s*\+(\d+)/,
+      function (m, s) {
+        if (!durKo(s) || /때|경우|동안|대상|적에게/.test(s.replace(/까지[^.]*$/, ''))) return '';
+        return '보정 ' + (/명중|공격/.test(m[1]) ? '명중' : '피해') + '+' + m[2] + ' 자신' + durTail(s);
+      }
+    ],
+    /* 대상에게 상태: 「적을 기절시킵니다 · 대상을 멍함 상태로 만듭니다」(괄호 안은 정예 · 단독용 다른 상태라 첫 것만) */
+    [
+      'tstate',
+      /(?:적|대상|그)(?:을|를|은|는)?\s*(멍함|멍하게|기절|감속|고정|구속|약화|실명|넘어짐)(?:\([^)]*\))?\s*(?:상태로 만듭니다|상태로 만든다|시킵니다|시킨다|상태가 됩니다|됩니다|만듭니다)/,
+      function (m, s) {
+        var st = { '멍하게': '멍함' }[m[1]] || m[1];
+        if (st === '넘어짐') return '넘어뜨리기';
+        return '상태 ' + st + ' 대상' + (durTail(s) || ' 내다음턴끝');
+      }
+    ],
+    /* 자신에게 상태가 「끝난다 · 풀린다」는 손으로(구문 없음) */
+    [
+      'misc',
+      /(\d+)\s*칸\s*(?:밀어냅니다|밀어낸다|밀칩니다)/,
+      function (m) {
+        return '밀기 ' + m[1];
+      }
+    ]
+  ];
+  function koLines(text) {
+    var out = [];
+    String(text || '')
+      .split(/(?<=[.])\s+/)
+      .forEach(function (s) {
+        var done = {};
+        AUTO_KO.forEach(function (r) {
+          if (done[r[0]]) return;
+          var m = r[1].exec(s),
+            l = m ? r[2](m, s) : '';
+          if (l) {
+            done[r[0]] = 1;
+            out.push(l);
+          }
+        });
+      });
+    return out;
+  }
+  function uniq(list) {
+    return list.filter(function (l, i) {
+      return l && list.indexOf(l) === i;
+    });
+  }
+  /* 추천: {pw 파워 단추 줄들, pas 패시브 줄들}. 조건 없는 상시 보정(「피해에 +4」)은 수치 칸이 맡으므로 뺀다 */
+  /* 상시 칸 추천은 「조우 / …」 · 「일일 / …」처럼 쓸 때가 붙은 문장을 뺀다(그건 단추로 쓰는 효과라 상시로 걸면 안 됨) */
+  var USE_HEAD = /^\s*(?:조우|일일|무제한|At-Will|Encounter|Daily)\s*\//i;
+  function passiveText(text) {
+    return String(text || '')
+      .split(/(?<=[.])\s+/)
+      .filter(function (s) {
+        return !USE_HEAD.test(s);
+      })
+      .join(' ');
+  }
+  function suggestAuto(e) {
+    var sp = e.sp || {},
+      M = window.D4EMonFx,
+      pw = powerRows(sp['Power'])
+        .map(function (p) {
+          return p.text;
+        })
+        .join(' '),
+      pas = [sp['Property'], sp['Special']].filter(Boolean).join(' ');
+    return {
+      pw: uniq(koLines(pw).concat(M ? M.suggestKo(pw, '') : [])),
+      pas: uniq(
+        koLines(passiveText(pas)).concat(
+          M
+            ? M.suggestTrait({ t: pas }).filter(function (l) {
+                return /\+\d+\s+\S/.test(l);
+              })
+            : []
+        )
+      )
+    };
+  }
+  /* 「추천 넣기」: 칸에 없는 줄만 뒤에 붙인다 */
+  function sugFill(box, el) {
+    var s = suggestAuto(collect(box, el)),
+      n = 0;
+    [
+      ['arFxPw', s.pw],
+      ['arFxPas', s.pas]
+    ].forEach(function (k) {
+      var inp = find(box, k[0]),
+        have = inp.value.split('\n').map(function (x) {
+          return x.trim();
+        }),
+        add = k[1].filter(function (l) {
+          return have.indexOf(l) < 0;
+        });
+      n += add.length;
+      if (add.length) inp.value = (inp.value.trim() ? inp.value.trim() + '\n' : '') + add.join('\n');
+    });
+    say(box, n ? '추천 ' + n + '줄을 넣었어요 — 저장 전에 한 번 봐 주세요' : '더 넣을 추천이 없어요');
+  }
+  /* 미리 보기와 같이: 칸에 아직 없는 추천 줄을 보여 준다 */
+  function sugShow(box, el) {
+    var host = find(box, 'arSug');
+    if (!host) return;
+    var s = suggestAuto(collect(box, el)),
+      a = collect(box, el).auto || {},
+      miss = function (list, have) {
+        return list.filter(function (l) {
+          return (
+            String(have || '')
+              .split('\n')
+              .map(function (x) {
+                return x.trim();
+              })
+              .indexOf(l) < 0
+          );
+        });
+      },
+      pw = miss(s.pw, a.pw),
+      pas = miss(s.pas, a.pas);
+    host.hidden = !pw.length && !pas.length;
+    host.innerHTML = host.hidden
+      ? ''
+      : '<b>글에서 읽은 추천</b>' +
+        pw
+          .map(function (l) {
+            return '<code>파워 · ' + esc(l) + '</code>';
+          })
+          .join('') +
+        pas
+          .map(function (l) {
+            return '<code>패시브 · ' + esc(l) + '</code>';
+          })
+          .join('') +
+        '<button type="button" class="ar-add" data-ar-sug>추천 넣기</button>';
   }
   /* 구문이 틀렸으면 저장하지 않고 몇째 줄인지 알린다 */
   function autoErrs(out) {
@@ -723,11 +995,12 @@
     else if (t.hasAttribute('data-ar-del')) t.parentNode.remove();
     else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'));
     else if (t.hasAttribute('data-ar-tg')) tagClick(box, t);
+    else if (t.hasAttribute('data-ar-sug')) sugFill(box, el);
     else if (t.hasAttribute('data-ar-save')) save(box, el, opts);
     else if (t.hasAttribute('data-ar-drop')) drop(box, el, opts);
     else if (t.closest('[data-ar-img]')) find(box, 'arImgF').click();
     else if (t.hasAttribute('data-ar-imgdel')) setImg(box, el, '');
-    if (t.matches('[data-ar-del],[data-ar-add],[data-ar-tg]')) preview(box, el);
+    if (t.matches('[data-ar-del],[data-ar-add],[data-ar-tg],[data-ar-sug]')) preview(box, el);
   }
   /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 고치는 칸을 아무 상자(box)에나 그린다 — 제작기의 창도, 세션 노트 자기 화면의 창도 이 하나를 쓴다.
      opts: set 저장할 세팅 · common 새것을 모든 세팅 공통으로 · close 닫기 · saved(out | null 지움) · trusted 노트가 GM 을 확인함 */
@@ -818,6 +1091,7 @@
     line: line,
     statsKo: statsKo,
     statList: statList,
+    suggestAuto: suggestAuto,
     powersKo: powersKo,
     mtImgOf: mtImgOf,
     listOf: listOf,

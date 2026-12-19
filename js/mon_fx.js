@@ -110,7 +110,7 @@
   var TRAIT_CND = [
     [/\bwhile (?:it is |you are |the [\w ]+ is )?bloodied|반죽음 상태인 동안|반죽음일 때|피투성이인 동안/i, '자신혈흔'],
     [
-      /(?:against|to|attacking) (?:a |any )?bloodied|bloodied (?:targets?|enemies|creatures?)|혈흔 상태인 (?:대상|적)|반죽음 상태인 (?:대상|적)/i,
+      /(?:against|to|attacking) (?:a |any )?bloodied|bloodied (?:targets?|enemies|creatures?)|혈흔 상태인 (?:대상|적)|반죽음 상태인 (?:대상|적)|반죽은 (?:대상|적)/i,
       '대상혈흔'
     ],
     [/combat advantage|전투\s*우위/i, '전투우위'],
@@ -305,6 +305,8 @@
 
   window.D4EMonFx = {
     suggest: suggest,
+    suggestKo: suggestKo,
+    suggestTrait: suggestTrait,
     textOf: textOf,
     compileAll: compileAll,
     rowHtml: rowHtml,

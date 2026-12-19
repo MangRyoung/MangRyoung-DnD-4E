@@ -92,6 +92,10 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.click('.crop-back [data-crop="ok"]');
   await p.waitForSelector('#armaEd .ar-pic-pick img');
   await p.click('#armaEd details.ar-grp > summary');
+  /* 12-19 자동화 추천: 파워 글 「임시 HP 5」 → 추천 줄 · 「추천 넣기」 */
+  out.sug = (await p.textContent('#arSug')).trim();
+  await p.click('#armaEd [data-ar-sug]');
+  out.sugPw = [await p.inputValue('#arFxPw'), await p.isVisible('#arSug')];
   await p.fill('#arFxPas', '상시: 보정 피해+2 엉터리조건');
   await p.click('#armaEd [data-ar-save]');
   await p.waitForTimeout(300);

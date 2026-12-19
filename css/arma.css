@@ -72,3 +72,6 @@
   .ar-ed-prev{border-right:0;border-bottom:1px solid var(--a-line)}
   .ar-basic{grid-template-columns:minmax(0,1fr)}.ar-ed-img{flex-direction:row;align-items:flex-end}
 }
+/* 12-19 자동화 추천(js/arma.js suggestAuto) */
+.ar-sug{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;padding:8px 10px;border:1px dashed var(--a-acc);border-radius:9px;background:color-mix(in srgb,var(--a-acc) 6%,var(--a-card));font-size:12.5px}
+.ar-sug[hidden]{display:none}.ar-sug b{color:var(--a-acc);margin-right:4px}.ar-sug code{background:var(--a-soft);color:var(--a-ink);padding:1px 7px;border-radius:5px;font-size:12px}.ar-sug .ar-add{margin:0 0 0 auto}
