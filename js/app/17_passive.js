@@ -405,7 +405,7 @@
     if (o.k === 'etc') return who + ': ' + o.t + d;
     if (o.k === 'sv') return '내성 굴림' + (o.b ? ' ' + sg(o.b) : '');
     if (o.k === 'thp') return who + ' 임시 HP ' + o.v;
-    if (o.k === 'heal') return who + ' 회복 ' + (o.sg ? '서지값' + (o.v ? ' + ' + o.v : '') : o.v);
+    if (o.k === 'heal') return who + ' 회복 ' + (o.sg ? (o.ns ? '' : '원기 1 소모 · ') + '서지값' + (o.v ? ' + ' + o.v : '') : o.v);
     if (o.k === 'mv') return o.m + ' ' + (o.v || '') + '칸 (' + who + ')';
     if (o.k === 'og') return who + ' 지속 피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + d;
     if (o.k === 'note') return '메모: ' + o.t;

@@ -2,7 +2,7 @@
  * 한 줄 = 효과 하나.  [때:] 동작 인자 [대상] [지속]
  *   상시: 보정 명중+1 전투우위  — 패시브 칸에 적으면 늘 켜져 있다가 조건(근접 원거리 전투우위 대상혈흔 대상넘어짐)이 맞을 때만 굴림에 더해진다
  *   때   : 명중 | 빗나감 | 효과 | 치명타   (안 적으면 공격 파워는 명중, 아니면 효과)
- *   동작 : 상태 멍함,감속 | 지속피해 5 화염 | 반감 | 임시HP 식 | 회복 식 · 회복 서지+식
+ *   동작 : 상태 멍함,감속 | 지속피해 5 화염 | 반감 | 임시HP 식 | 회복 식 · 회복 서지+식(원기 1 소모) · 회복 서지값+식(소모 없이 서지 값만)
  *          기타 글 (걸어 두고 지속이 끝나면 풀리는 글 효과: 저항 · 보정 등)
  *          보정 명중+2,피해+4 (굴림에 실제로 더해짐. AC 인내 반사 의지 모든방어 · 내명중 내피해 = 이 대상에게 내가 칠 때)
  *          내성굴림 [+N] (바로 내성 굴림을 한 번 굴린다. 기본 자신)
@@ -435,18 +435,18 @@
       op.to = to || 's';
       return op;
     }
+    /* 12-19 맵툴 시험: 「원기를 소모하고」인데 원기가 줄지 않았다 → 회복 서지 = 원기 1 소모, 「원기를 쓴 것처럼」은 회복 서지값(소모 없음) */
     if (head === '회복') {
       var v = tk.join(''),
-        sg = 0;
-      if (/^서지/.test(v)) {
-        sg = 1;
-        v = v.slice(2).replace(/^\+/, '');
-      }
+        sg = /^서지/.test(v) ? 1 : 0,
+        ns = /^서지값/.test(v) ? 1 : 0;
+      if (sg) v = v.slice(ns ? 3 : 2).replace(/^\+/, '');
       if (v && !isExpr(v)) return err('회복 뒤 식을 못 읽었어요');
       if (!v && !sg) return err('회복 뒤에 양이 없어요');
       op.k = 'heal';
       op.v = v;
       if (sg) op.sg = 1;
+      if (ns) op.ns = 1;
       op.to = to || 's';
       return op;
     }
@@ -501,7 +501,7 @@
         (o.d !== '내다음턴끝' ? ' ' + o.d : '');
     else if (o.k === 'og') t = '지속피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내성' ? ' ' + o.d : '');
     else if (o.k === 'thp') t = '임시HP ' + o.v + (o.to === 't' ? ' 대상' : '');
-    else if (o.k === 'heal') t = '회복 ' + (o.sg ? '서지' + (o.v ? '+' + o.v : '') : o.v) + (o.to === 't' ? ' 대상' : '');
+    else if (o.k === 'heal') t = '회복 ' + (o.sg ? (o.ns ? '서지값' : '서지') + (o.v ? '+' + o.v : '') : o.v) + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'mv') t = o.m + (o.v ? ' ' + o.v : '') + (o.to === 's' ? ' 자신' : '');
     return pre + t;
   }
@@ -573,7 +573,7 @@
         out.push(D(Object.assign(b, { k: 'fx', lab: (o.c ? cl(o.c) + ' ' : '') + lab.join(' · '), st: '', og: 0, ogt: '', mod: md })));
       } else if (o.k === 'og') out.push(D(Object.assign(b, { k: 'fx', lab: '', st: '', og: o.n, ogt: o.ty || '' })));
       else if (o.k === 'thp') out.push(Object.assign(b, { k: 'thp', v: calc(o.v, ctx) }));
-      else if (o.k === 'heal') out.push(Object.assign(b, { k: 'heal', v: o.v ? calc(o.v, ctx) : '0', sg: o.sg ? 1 : 0 }));
+      else if (o.k === 'heal') out.push(Object.assign(b, { k: 'heal', v: o.v ? calc(o.v, ctx) : '0', sg: o.sg ? 1 : 0, ns: o.ns ? 1 : 0 }));
       else if (o.k === 'mv') out.push(Object.assign(b, { k: 'note', t: o.m + (o.v ? ' ' + calc(o.v, ctx) + '칸' : '') }));
     });
     return out;
@@ -744,8 +744,8 @@
             sen
           );
         if (sv) push('내성굴림' + (sv[2] ? ' ' + sv[2].replace('–', '-') : '') + (sv[1] === 'you' ? '' : ' 대상'));
-        if (/^you (can |may )?spend a healing surge\b/.test(sen) || /^you regain hit points as if you had spent a healing surge/.test(sen))
-          push('회복 서지');
+        if (/^you (can |may )?spend a healing surge\b/.test(sen)) push('회복 서지');
+        else if (/^you regain hit points as if you had spent a healing surge/.test(sen)) push('회복 서지값');
       });
     return out;
   }
