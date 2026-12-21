@@ -516,6 +516,15 @@
       .join('\n');
   }
 
+  /* 12-21 전체 검토: 기타 글의 「근력 수정치」 같은 말은 내보낼 때 숫자로 — 맵툴의 저항 · 취약 자동 계산(dmg_rv)이 숫자만 읽는다 */
+  function etcText(text, ctx) {
+    if (!ctx) return text;
+    return String(text).replace(/(근력|힘|건강|체질|민첩|지능|지혜|매력)\s*수정치/g, function (all, w) {
+      var v = ctx[AB[w]];
+      return typeof v === 'number' ? String(v) : all;
+    });
+  }
+
   /* 맵툴이 실행할 꼴로. 상태는 하나씩 나눈다. */
   function compile(ops, ctx) {
     var out = [];
@@ -539,7 +548,7 @@
         o.s.forEach(function (n) {
           out.push(D(Object.assign({}, b, { k: 'fx', lab: n === '전투불리' ? '전투 불리' : n, st: ST_KEY[n], og: 0, ogt: '' })));
         });
-      else if (o.k === 'etc') out.push(D(Object.assign(b, { k: 'fx', lab: o.t, st: '', og: 0, ogt: '' })));
+      else if (o.k === 'etc') out.push(D(Object.assign(b, { k: 'fx', lab: etcText(o.t, ctx), st: '', og: 0, ogt: '' })));
       else if (o.k === 'give')
         out.push(
           D(
