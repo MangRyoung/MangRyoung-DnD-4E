@@ -30,11 +30,12 @@
   function lvOf(e) {
     return +(e.sp || {})['Level'] || 0;
   }
-  function hit(d) {
+  /* anyPart = 부위는 따지지 않고(부위 단추의 개수를 셀 때) */
+  function hit(d, anyPart) {
     var e = d.el,
       p = D4EArma.partOf(e);
     if (V.set && (V.set === '_common' ? d.set : d.set && d.set !== V.set)) return false;
-    if (V.part && (V.part === NO_PART ? p : p !== V.part)) return false;
+    if (anyPart !== true && V.part && (V.part === NO_PART ? p : p !== V.part)) return false;
     if (!V.q) return true;
     var sp = e.sp || {};
     return lc([e.n, p, sp['Property'], sp['Power'], sp['Special'], sp['장비 조건'], e.fl, D4EArma.line(e)].join(' ')).indexOf(lc(V.q)) >= 0;
@@ -120,8 +121,6 @@
       esc(V.q) +
       '"><select id="adbSet">' +
       optList(setOpts(), V.set) +
-      '</select><select id="adbPart">' +
-      optList(partOpts(), V.part) +
       '</select><select id="adbSort">' +
       optList(SORTS, V.sort) +
       '</select><span class="sp"></span>' +
@@ -132,10 +131,58 @@
       '<input type="file" id="adbFile" accept=".json,application/json" hidden>'
     );
   }
+  /* 12-21 망령 「ui/작동/조작/추가나 편집 모두 개선」: 부위는 고르는 칸 대신 개수가 보이는 단추 줄 — 세팅 · 찾는 글로 거른 뒤의 개수 */
+  function partsHtml() {
+    var base = rows().filter(function (d) {
+        return hit(d, true);
+      }),
+      count = function (v) {
+        return base.filter(function (d) {
+          var p = D4EArma.partOf(d.el);
+          return !v || (v === NO_PART ? !p : p === v);
+        }).length;
+      };
+    return partOpts()
+      .map(function (o) {
+        var n = count(o[0]),
+          c = o[0] && o[0] !== NO_PART ? D4EArmaCard.colorOf({ sp: { '부위': o[0] } }) : '';
+        return (
+          '<button type="button" class="adb-pt' +
+          (V.part === o[0] ? ' on' : '') +
+          '" data-adb-part="' +
+          esc(o[0]) +
+          '"' +
+          (c ? ' style="--pc:' + c + '"' : '') +
+          (n ? '' : ' disabled') +
+          ' aria-pressed="' +
+          (V.part === o[0]) +
+          '">' +
+          esc(o[1]) +
+          ' <i>' +
+          n +
+          '</i></button>'
+        );
+      })
+      .join('');
+  }
+  /* 세팅이 둘 넘게 섞여 보일 때만 줄에 세팅 이름을 적는다 */
+  function mixedSets() {
+    var seen = {};
+    rows().forEach(function (d) {
+      seen[d.set || ''] = 1;
+    });
+    return !V.set && Object.keys(seen).length > 1;
+  }
   function rowHtml(d) {
     var e = d.el,
       w = wearers(d.id).length,
-      bits = [D4EArma.partOf(e) || '부위 없음', '슬롯 ' + D4EArma.costOf(e), lvOf(e) ? lvOf(e) + '레벨' : '', setName(d.set)].filter(Boolean);
+      cost = D4EArma.costOf(e),
+      bits = [
+        D4EArma.partOf(e) || '부위 없음',
+        cost !== 1 ? '슬롯 ' + cost : '',
+        lvOf(e) ? lvOf(e) + '레벨' : '',
+        mixedSets() ? setName(d.set) : ''
+      ].filter(Boolean);
     return (
       '<div class="drow adb-row' +
       (V.sel === d.id ? ' on' : '') +
@@ -145,9 +192,11 @@
       esc(d.id) +
       '">' +
       pic(e, 'adb-ic') +
-      '<b>' +
+      '<div class="adb-rt"><b>' +
       esc(e.n) +
-      '</b><span>' +
+      '</b><small>' +
+      esc(D4EArma.brief(e) || '효과 글 없음') +
+      '</small></div><span>' +
       esc(bits.join(' · ')) +
       '</span>' +
       (w ? '<em class="adb-w" title="낀 캐릭터 ' + w + '명">' + w + '명 낌</em>' : '') +
@@ -156,7 +205,7 @@
   }
   /* 12-19 망령 「아르마 ui 디자인도 이거보단 더 개선하고」: 한 장은 카드 보기(js/arma_card.js) + 아래 GM 단추 */
   function viewHtml(d) {
-    if (!d) return '<p class="hint">왼쪽에서 아르마를 고르면 카드와 낀 캐릭터가 여기에 나와요.</p>';
+    if (!d) return '<p class="hint">목록에서 아르마를 고르면 카드와 낀 캐릭터가 여기에 나와요.</p>';
     var e = d.el;
     return (
       '<div class="adb-v">' +
@@ -180,7 +229,9 @@
   }
   function renderList() {
     var L = shown();
-    $('adbCount').textContent = L.length + '개' + (L.length !== rows().length ? ' (전체 ' + rows().length + ')' : '');
+    $('adbCount').textContent =
+      L.length + '개' + (L.length !== rows().length ? ' (전체 ' + rows().length + ')' : '') + (gm() ? ' · 두 번 누르면 고치기' : '');
+    $('adbParts').innerHTML = partsHtml();
     $('adbList').innerHTML = L.length
       ? L.map(rowHtml).join('')
       : '<p class="hint">' + (rows().length ? '조건에 맞는 아르마가 없어요.' : '아직 아르마가 없어요.') + '</p>';
@@ -266,15 +317,40 @@
     else if (d && k === 'copy') editOf(d, true);
     else if (d && k === 'del') del(d);
   }
+  /* 목록에서 ↑ ↓ 로 옮기고 Enter 로 고치기(GM) */
+  function listKey(ev) {
+    var L = shown(),
+      i = L.map(function (d) {
+        return d.id;
+      }).indexOf(V.sel),
+      step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+    if (ev.key === 'Enter' && byId(V.sel) && gm()) return act('edit');
+    if (!step || !L.length) return;
+    ev.preventDefault();
+    V.sel = L[Math.max(0, Math.min(L.length - 1, i + step))].id;
+    renderList();
+    var on = $('adbList').querySelector('.adb-row.on');
+    if (on) on.scrollIntoView({ block: 'nearest' });
+  }
   function wire() {
     var root = $('adbBody');
     if (root._w) return;
     root._w = 1;
+    $('adbList').tabIndex = 0;
+    $('adbList').setAttribute('aria-label', '아르마 목록 — 위아래 화살표로 옮겨요');
+    $('adbList').addEventListener('keydown', listKey);
+    root.addEventListener('dblclick', function (ev) {
+      if (ev.target.closest('[data-adb-id]') && gm()) act('edit');
+    });
     root.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-adb]'),
+        pt = ev.target.closest('[data-adb-part]'),
         r = ev.target.closest('[data-adb-id]');
       if (b) act(b.getAttribute('data-adb'));
-      else if (r) {
+      else if (pt) {
+        V.part = pt.getAttribute('data-adb-part');
+        renderList();
+      } else if (r) {
         V.sel = r.getAttribute('data-adb-id');
         renderList();
         if (window.innerWidth < 820) $('adbView').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -287,7 +363,7 @@
     });
     root.addEventListener('change', function (ev) {
       var t = ev.target,
-        k = { adbSet: 'set', adbPart: 'part', adbSort: 'sort' }[t.id];
+        k = { adbSet: 'set', adbSort: 'sort' }[t.id];
       if (k) {
         V[k] = t.value;
         renderList();

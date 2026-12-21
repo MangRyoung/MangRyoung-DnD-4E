@@ -70,7 +70,7 @@
     armaRedraw();
   }
   /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 아르마 칸을 고치는 일은 이 표 한 벌 — 제작기 화면(cur)과 세션 노트(20_from_notes noteArma)가 같이 쓴다.
-     x = {k 할 일, id 아르마, i 고른 번호, d 슬롯 ±}. 못 하면 까닭 글을 돌려준다 */
+     x = {k 할 일(on · off · swap · bag · drop · pick · slots), id 아르마, i 고른 번호, d 슬롯 ±}. 못 하면 까닭 글을 돌려준다 */
   var ARMA_OPS = {
     on: function (ch, q, x) {
       var e = db.byId[x.id],
@@ -85,6 +85,19 @@
         return y !== x.id;
       });
       armaBagSet(q, x.id, true);
+    },
+    /* 12-21: 바꿔 끼기 — 같은 부위의 낀 것(armaSwapFor)을 가방으로 보내고 낀다 */
+    swap: function (ch, q, x) {
+      var e = db.byId[x.id],
+        out = e && armaSwapFor(ch, e);
+      if (!out) return '바꿔 낄 수 없어요';
+      q.arma = (q.arma || [])
+        .filter(function (y) {
+          return y !== out.id;
+        })
+        .concat([x.id]);
+      armaBagSet(q, out.id, true);
+      armaBagSet(q, x.id, false);
     },
     bag: function (ch, q, x) {
       if (!db.byId[x.id]) return '없는 아르마예요';
@@ -114,8 +127,29 @@
     if (err) status(err);
     else armaChanged();
   }
+  /* 12-21 망령 「ui/작동/조작/추가나 편집 모두 개선」: 같은 부위가 찼을 때 「못 껴요」 대신 그것과 바꿔 낀다(뺀 것은 가방으로).
+     같은 부위의 낀 것 하나만 빼면 낄 수 있을 때 그 하나 — 「같이 못 끼는 부위」처럼 다른 부위를 빼야 하는 것은 바꾸지 않는다. 없으면 null */
+  function armaSwapFor(ch, e) {
+    var worn = armaWorn(ch),
+      part = D4EArma.partOf(e),
+      same = worn.filter(function (w) {
+        var rest = worn.filter(function (x) {
+          return x !== w;
+        });
+        return part && D4EArma.partOf(w) === part && !D4EArma.blocks(e, rest, ch.level, armaAdd(ch)).length;
+      });
+    return same.length === 1 ? same[0] : null;
+  }
+  /* 이 아르마를 지금 낄 수 있는지: {why 못 끼는 까닭들, swap 바꿔 낄 상대(있으면)} */
+  function armaStateOf(ch, e) {
+    var why = D4EArma.blocks(e, armaWorn(ch), ch.level, armaAdd(ch));
+    return { why: why, swap: why.length ? armaSwapFor(ch, e) : null };
+  }
   function armaWear(id) {
-    armaDo({ k: 'on', id: id });
+    var e = db.byId[id],
+      out = e && armaStateOf(cur, e).swap;
+    armaDo({ k: out ? 'swap' : 'on', id: id });
+    if (out && armaWorn(cur).indexOf(e) >= 0) status('바꿔 꼈어요: 「' + out.n + '」 → 「' + e.n + '」 · 뺀 것은 가방에 있어요');
   }
   function armaTakeOff(id) {
     armaDo({ k: 'off', id: id });
@@ -134,78 +168,68 @@
   function armaChoose(id, i) {
     armaDo({ k: 'pick', id: id, i: i });
   }
-  /* 고르는 창의 단추: 낀 것은 빼기, 못 끼는 것은 까닭, GM 은 고치기 */
-  function armaActs(e) {
-    var worn = armaWorn(cur),
-      acts = [];
-    if (worn.indexOf(e) >= 0)
-      acts.push({
-        label: '빼기',
-        fn: function () {
-          armaTakeOff(e.id);
-        }
-      });
-    else acts.push(armaWearAct(e, worn));
-    if (worn.indexOf(e) < 0 && armaBag(cur).indexOf(e) < 0)
-      acts.push({
-        label: '가방에 넣기',
-        ghost: true,
-        fn: function () {
-          armaDo({ k: 'bag', id: e.id });
-        }
-      });
-    if (isGM('house'))
-      acts.push({
-        label: '고치기 (GM)',
-        ghost: true,
-        fn: function () {
-          D4EArma.edit(e);
-        }
-      });
-    return acts;
-  }
-  function armaWearAct(e, worn) {
-    var why = D4EArma.blocks(e, worn, cur.level, armaAdd(cur));
-    if (why.length) return { label: '못 껴요 — ' + why.join(' · '), ghost: true, fn: armaRedraw };
-    return {
-      label: '끼기',
-      fn: function () {
-        armaWear(e.id);
-      }
-    };
-  }
-  function armaPickOpen() {
-    openSearch('아르마 끼기 — 낄 수 없는 것은 까닭이 보여요', armaActs, armaAll());
-  }
   /* 아르마 그림(있으면): 카드 · 단추 · 시트 칸이 같이 쓴다 */
   function armaPic(e, cls) {
     return e.img ? '<img class="' + cls + '" src="' + esc(e.img) + '" alt="" loading="lazy">' : '';
   }
-  function armaCardHtml(e) {
-    var pick = (e.pick || [])
+  /* 12-21: 부위 딱지 — 카드 보기(js/arma_card.js)와 같은 부위 색 */
+  function armaPartTag(e) {
+    return '<span class="ar-part" style="--pc:' + D4EArmaCard.colorOf(e) + '">' + esc(D4EArma.partOf(e) || '부위 없음') + '</span>';
+  }
+  /* 12-21: 낀 아르마의 효과를 종류별 줄로 — [{k 딱지, t 글}]. 한 줄로 줄인 것은 armaShort(요약 · 맵툴이 읽는다) */
+  function armaBits(ch, e) {
+    var sp = e.sp || {},
+      stats = D4EArma.statsKo(e),
+      a = [];
+    if (stats) a.push({ k: '수치', t: stats });
+    if (sp['Property']) a.push({ k: '늘', t: sp['Property'] });
+    D4EArma.powersKo(sp['Power']).forEach(function (p) {
+      a.push({ k: p.useKo + ' · ' + p.actKo, t: p.text });
+    });
+    if (sp['Special']) a.push({ k: '그 밖', t: sp['Special'] });
+    return a;
+  }
+  function armaPickSelect(e) {
+    if (!e.pick || !e.pick.length) return '';
+    var opts = e.pick
       .map(function (o, i) {
-        var on = armaChosen(cur, e) === o;
-        return '<option value="' + i + '"' + (on ? ' selected' : '') + '>' + esc(o.n) + '</option>';
+        return '<option value="' + i + '"' + (armaChosen(cur, e) === o ? ' selected' : '') + '>' + esc(o.n) + '</option>';
+      })
+      .join('');
+    return (
+      '<label class="ar-pk">고름 <select data-arma-pick="' +
+      esc(e.id) +
+      '" title="낄 때 고르는 효과 — 언제든 바꿀 수 있어요">' +
+      opts +
+      '</select></label>'
+    );
+  }
+  function armaCardHtml(e) {
+    var bits = armaBits(cur, e)
+      .map(function (b) {
+        return '<li><i>' + esc(b.k) + '</i><span>' + esc(b.t) + '</span></li>';
       })
       .join('');
     return (
       '<div class="ar-card' +
       (e.img ? ' pic' : '') +
+      '" style="--pc:' +
+      D4EArmaCard.colorOf(e) +
       '">' +
       armaPic(e, 'ar-pic') +
-      '<span class="ar-part">' +
-      esc(D4EArma.partOf(e) || '부위 없음') +
-      '</span><b data-el="' +
+      '<div class="ar-card-m"><div class="ar-card-h">' +
+      armaPartTag(e) +
+      '<b data-arma-card="' +
       esc(e.id) +
-      '">' +
+      '" title="눌러서 카드 보기">' +
       esc(e.n) +
       '</b>' +
-      (pick ? '<select data-arma-pick="' + esc(e.id) + '" title="낄 때 고르는 효과">' + pick + '</select>' : '') +
+      armaPickSelect(e) +
       '<button class="mini ghost" data-arma-off="' +
       esc(e.id) +
-      '">빼기</button><small>' +
-      esc(armaShort(cur, e)) +
-      '</small></div>'
+      '" title="빼서 가방에 넣어요">빼기</button></div>' +
+      (bits ? '<ul class="ar-bits">' + bits + '</ul>' : '') +
+      '</div></div>'
     );
   }
   /* 슬롯 칸: 찬 만큼 채운 네모 */
@@ -236,8 +260,8 @@
       (worn.length ? worn.map(armaCardHtml).join('') : '<p class="hint">아직 낀 아르마가 없어요. 아래에서 눌러 끼워요.</p>') +
       '</div>' +
       (bad.length ? '<p class="hint bad">' + bad.map(esc).join('<br>') + '</p>' : '') +
-      armaBagHtml(worn) +
-      armaShelfHtml(worn) +
+      armaBagHtml() +
+      armaShelfHtml() +
       armaActsHtml()
     );
   }
@@ -250,35 +274,84 @@
       '<button class="mini ghost" data-arma="more" aria-label="슬롯 하나 늘리기">+</button></span>'
     );
   }
-  /* 12-19 망령 「조작 편의성이랑 ui 개선도 미리미리」: 고르는 창을 거치지 않고 부위별 단추를 한 번 눌러 낀다. 못 끼는 것은 흐리게, 까닭은 단추 위 글로 */
-  function armaShelfHtml(worn) {
-    var bag = armaBag(cur),
-      rest = armaAll().filter(function (e) {
-        return worn.indexOf(e) < 0 && bag.indexOf(e) < 0;
-      });
+  /* 12-21: 아래 선반을 보는 꼴 — q 찾는 글, list 효과 글이 같이 보이는 목록(끄면 단추만). 목록 꼴은 브라우저가 기억한다 */
+  var armaView = { q: '', list: armaListPref() };
+  function armaListPref(set) {
+    try {
+      if (set != null) localStorage.setItem('d4e_arma_list', set ? '1' : '');
+      return localStorage.getItem('d4e_arma_list') === '1';
+    } catch (err) {
+      return !!set;
+    }
+  }
+  /* 선반에 놓일 것: 가졌거나 낀 것을 뺀 나머지 중 찾는 글에 맞는 것 */
+  function armaRest() {
+    var worn = armaWorn(cur),
+      bag = armaBag(cur);
+    return armaAll().filter(function (e) {
+      return worn.indexOf(e) < 0 && bag.indexOf(e) < 0;
+    });
+  }
+  function armaFound(list) {
+    var q = lc(armaView.q.trim());
+    if (!q) return list;
+    return list.filter(function (e) {
+      return lc([e.n, D4EArma.partOf(e), armaShort(cur, e), D4EArma.statsKo(e)].join(' ')).indexOf(q) >= 0;
+    });
+  }
+  /* 12-19 망령 「조작 편의성이랑 ui 개선도 미리미리」: 고르는 창을 거치지 않고 부위별 단추를 한 번 눌러 낀다. 못 끼는 것은 흐리게, 까닭은 단추 위 글로.
+     12-21: 찾기 칸 · 「효과 같이 보기」 목록 · 바꿔 끼기(⇄) */
+  function armaShelfHtml() {
+    var rest = armaRest();
     if (!rest.length) return '';
+    return (
+      '<div class="ar-shelf"><div class="ar-shelf-h"><small class="hint">끼지 않은 아르마 ' +
+      rest.length +
+      '개 — 누르면 껴요</small><input type="search" data-arma-q placeholder="이름 · 효과 찾기" aria-label="아르마 찾기" value="' +
+      esc(armaView.q) +
+      '"><button class="mini ghost' +
+      (armaView.list ? ' on' : '') +
+      '" data-arma="view" aria-pressed="' +
+      armaView.list +
+      '" title="이름 단추만 보기 ↔ 효과 글까지 목록으로 보기">효과 같이 보기</button></div><div class="ar-shelf-b">' +
+      armaShelfBody() +
+      '</div></div>'
+    );
+  }
+  function armaShelfBody() {
+    var hit = armaFound(armaRest()),
+      item = armaView.list ? armaRowHtml : armaChipHtml,
+      full = D4EArma.usedOf(armaWorn(cur)) >= armaMax(cur);
+    if (!hit.length) return '<p class="hint">「' + esc(armaView.q) + '」에 맞는 아르마가 없어요.</p>';
     var groups = D4EArma.PARTS.concat(['']).map(function (p) {
-      var es = rest.filter(function (e) {
+      var es = hit.filter(function (e) {
         return D4EArma.partOf(e) === p || (!p && D4EArma.PARTS.indexOf(D4EArma.partOf(e)) < 0);
       });
       return es.length
-        ? '<div class="ar-g"><small>' + esc(p || '그 밖') + '</small><span>' + es.map(armaChipHtml(worn)).join('') + '</span></div>'
+        ? '<div class="ar-g' +
+            (armaView.list ? ' rows' : '') +
+            '"><small>' +
+            esc(p || '부위 없음') +
+            '</small><span>' +
+            es.map(item).join('') +
+            '</span></div>'
         : '';
     });
-    return '<div class="ar-shelf"><small class="hint">눌러서 끼기</small>' + groups.join('') + '</div>';
+    return (
+      (full ? '<p class="hint ar-full">슬롯이 가득 찼어요 — 낀 것을 빼면 낄 수 있어요. ⇄ 표시는 누르면 바로 바꿔 껴요.</p>' : '') + groups.join('')
+    );
   }
   /* 가방 줄: 누르면 끼기, × 는 가방에서 꺼내기(가진 것에서 지움) */
-  function armaBagHtml(worn) {
+  function armaBagHtml() {
     var bag = armaBag(cur);
     if (!bag.length) return '';
-    var chip = armaChipHtml(worn);
     return (
       '<div class="ar-bag"><small class="hint">가방 — 빼 둔 아르마 · 맵툴 토큰에도 실려 세션 중에 끼고 뺄 수 있어요</small><span>' +
       bag
         .map(function (e) {
           return (
             '<span class="ar-bagi">' +
-            chip(e) +
+            armaChipHtml(e) +
             '<button class="mini ghost" data-arma-bagdel="' +
             esc(e.id) +
             '" title="가방에서 지우기" aria-label="' +
@@ -290,58 +363,112 @@
       '</span></div>'
     );
   }
-  function armaChipHtml(worn) {
-    return function (e) {
-      var why = D4EArma.blocks(e, worn, cur.level, armaAdd(cur));
-      var tip = why.length ? '못 껴요 — ' + why.join(' · ') : armaShort(cur, e) || D4EArma.line(e);
-      return (
-        '<button class="ar-chip' +
-        (why.length ? ' no' : '') +
-        '" data-arma-on="' +
-        esc(e.id) +
-        '" title="' +
-        esc(tip) +
-        '">' +
-        armaPic(e, 'ar-ico') +
-        esc(e.n) +
-        '</button>'
-      );
-    };
+  /* 단추 · 목록 줄이 같이 쓰는 글: 못 끼면 까닭, 바꿔 끼면 누구와, 아니면 효과 */
+  function armaTip(e, st) {
+    if (st.swap) return '누르면 「' + st.swap.n + '」와 바꿔 껴요 (뺀 것은 가방으로)';
+    if (st.why.length) return '못 껴요 — ' + st.why.join(' · ');
+    return armaShort(cur, e) || D4EArma.line(e);
+  }
+  function armaChipHtml(e) {
+    var st = armaStateOf(cur, e);
+    return (
+      '<button class="ar-chip' +
+      (st.swap ? ' swap' : st.why.length ? ' no' : '') +
+      '" data-arma-on="' +
+      esc(e.id) +
+      '" title="' +
+      esc(armaTip(e, st)) +
+      '">' +
+      armaPic(e, 'ar-ico') +
+      esc(e.n) +
+      (st.swap ? '<i aria-hidden="true">⇄</i>' : '') +
+      '</button>'
+    );
+  }
+  /* 목록 꼴 한 줄: 그림 · 이름(누르면 카드) · 효과 한 줄 · 끼기 / 바꿔 끼기 / 못 끼는 까닭 · 가방에 넣기 */
+  function armaRowHtml(e) {
+    var st = armaStateOf(cur, e),
+      no = st.why.length && !st.swap,
+      text = armaShort(cur, e) || D4EArma.statsKo(e) || D4EArma.line(e);
+    return (
+      '<div class="ar-li' +
+      (no ? ' no' : '') +
+      '">' +
+      (armaPic(e, 'ar-li-p') || '<span class="ar-li-p"></span>') +
+      '<div class="ar-li-t"><b data-arma-card="' +
+      esc(e.id) +
+      '" title="눌러서 카드 보기">' +
+      esc(e.n) +
+      '</b><small>' +
+      esc(text) +
+      '</small>' +
+      (st.why.length ? '<small class="' + (st.swap ? 'swp' : 'bad') + '">' + esc(armaTip(e, st)) + '</small>' : '') +
+      '</div>' +
+      (no ? '' : '<button class="mini" data-arma-on="' + esc(e.id) + '">' + (st.swap ? '⇄ 바꿔 끼기' : '끼기') + '</button>') +
+      '<button class="mini ghost" data-arma-bag="' +
+      esc(e.id) +
+      '" title="끼지 않고 가방에 넣어 둬요 — 맵툴 토큰에 실려요">가방</button></div>'
+    );
   }
   function armaActsHtml() {
-    var gm = isGM('house');
+    if (!isGM('house')) return '';
     return (
-      '<div class="ar-acts"><button class="mini ghost" data-arma="add">찾아서 보기 · 끼기</button>' +
-      (gm ? '<button class="mini ghost" data-arma="new">새 아르마 만들기 (GM)</button>' : '') +
-      (gm
-        ? '<button class="mini ghost" data-arma="seed" title="맵툴 캠페인의 아르마 카드 23장을 이 세팅에 넣어요">대투기장 카드 들여오기 (GM)</button>'
+      '<div class="ar-acts"><small class="hint">GM</small><button class="mini ghost" data-arma="new">+ 새 아르마</button>' +
+      '<button class="mini ghost" data-arma="db" title="데이터 탭의 아르마 DB — 한곳에서 보고 고치고 지워요">아르마 DB 열기</button>' +
+      (armaSeedLeft()
+        ? '<button class="mini ghost" data-arma="seed" title="맵툴 캠페인의 아르마 카드 23장을 이 세팅에 넣어요">대투기장 카드 들여오기</button>'
         : '') +
       '</div>'
     );
   }
-  function armaPanelClick(ev) {
-    var t = ev.target,
-      act = t.getAttribute('data-arma'),
-      off = t.getAttribute('data-arma-off'),
-      on = t.getAttribute('data-arma-on'),
-      bagDel = t.getAttribute('data-arma-bagdel'),
-      el = t.getAttribute('data-el');
-    if (act === 'add' || el) armaAside();
-    if (act === 'add') armaPickOpen();
-    else if (act === 'new') D4EArma.edit();
-    else if (act === 'seed') D4EArma.importSeed(cur.set);
-    else if (act === 'more' || act === 'less') armaSlotsBy(act === 'more' ? 1 : -1);
-    else if (on) armaWear(on);
-    else if (bagDel) armaBagDrop(bagDel);
-    else if (off) armaTakeOff(off);
-    else if (el) openDetail(db.byId[el]);
+  /* 대투기장 카드(ID_HOUSE_ARMA_ARENA_01 ~ 23)가 다 들어와 있으면 들여오기 단추를 숨긴다 */
+  function armaSeedLeft() {
+    return (
+      armaAll().filter(function (e) {
+        return /^ID_HOUSE_ARMA_ARENA_/.test(e.id);
+      }).length < 23
+    );
   }
-  /* 시트 창(armaBox)은 고르는 창(#modal)보다 위에 뜨므로, 고르는 동안 잠깐 내려 두고 끼고 나면 다시 띄운다 */
-  var armaBack = false;
-  function armaAside() {
-    var box = $('armaBox');
-    armaBack = !!box && box.style.display === 'flex';
-    if (armaBack) box.style.display = 'none';
+  var ARMA_ACTS = {
+    new: function () {
+      D4EArma.edit();
+    },
+    seed: function () {
+      D4EArma.importSeed(cur.set);
+    },
+    more: function () {
+      armaSlotsBy(1);
+    },
+    less: function () {
+      armaSlotsBy(-1);
+    },
+    view: function () {
+      armaView.list = armaListPref(!armaView.list);
+      armaRedrawAll();
+    },
+    db: function () {
+      armaClose();
+      document.querySelector('.tabs [data-tab="data"]').click();
+    }
+  };
+  function armaPanelClick(ev) {
+    var t = ev.target.closest('[data-arma],[data-arma-off],[data-arma-on],[data-arma-bag],[data-arma-bagdel],[data-arma-card]');
+    if (!t) return;
+    var get = function (k) {
+      return t.getAttribute('data-arma-' + k);
+    };
+    if (ARMA_ACTS[t.getAttribute('data-arma')]) ARMA_ACTS[t.getAttribute('data-arma')]();
+    else if (get('on')) armaWear(get('on'));
+    else if (get('bagdel')) armaBagDrop(get('bagdel'));
+    else if (get('bag')) armaDo({ k: 'bag', id: get('bag') });
+    else if (get('off')) armaTakeOff(get('off'));
+    else if (get('card')) armaCardOpen(db.byId[get('card')], true);
+  }
+  /* 찾기 칸: 적는 동안 선반만 다시 그린다(칸의 커서가 남게) */
+  function armaPanelInput(ev) {
+    if (!ev.target.hasAttribute('data-arma-q')) return;
+    armaView.q = ev.target.value;
+    ev.currentTarget.querySelector('.ar-shelf-b').innerHTML = armaShelfBody();
   }
   /* 장비 탭 · 시트의 창이 같이 쓰는 아르마 칸 */
   function armaPanel() {
@@ -349,33 +476,100 @@
     d.className = 'arma';
     d.innerHTML = armaPanelHtml();
     d.onclick = armaPanelClick;
+    d.oninput = armaPanelInput;
     d.onchange = function (ev) {
       var id = ev.target.getAttribute('data-arma-pick');
       if (id) armaChoose(id, ev.target.value);
     };
     return d;
   }
+  /* 화면 위에 뜨는 상자 하나(아르마 창 · 카드 창): 바깥이나 × 를 누르면 닫힌다 */
+  function armaPop(id, width) {
+    var box = $(id);
+    if (box) return box;
+    box = document.createElement('div');
+    box.id = id;
+    box.className = 'mtbox';
+    box.innerHTML =
+      '<div class="mtin" style="max-width:' +
+      width +
+      'px"><button class="mtx" data-g="x" aria-label="닫기">×</button><div id="' +
+      id +
+      'In"></div></div>';
+    box.addEventListener('click', function (ev) {
+      if (ev.target === box || ev.target.getAttribute('data-g') === 'x') box.style.display = 'none';
+    });
+    document.body.appendChild(box);
+    return box;
+  }
   /* 시트의 아르마 줄을 누르면 뜨는 창 */
   function armaManage() {
-    var box = $('armaBox');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'armaBox';
-      box.className = 'mtbox';
-      box.innerHTML = '<div class="mtin" style="max-width:560px"><button class="mtx" data-g="x">×</button><div id="armaIn"></div></div>';
-      box.onclick = function (ev) {
-        if (ev.target === box || ev.target.getAttribute('data-g') === 'x') box.style.display = 'none';
-      };
-      document.body.appendChild(box);
-    }
-    $('armaIn').innerHTML = '';
-    $('armaIn').appendChild(armaPanel());
+    var box = armaPop('armaBox', 620);
+    $('armaBoxIn').innerHTML = '';
+    $('armaBoxIn').appendChild(armaPanel());
     box.style.display = 'flex';
+  }
+  function armaClose() {
+    ['armaBox', 'armaCard'].forEach(function (id) {
+      if ($(id)) $(id).style.display = 'none';
+    });
   }
   function armaRedraw() {
     var box = $('armaBox');
-    if (armaBack || (box && box.style.display === 'flex')) armaManage();
-    armaBack = false;
+    if (box && box.style.display === 'flex') armaManage();
+  }
+  /* 꼴만 바뀌었을 때(수치는 그대로): 장비 탭의 칸과 떠 있는 창을 다시 그린다 */
+  function armaRedrawAll() {
+    var tab = document.querySelector('#equip > .arma');
+    if (tab) tab.parentNode.replaceChild(armaPanel(), tab);
+    armaRedraw();
+  }
+  /* 12-21: 아르마 한 장을 카드(js/arma_card.js)로 본다 — 예전에는 다른 물품과 같은 표로 나왔다. acts = 지금 캐릭터에 끼고 빼는 단추도 */
+  function armaCardOpen(e, acts) {
+    if (!e) return;
+    var box = armaPop('armaCard', 480);
+    document.body.appendChild(box);
+    $('armaCardIn').innerHTML = D4EArmaCard.html(e, {}) + (acts ? armaCardActs(e) : '');
+    $('armaCardIn').onclick = function (ev) {
+      var k = ev.target.getAttribute('data-arma-do');
+      if (!k) return;
+      box.style.display = 'none';
+      ARMA_CARD_DO[k](e);
+    };
+    box.style.display = 'flex';
+  }
+  var ARMA_CARD_DO = {
+    on: function (e) {
+      armaWear(e.id);
+    },
+    off: function (e) {
+      armaTakeOff(e.id);
+    },
+    bag: function (e) {
+      armaDo({ k: 'bag', id: e.id });
+    },
+    edit: function (e) {
+      D4EArma.edit(e);
+    }
+  };
+  function armaCardActs(e) {
+    var worn = armaWorn(cur).indexOf(e) >= 0,
+      st = armaStateOf(cur, e),
+      btn = function (k, label, ghost) {
+        return '<button' + (ghost ? ' class="ghost"' : '') + ' data-arma-do="' + k + '">' + label + '</button>';
+      },
+      a = [];
+    if (worn) a.push(btn('off', '빼기'));
+    else if (st.swap) a.push(btn('on', '⇄ 「' + esc(st.swap.n) + '」와 바꿔 끼기'));
+    else if (!st.why.length) a.push(btn('on', '끼기'));
+    if (!worn && armaBag(cur).indexOf(e) < 0) a.push(btn('bag', '가방에 넣기', true));
+    if (isGM('house')) a.push(btn('edit', '고치기 (GM)', true));
+    return (
+      (!worn && st.why.length && !st.swap ? '<p class="hint bad">못 껴요 — ' + esc(st.why.join(' · ')) + '</p>' : '') +
+      '<p class="adb-acts">' +
+      a.join('') +
+      '</p>'
+    );
   }
   /* 시트의 장비 칸: 무기 · 갑옷 · 목 아래에 한 줄 */
   function armaGearHtml(ch) {
@@ -521,7 +715,8 @@
         return o;
       },
       withWhy = function (e) {
-        return Object.assign(card(e), { why: D4EArma.blocks(e, worn, ch.level, armaAdd(ch)) });
+        var st = armaStateOf(ch, e);
+        return Object.assign(card(e), { why: st.why }, st.swap ? { swap: { id: st.swap.id, n: st.swap.n } } : {});
       };
     return {
       used: D4EArma.usedOf(worn),

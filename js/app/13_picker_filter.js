@@ -246,6 +246,7 @@
   }
   function openDetail(e) {
     if (!e) return;
+    if (D4EArma.is(e)) return armaCardOpen(e, false);
     $('mOpt').hidden = true;
     $('mFilter').innerHTML = '';
     $('mTitle').textContent = e.n;

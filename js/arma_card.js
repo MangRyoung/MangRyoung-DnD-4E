@@ -106,8 +106,8 @@
           '"><div class="arc-pw-h"><b>' +
           esc(p.useKo) +
           ' 파워</b><span>' +
-          esc(p.actKo) +
-          ' 행동</span></div><p>' +
+          esc(p.actKo + (p.actKo === '행동 없음' ? '' : ' 행동')) +
+          '</span></div><p>' +
           esc(p.text) +
           '</p></section>'
         );

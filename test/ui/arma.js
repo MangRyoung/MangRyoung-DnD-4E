@@ -35,19 +35,20 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   const open = async () => {
     if (!(await p.isVisible('#armaBox'))) await p.click('#sheet .gmain.arma .gm-l');
   };
-  /* 끼고 나면 아르마 창이 다시 뜬다 */
+  /* 12-21: 목록 꼴에서 이름을 누르면 카드가 뜬다 → 카드의 단추 · 못 끼는 까닭을 읽고, 「끼기」면 눌러 낀다 */
   const wear = async (name) => {
     await open();
-    await p.click('#armaBox [data-arma="add"]');
-    await p.click('#mList >> text=' + name);
-    const btn = await p.$$eval('#mActs button', (b) => b.map((x) => x.textContent));
-    await p.click('#mActs button >> nth=0');
+    if (!(await p.$('#armaBox [data-arma="view"].on'))) await p.click('#armaBox [data-arma="view"]');
+    await p.click('#armaBox .ar-li b >> text=' + name);
+    const btn = await p.$$eval('#armaCard [data-arma-do], #armaCard .bad', (b) => b.map((x) => x.textContent));
+    if (btn[0] === '끼기') await p.click('#armaCard [data-arma-do="on"]');
+    else await p.click('#armaCard .mtx');
     await p.waitForTimeout(300);
     return btn;
   };
   out.wear1 = await wear('세그만타타');
   out.after1 = await stats();
-  out.box = await p.$eval('#armaIn', (b) => b.innerText.replace(/\s+/g, ' '));
+  out.box = await p.$eval('#armaBoxIn', (b) => b.innerText.replace(/\s+/g, ' '));
   await p.screenshot({ path: 'shots/' + tag + 'arma_box.png' });
   out.block = await wear('강철 흉갑');
   out.block2 = await wear('열정의 토템');
@@ -85,6 +86,16 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.fill('#arP', '');
   await p.click('#armaEd [data-ar-add="stat"]');
   await p.fill('#armaEd [data-ar="stat"] [data-k="value"]', '3');
+  /* 12-21 고를 것 하나에 수치 여러 줄 · 이름이 비면 점검 줄 */
+  await p.click('#armaEd [data-ar-add="pick"]');
+  await p.click('#armaEd [data-ar="pick"] [data-ar-add="pst"]');
+  await p.selectOption('#armaEd [data-ar="pick"] [data-ar="pst"]:nth-child(2) [data-k="name"]', 'Speed');
+  await p.click('#armaEd [data-ar-add="pick"]');
+  await p.fill('#armaEd [data-ar="pick"]:nth-child(2) [data-k="n"]', '글로만 고르기');
+  await p.click('#armaEd [data-ar="pick"]:nth-child(2) [data-ar="pst"] [data-ar-del]');
+  await p.fill('#arN', '');
+  out.check = [await p.$$eval('#arChk li', (x) => x.map((e) => e.className + ':' + e.textContent)), await p.$$eval('#arPv .arc-picks span', (x) => x.map((e) => e.textContent))];
+  await p.fill('#arN', '시험 투구');
   await p.click('#armaEd [data-ar-add="pw"]');
   await p.fill('#armaEd [data-ar="pw"] [data-k="text"]', '우선권을 굴릴 때 임시 HP 5.');
   /* 12-19 그림 · 자동화 구문: 그림은 자르기 창을 거쳐 그림 저장소로, 틀린 구문은 저장을 막는다 */
@@ -104,11 +115,11 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.fill('#arFxPw', '회복 서지+1d6 자신');
   await p.screenshot({ path: 'shots/' + tag + 'arma_edit.png', fullPage: true });
   await p.click('#armaEd [data-ar-save]');
-  await p.waitForTimeout(800);
+  await p.waitForSelector('#armaEd', { state: 'hidden', timeout: 20000 });
   out.saved = await p.evaluate(() =>
     Object.values(window.__FAKE_DB.dnd4e_house)
       .filter((d) => d.el && d.el.n === '시험 투구')
-      .map((d) => [d.el.id.slice(0, 15), d.el.sp['Power'], JSON.stringify(d.el.r), d.set || '', (d.el.img || '').replace(/^blob:[^#]*#/, 'blob#').slice(0, 24), d.el.auto])
+      .map((d) => [d.el.id.slice(0, 15), d.el.sp['Power'], JSON.stringify(d.el.r), JSON.stringify(d.el.pick), d.set || '', (d.el.img || '').replace(/^blob:[^#]*#/, 'blob#').slice(0, 24), d.el.auto])
   );
   out.list = await p.evaluate(() => D4EApp.db().byType['Magic Item'].filter((e) => e.sp['Magic Item Type'] === 'Arma').map((e) => e.n));
   out.homebrew = await p.evaluate(() => D4EHouse.custom(D4EApp.db()).map((e) => e.n));
@@ -121,14 +132,28 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.waitForFunction(() => document.querySelector('#sheet .gmain.arma'), null, { timeout: 60000 });
   await p.waitForTimeout(400);
   await open();
+  out.viewKept = !!(await p.$('#armaBox [data-arma="view"].on'));
+  await p.click('#armaBox [data-arma="view"]');
   await p.click('#armaBox [data-arma-on="ID_HOUSE_ARMA_T1"]');
   await p.waitForTimeout(400);
-  out.quick = await p.$$eval('#armaBox .ar-chip', (b) => b.map((x) => x.textContent + (x.classList.contains('no') ? ':no' : '')));
+  out.quick = await p.$$eval('#armaBox .ar-chip', (b) => b.map((x) => x.textContent + (x.classList.contains('no') ? ':no' : x.classList.contains('swap') ? ':swap' : '')));
   out.quickWorn = await p.$$eval('#armaBox .ar-card b', (b) => b.map((x) => x.textContent));
   await p.click('#armaBox [data-arma-on="ID_HOUSE_ARMA_T4"]');
   await p.waitForTimeout(300);
   out.quickNo = [await p.textContent('#status'), await p.$$eval('#armaBox .ar-card b', (b) => b.length)];
   await p.screenshot({ path: 'shots/' + tag + 'arma_shelf.png' });
+  /* 12-21 바꿔 끼기: 같은 부위(주 방어구)의 강철 흉갑을 누르면 세그만타타가 가방으로 가고 낀다 · 찾기 칸은 커서를 잃지 않는다 */
+  await p.click('#armaBox [data-arma-on="ID_HOUSE_ARMA_T2"]');
+  await p.waitForTimeout(400);
+  out.swap = [await p.textContent('#status'), await p.$$eval('#armaBox .ar-card b', (b) => b.map((x) => x.textContent)), await p.$$eval('#armaBox .ar-bag .ar-chip', (b) => b.map((x) => x.textContent.trim()))];
+  await p.click('#armaBox .ar-bag [data-arma-on="ID_HOUSE_ARMA_T1"]');
+  await p.waitForTimeout(400);
+  await p.click('#armaBox [data-arma-bagdel="ID_HOUSE_ARMA_T2"]');
+  await p.waitForTimeout(300);
+  await p.fill('#armaBox [data-arma-q]', '신발');
+  out.find = [await p.$$eval('#armaBox .ar-shelf [data-arma-on]', (b) => b.map((x) => x.textContent.trim())), await p.evaluate(() => document.activeElement.hasAttribute('data-arma-q'))];
+  await p.fill('#armaBox [data-arma-q]', '');
+  if (await p.$('#armaBox [data-arma="view"].on')) await p.click('#armaBox [data-arma="view"]');
   /* 12-19 망령 「슬롯 갯수 편집」: −/+ 로 캐릭터 슬롯 · 「슬롯 더함」 아르마 */
   const slotText = () => p.$eval('#armaBox .ar-h', (x) => x.innerText.replace(/\s+/g, ' '));
   await p.click('#armaBox [data-arma="more"]');

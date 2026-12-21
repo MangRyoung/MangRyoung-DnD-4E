@@ -182,6 +182,12 @@
     return a.join(' · ');
   }
 
+  /* 12-21: 목록의 둘째 줄 — 수치 · 늘 켜진 효과 · 파워 · 그 밖을 한 줄로(데이터 탭 아르마 DB) */
+  function brief(e) {
+    var sp = e.sp || {};
+    return [statsKo(e), sp['Property'], powerKo(sp['Power']), sp['Special']].filter(Boolean).join(' · ').replace(/\s+/g, ' ');
+  }
+
   /* ---------- 파워 글 ↔ 칸 ---------- */
   /* 아이템 파워 글 꼴(「Power (Encounter): Minor Action. 효과 글」)로 적어 두면 파워 카드 · 맵툴 단추가 그대로 읽는다(js/app/07_power_card.js itemPowersOf) */
   function powerText(rows) {
@@ -237,18 +243,19 @@
       })
       .join('');
   }
-  function statRow(rule, named) {
+  /* 수치 한 줄. kind: stat = 아르마의 수치(조건 칸 있음) · pst = 고를 것 안의 수치 */
+  function statRow(rule, kind) {
     var a = (rule && rule[1]) || {};
     return (
-      '<div class="ar-row" data-ar="' +
-      (named ? 'pick' : 'stat') +
-      '">' +
-      (named ? '<input type="text" data-k="n" placeholder="고를 때 이름" value="' + esc(named === true ? '' : named) + '">' : '') +
-      '<select data-k="name">' +
+      '<div class="ar-row' +
+      (kind === 'pst' ? ' sub' : '') +
+      '" data-ar="' +
+      kind +
+      '"><select data-k="name" aria-label="수치">' +
       opts(STATS, a.name) +
-      '</select><input type="number" data-k="value" value="' +
+      '</select><input type="number" data-k="value" aria-label="값" value="' +
       esc(a.value || '1') +
-      '"><select data-k="type">' +
+      '"><select data-k="type" aria-label="보너스 종류">' +
       opts(
         [
           [BONUS, '아르마 보너스'],
@@ -257,10 +264,26 @@
         a.type == null ? BONUS : a.type
       ) +
       '</select>' +
-      (named
-        ? ''
-        : '<input type="text" data-k="condition" placeholder="조건(있으면) — 예: HP가 가득 찬 적" value="' + esc(a.condition || '') + '">') +
-      '<button class="mini ghost" data-ar-del>×</button></div>'
+      (kind === 'stat'
+        ? '<input type="text" data-k="condition" placeholder="조건(있으면) — 예: HP가 가득 찬 적" value="' + esc(a.condition || '') + '">'
+        : '') +
+      '<button type="button" class="mini ghost" data-ar-del title="이 줄 지우기" aria-label="이 줄 지우기">×</button></div>'
+    );
+  }
+  /* 12-21 망령 「추가나 편집 모두 개선」: 고를 것 하나 = 이름 + 수치 여러 줄(예: 「공격 태세 — 명중 +1 · AC -1」). 예전에는 수치 한 줄뿐이었다.
+     수치 없이 이름만 둘 수도 있다(효과는 글로) */
+  function pickRow(o) {
+    o = o || { n: '', r: [null] };
+    return (
+      '<div class="ar-row ar-pick" data-ar="pick"><input type="text" data-k="n" placeholder="고를 때 이름 — 비우면 수치로 지어요" value="' +
+      esc(o.n || '') +
+      '"><button type="button" class="mini ghost" data-ar-del title="이 고를 것 지우기" aria-label="이 고를 것 지우기">×</button><div class="ar-subs">' +
+      (o.r || [])
+        .map(function (r) {
+          return statRow(r, 'pst');
+        })
+        .join('') +
+      '</div><button type="button" class="ar-add" data-ar-add="pst">+ 수치</button></div>'
     );
   }
   function powerRow(p) {
@@ -272,7 +295,8 @@
       opts(ACTS, p.act) +
       '</select><textarea data-k="text" placeholder="효과 — 예: 3칸 순보합니다.">' +
       esc(p.text) +
-      '</textarea><button class="mini ghost" data-ar-del>×</button></div>'
+      '</textarea><button type="button" class="mini ghost" data-ar-up title="위로 올리기 — 파워 카드 · 맵툴 단추 순서" aria-label="위로 올리기">↑</button>' +
+      '<button type="button" class="mini ghost" data-ar-del title="이 파워 지우기" aria-label="이 파워 지우기">×</button></div>'
     );
   }
   function field(label, html, hint) {
@@ -348,9 +372,44 @@
   function preview(box, el) {
     var pv = find(box, 'arPv');
     syncTags(box);
-    if (pv) pv.innerHTML = D4EArmaCard.html(collect(box, el), { auto: true });
+    var out = collect(box, el);
+    if (pv) pv.innerHTML = D4EArmaCard.html(out, { auto: true });
     sugShow(box, el);
+    checkShow(box, el, out);
   }
+  /* 12-21: 저장하기 전에 걸리는 것을 적는 대로 알린다 — [{bad 저장을 막는 것, t 글}]. 예전에는 구문 오류를 저장을 눌러야 알았다 */
+  function checksOf(el, out) {
+    var list = [],
+      names = function (e) {
+        return (e.pick || []).map(function (o) {
+          return o.n;
+        });
+      },
+      was = names(el),
+      now = names(out);
+    if (!out.n) list.push({ bad: true, t: '이름을 적어 주세요' });
+    autoErrs(out).forEach(function (t) {
+      list.push({ bad: true, t: '자동화 구문 — ' + t });
+    });
+    if (now.length === 1) list.push({ t: '고를 것이 하나뿐이에요 — 둘 넘게 두거나 「수치」로 옮겨요' });
+    if (el.id && was.length && now.slice(0, was.length).join('|') !== was.join('|'))
+      list.push({ t: '고를 것의 순서 · 이름이 바뀌었어요 — 이미 낀 캐릭터는 고른 번호로 기억하니 확인해 주세요' });
+    return list;
+  }
+  function checkShow(box, el, out) {
+    var chk = find(box, 'arChk'),
+      list = checksOf(el, out),
+      dirty = !!box._start && JSON.stringify(out) !== box._start;
+    chk.hidden = !list.length;
+    chk.innerHTML = list
+      .map(function (x) {
+        return '<li' + (x.bad ? ' class="bad"' : '') + '>' + esc(x.t) + '</li>';
+      })
+      .join('');
+    if (dirty && !find(box, 'arMsg').textContent) say(box, DIRTY_MSG);
+    else if (!dirty && find(box, 'arMsg').textContent === DIRTY_MSG) say(box, '');
+  }
+  var DIRTY_MSG = '고친 것이 있어요 — Ctrl+S 로도 저장돼요';
   /* 세션 노트 문서에 그릴 때는 모양(css/arma.css)을 그 문서에 한 번 붙인다 */
   function useCss(doc) {
     var mine = document.querySelector('link[href*="css/arma.css"]');
@@ -787,7 +846,8 @@
       (el.id ? '아르마 고치기' : '새 아르마') +
       '</h3><label class="ar-common"><input type="checkbox" id="arAll"' +
       (common ? ' checked' : '') +
-      '> 모든 세팅에 공통</label><button class="mtx" data-ar-x title="닫기">×</button></header>' +
+      '> 모든 세팅에 공통</label><button type="button" class="mini ghost ar-pvt" data-ar-pv>미리 보기</button>' +
+      '<button class="mtx" data-ar-x title="닫기 (Esc)" aria-label="닫기">×</button></header>' +
       '<div class="ar-ed-cols"><aside class="ar-ed-prev"><div id="arPv"></div><p>미리 보기 — 적는 대로 바로 바뀌어요</p></aside><div class="ar-ed-main">' +
       basicGroup(el, sp) +
       group(
@@ -798,7 +858,11 @@
           field('장비 조건', text('arC', sp['장비 조건'], '글로 — GM 이 보고 판단'), '레벨 조건은 위 「최소 레벨」')
       ) +
       group('수치', '시트에 바로 더해져요', rowsBox('arStats', statRows(el.r), 'stat', '+ 수치')) +
-      group('낄 때 하나 고르기', '예: 강철 흉갑 「체질 또는 반사 +2」', rowsBox('arPicks', pickRows(el.pick), 'pick', '+ 고를 것')) +
+      group(
+        '낄 때 하나 고르기',
+        '예: 강철 흉갑 「체질 또는 반사 +2」 · 하나에 수치 여러 줄도 돼요',
+        rowsBox('arPicks', pickRows(el.pick), 'pick', '+ 고를 것')
+      ) +
       group(
         '효과 · 파워',
         '',
@@ -808,7 +872,7 @@
       ) +
       autoFields(el) +
       group('설명', '카드 아래에 맛글로 나와요', area('arFl', el.fl, '맛글')) +
-      '</div></div><footer class="ar-ed-foot"><button data-ar-save>저장</button>' +
+      '</div></div><footer class="ar-ed-foot"><ul id="arChk" class="ar-chk" hidden></ul><button data-ar-save>저장</button>' +
       (el.id ? '<button class="ghost" data-ar-drop>지우기</button>' : '') +
       '<span id="arMsg"></span></footer></div>'
     );
@@ -835,16 +899,12 @@
         return x[0] === 'statadd';
       })
       .map(function (x) {
-        return statRow(x, false);
+        return statRow(x, 'stat');
       })
       .join('');
   }
   function pickRows(pick) {
-    return (pick || [])
-      .map(function (o) {
-        return statRow((o.r || [])[0], o.n || true);
-      })
-      .join('');
+    return (pick || []).map(pickRow).join('');
   }
   function rowVal(row, k) {
     var i = row.querySelector('[data-k="' + k + '"]');
@@ -908,19 +968,49 @@
       return x[0] !== 'statadd';
     });
     out.r = rowsOf(box, 'stat').map(statOf).concat(out.r);
-    out.pick = rowsOf(box, 'pick').map(function (row) {
-      var r = statOf(row);
-      return { n: rowVal(row, 'n') || statLabel(r[1]), r: [r] };
-    });
+    out.pick = rowsOf(box, 'pick')
+      .map(pickOf)
+      .filter(function (o) {
+        return o.n;
+      });
     return out;
+  }
+  function pickOf(row) {
+    var r = [].slice.call(row.querySelectorAll('[data-ar="pst"]')).map(statOf);
+    return {
+      n:
+        rowVal(row, 'n') ||
+        r
+          .map(function (x) {
+            return statLabel(x[1]);
+          })
+          .join(' · '),
+      r: r
+    };
   }
   function powerOf(row) {
     return { use: rowVal(row, 'use'), act: rowVal(row, 'act'), text: rowVal(row, 'text') };
   }
-  function addRow(box, kind) {
-    var host = { stat: 'arStats', pick: 'arPicks', pw: 'arPws' }[kind],
-      html = kind === 'pw' ? powerRow() : statRow(null, kind === 'pick');
-    find(box, host).insertAdjacentHTML('beforeend', html);
+  var ROW_HOST = { stat: 'arStats', pick: 'arPicks', pw: 'arPws' };
+  var ROW_NEW = {
+    stat: function () {
+      return statRow(null, 'stat');
+    },
+    pst: function () {
+      return statRow(null, 'pst');
+    },
+    pick: pickRow,
+    pw: powerRow
+  };
+  /* 줄 더하기 — 고를 것 안의 수치(pst)는 누른 단추가 있는 그 고를 것에. 새 줄의 첫 칸에 커서를 둔다 */
+  function addRow(box, kind, btn) {
+    var host = kind === 'pst' ? btn.parentNode.querySelector('.ar-subs') : find(box, ROW_HOST[kind]);
+    host.insertAdjacentHTML('beforeend', ROW_NEW[kind]());
+    var first = host.lastElementChild.querySelector('input,select,textarea');
+    if (first) first.focus();
+  }
+  function rowUp(row) {
+    if (row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
   }
   /* 저장 · 지우기는 GM 만: 제작기에서는 GM 서명, 세션 노트에서는 노트가 캠페인 GM 인지 보고 trusted 로 넘긴다 */
   function gmOk(opts) {
@@ -995,14 +1085,16 @@
     var t = ev.target;
     if (t === box || t.hasAttribute('data-ar-x')) closeAsk(box, el, opts);
     else if (t.hasAttribute('data-ar-del')) t.parentNode.remove();
-    else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'));
+    else if (t.hasAttribute('data-ar-up')) rowUp(t.parentNode);
+    else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'), t);
+    else if (t.hasAttribute('data-ar-pv')) box.querySelector('.ar-ed').classList.toggle('pv');
     else if (t.hasAttribute('data-ar-tg')) tagClick(box, t);
     else if (t.hasAttribute('data-ar-sug')) sugFill(box, el);
     else if (t.hasAttribute('data-ar-save')) save(box, el, opts);
     else if (t.hasAttribute('data-ar-drop')) drop(box, el, opts);
     else if (t.closest('[data-ar-img]')) find(box, 'arImgF').click();
     else if (t.hasAttribute('data-ar-imgdel')) setImg(box, el, '');
-    if (t.matches('[data-ar-del],[data-ar-add],[data-ar-tg],[data-ar-sug]')) preview(box, el);
+    if (t.matches('[data-ar-del],[data-ar-up],[data-ar-add],[data-ar-tg],[data-ar-sug]')) preview(box, el);
   }
   /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 고치는 칸을 아무 상자(box)에나 그린다 — 제작기의 창도, 세션 노트 자기 화면의 창도 이 하나를 쓴다.
      opts: set 저장할 세팅 · common 새것을 모든 세팅 공통으로 · close 닫기 · saved(out | null 지움) · trusted 노트가 GM 을 확인함 */
@@ -1035,8 +1127,9 @@
       box = document.createElement('div');
       box.id = 'armaEd';
       box.className = 'mtbox';
-      document.body.appendChild(box);
     }
+    /* 늘 맨 뒤에 붙여 다른 창(아르마 칸 · 카드) 위에 뜨게 */
+    document.body.appendChild(box);
     mount(box, el, Object.assign({ set: set || '' }, opts));
     box.style.display = 'flex';
   }
@@ -1092,6 +1185,7 @@
     problems: problems,
     line: line,
     statsKo: statsKo,
+    brief: brief,
     statList: statList,
     suggestAuto: suggestAuto,
     powersKo: powersKo,
