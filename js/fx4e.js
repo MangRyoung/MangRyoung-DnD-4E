@@ -942,6 +942,7 @@
     compile: compile,
     suggest: suggest,
     calc: calc,
+    types: EN_TY,
     states: ST.map(function (x) {
       return x[0];
     }),

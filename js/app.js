@@ -2571,6 +2571,26 @@
     'Streetwise': ['길거리 지식', 'Cha', 0],
     'Thievery': ['도둑기술', 'Dex', 1]
   };
+  /* 12-21 망령 「장비로 속성이 바뀌는 것도 자동화」: 마법 무기의 「이 무기로 주는 (모든 · 절반) 피해는 ○○ 피해」를 읽어 무기 파워에 실어 보낸다
+   * (pw4e 의 wty · 절반이면 wth). 켜고 끄는 파워라서 맵툴 대상 창에 「무기 속성 켬」 칸이 생긴다. 「턴 끝까지」 같은 한때짜리는 뺀다 */
+  function weaponDmgType(item) {
+    var sp = (item && item.sp) || {},
+      m = /\b(all|half)(?: the)?(?: untyped)? damage dealt (?:by|with) this weapon (?:is|becomes|changes to)\s+([a-z ]+)/i.exec(
+        [sp['Power'], sp['Property']].join('\n')
+      );
+    if (!m || /until/i.test(m[2])) return null;
+    var ko = (window.D4EFx && window.D4EFx.types) || {},
+      tys = m[2]
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(function (w) {
+          return ko[w];
+        })
+        .map(function (w) {
+          return ko[w];
+        });
+    return tys.length ? { ty: tys.join(','), half: /half/i.test(m[1]) ? 1 : 0 } : null;
+  }
   var MT_ACT = {
     'standard action': '일반',
     'move action': '이동',
@@ -2795,6 +2815,11 @@
         A_Memo: '',
         submit: ''
       };
+      var wt = m && m.isW ? weaponDmgType(db.byId[(ch.eq || {}).mainM]) : null;
+      if (wt) {
+        a.wty = wt.ty;
+        a.wth = wt.half;
+      }
       var fxT = (ch.fx || {})[p.id] || MK.fx(p.n),
         fxAll = m ? (ch.fx || {})['*'] || MK.all : '';
       if ((fxT || fxAll) && window.D4EFx) {

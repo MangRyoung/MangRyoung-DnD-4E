@@ -20,17 +20,25 @@
   /* 사용 조건(mon.js useOf) → [pw4e 의 u, 단추 색, 정렬] */
   var USE = { at: [0, 'teal', '1'], enc: [1, 'red', '2'], day: [2, 'gray25', '3'] };
 
-  /* 몹 토큰 위쪽 단추: [이름, 묶음, 색, 글자색, 명령, 풀이] */
+  /* 몹 토큰 위쪽 단추: [이름, 묶음, 색, 글자색, 명령, 풀이] — HP · 상태 · 기능은 개별 창(12-21, mt.js 와 같이) */
   var BASE = [
     ['행동판', '0. 행동판', 'black', 'yellow', '[h, macro("sheet@Lib:4E"): currentToken() + "|power"]', 'HP · 방어 · 파워를 한 창에서'],
-    ['상태', '0. 행동판', 'maroon', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|state"]', '피해 · 회복 · 내성 · 행동점 · 걸린 효과'],
+    [
+      'HP',
+      '0. 행동판',
+      'red',
+      'white',
+      '[h, macro("sheet@Lib:4E"): currentToken() + "|hp|solo"]',
+      'HP · 자원 창 — 피해(속성 · 저항/취약 자동) · 회복 · 되돌리기'
+    ],
+    ['상태', '0. 행동판', 'maroon', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|fx|solo"]', '상태 · 효과 창 — 내성 · 걸린 효과'],
     ['설정', '0. 행동판', 'gray', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|cfg"]', '수치 · 이름 고치기'],
     ['전투 현황판', '0. 행동판', 'black', 'yellow', '[h, macro("panel@Lib:4E"): ""]', '차례 · HP · 걸린 효과'],
     ['우선권', '0. 차례', 'pink', 'black', '[macro("Initiative2@Lib:4th"): ""]', '우선권 굴림'],
     ['턴 종료', '0. 차례', 'blue', 'white', '[h, macro("turn_end@Lib:4E"): ""]', '턴을 마치고 효과 정리 · 내성'],
     ['파워 수정', '9. 수정', 'default', 'default', '[h, macro("pw_edit@Lib:4E"): ""]', '파워를 고치거나 더하거나 지워요(굴림 없는 능력도)']
   ];
-  var SKILL_BTN = ['기능', '0. 행동판', 'blue', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|skill"]', '기능 판정'];
+  var SKILL_BTN = ['기능', '0. 행동판', 'blue', 'white', '[h, macro("sheet@Lib:4E"): currentToken() + "|skill|solo"]', '기능 판정 창'];
   var RECHARGE_BTN = ['재충전', '0. 차례', 'red', 'white', '[macro("m_recharge@Lib:4E"): ""]', '쓴 재충전 파워마다 1d6 을 굴려 되살려요'];
   var AP_BTN = ['행동점 사용', '0. 차례', 'yellow', 'black', '[h, macro("st_do@Lib:4E"): json.set("{}", "op", "ap")]', '행동점을 하나 써요'];
   var PASSIVE_BTN = [

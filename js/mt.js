@@ -278,6 +278,10 @@
       half: 0,
       dty: ''
     };
+    if (a.wty) {
+      w.wty = a.wty;
+      if (a.wth) w.wth = 1;
+    }
     if (!p.nonatk && a.Attack && a.Attack !== '-') {
       w.vs = a.Attack;
       w.am = parseInt(a.Amod, 10) || 0;
@@ -356,16 +360,18 @@
         var n = String(s.name).replace(/[",|#]/g, ' ');
         return [n, s.total, n + ' ' + (s.total >= 0 ? '+' : '') + s.total + (s.trained ? ' ●' : '')];
       });
+    /* 12-21 망령 「해둬」: HP · 기능 · 상태 · 아르마 단추는 개별 창(sheet 의 「토큰|탭|solo」)을 연다 — 2026-12-21 뒤의 캠페인 파일(Lib:4E)과 짝 */
     [
       ['행동판', 'power', 'black', 'yellow', 'HP · 방어 · 파워를 한 창에서'],
-      ['기능', 'skill', 'blue', 'white', '기능 · 능력 판정'],
-      ['상태', 'state', 'maroon', 'white', '피해 · 회복 · 치유 서지 · 내성 · 행동점 · 걸린 효과'],
+      ['HP', 'hp|solo', 'red', 'white', 'HP · 자원 창 — 피해(속성 · 저항/취약 자동) · 회복 · 되돌리기'],
+      ['기능', 'skill|solo', 'blue', 'white', '기능 · 능력 판정 창'],
+      ['상태', 'fx|solo', 'maroon', 'white', '상태 · 효과 창 — 내성 · 걸린 효과'],
       ['패시브', 'passive', 'gray25', 'white', '패시브 모음'],
-      ['아르마', 'arma', 'orange', 'black', '아르마 끼고 빼기 — 슬롯 · 부위 · 수치 · 단추가 같이 바뀌어요'],
+      ['아르마', 'arma|solo', 'orange', 'black', '아르마 창 — 끼고 빼기 · 슬롯 · 부위 · 수치 · 단추가 같이 바뀌어요'],
       ['설정', 'cfg', 'gray', 'white', '수치 · 이름 · 연출 고치기']
     ]
       .filter(function (b) {
-        return b[1] !== 'arma' || d.arma;
+        return b[0] !== '아르마' || d.arma;
       })
       .forEach(function (b) {
         macros.push({
