@@ -173,7 +173,11 @@
     ]
    ],
    "fl": "방심한 적의 빈틈을 찾아 헤메게 되는 마법의 향유입니다.",
-   "img": "img/arma/arena_05.webp"
+   "img": "img/arma/arena_05.webp",
+   "auto": {
+    "pw": "",
+    "pas": "상시: 보정 피해+8 대상만피"
+   }
   },
   {
    "id": "ID_HOUSE_ARMA_ARENA_06",
@@ -316,7 +320,11 @@
    },
    "r": [],
    "fl": "투사부터 군단병까지 두루 사용하는 파르마(소형 방패)로, 능동적으로 적의 공격을 빗겨낼 수 있습니다.",
-   "img": "img/arma/arena_11.webp"
+   "img": "img/arma/arena_11.webp",
+   "auto": {
+    "pw": "메모 이 공격에만 AC+4 · 반사+4",
+    "pas": ""
+   }
   },
   {
    "id": "ID_HOUSE_ARMA_ARENA_12",
@@ -334,7 +342,11 @@
    },
    "r": [],
    "fl": "억센 무소처럼 적을 밀어낼 수 있는 힘을 주는 토템입니다.",
-   "img": "img/arma/arena_12.webp"
+   "img": "img/arma/arena_12.webp",
+   "auto": {
+    "pw": "",
+    "pas": "밀기 2\n메모 괄호 속 경우(원거리 등)는 1칸"
+   }
   },
   {
    "id": "ID_HOUSE_ARMA_ARENA_13",

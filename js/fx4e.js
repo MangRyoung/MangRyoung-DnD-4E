@@ -1,6 +1,6 @@
 /* 4판 자동화 구문 (2026-11-24 1단계: 파워의 명중 · 빗나감 · 효과 줄)
  * 한 줄 = 효과 하나.  [때:] 동작 인자 [대상] [지속]
- *   상시: 보정 명중+1 전투우위  — 패시브 칸에 적으면 늘 켜져 있다가 조건(근접 원거리 전투우위 대상혈흔 대상넘어짐)이 맞을 때만 굴림에 더해진다
+ *   상시: 보정 명중+1 전투우위  — 패시브 칸에 적으면 늘 켜져 있다가 조건(근접 원거리 전투우위 대상혈흔 대상만피 대상넘어짐 …)이 맞을 때만 굴림에 더해진다
  *   때   : 명중 | 빗나감 | 효과 | 치명타   (안 적으면 공격 파워는 명중, 아니면 효과)
  *   동작 : 상태 멍함,감속 | 지속피해 5 화염 | 반감 | 임시HP 식 | 회복 식 · 회복 서지+식(원기 1 소모) · 회복 서지값+식(소모 없이 서지 값만)
  *          기타 글 (걸어 두고 지속이 끝나면 풀리는 글 효과: 저항 · 보정 등)
@@ -94,7 +94,8 @@
       '행동점수': 'apa',
       '자신혈흔': 'sb',
       '지난라운드처치': 'kl',
-      '맹세대상': 'ot'
+      '맹세대상': 'ot',
+      '대상만피': 'tf'
     },
     CND_KO = {
       m: '근접',
@@ -107,7 +108,8 @@
       apa: '행동점수',
       sb: '자신혈흔',
       kl: '지난라운드처치',
-      ot: '맹세대상'
+      ot: '맹세대상',
+      tf: '대상만피'
     },
     CND_L = {
       m: '근접',
@@ -120,7 +122,8 @@
       apa: '행동 점수로 얻은 행동일 때',
       sb: '내가 반죽음',
       kl: '지난 라운드 처치',
-      ot: '맹세 대상'
+      ot: '맹세 대상',
+      tf: 'HP 가 가득 찬 대상에게'
     };
   /* 맵툴 상태 이름 = Lib:4E fx_add 의 목록 */
   var ST = [
@@ -624,6 +627,7 @@
     var t = String(s)
       .toLowerCase()
       .trim()
+      .replace(/\btwice your (strength|constitution|dexterity|intelligence|wisdom|charisma) modifier\b/g, 'your $1 modifier + your $1 modifier')
       .replace(/\bone-half your level\b/g, '반레벨')
       .replace(/\byour level\b/g, '레벨')
       .replace(/\b(?:your )?(strength|constitution|dexterity|intelligence|wisdom|charisma) modifier\b/g, function (a, b) {
@@ -632,6 +636,118 @@
       .replace(/\s+/g, '');
     return isExpr(t) ? t : '';
   }
+  /* 12-21: 주어는 you 지만 대상에게 하는 일 */
+  var YOU_ON_TARGET = /\byou (push|pull|slide|knock|mark|grab|teleport (?:the|each) target)\b/;
+  /* 12-21 망령 「구문 추천기 … 개선하고 추가」: 한 문장에서 더 읽는 것들 — 표 한 줄 = [정규식, 줄 만들기(m, 지속 꼬리, 문장)]. 지속 꼬리는 「 내성」 꼴(기본인 내 다음 턴 끝은 빈 글) */
+  /* 서지에 얹는 회복: 「and regain 1d6 additional hit points」 · 「additional hit points equal to your Charisma modifier」 → 「+1d6」 · 「+매력」 */
+  function surgePlus(num, sen) {
+    var eq = /additional hit points equal to ([^.,;]+)/.exec(sen),
+      e = num ? num.replace(/\s+/g, '') : eq ? enExpr(eq[1]) : '';
+    return e ? '+' + e : '';
+  }
+  var EN_MORE = [
+    [
+      /\byou mark (?:the|each|that) target|\beither you or an ally[^.]*marks it/,
+      function (m, d) {
+        return '상태 마크' + d;
+      }
+    ],
+    [
+      /\byou grab the target/,
+      function () {
+        return '상태 붙잡힘 조우';
+      }
+    ],
+    [
+      /\byou teleport (?:the|each) target (?:up to )?(\d+) squares?/,
+      function (m) {
+        return '순간이동 ' + m[1];
+      }
+    ],
+    [
+      /\b(?:you (?:can |may |then )?|^)teleport (?:up to )?(\d+) squares?/,
+      function (m) {
+        return '순간이동 ' + m[1] + ' 자신';
+      }
+    ],
+    [
+      /\byou (?:can |may |then )?shift (?:up to )?(\d+|a number of squares equal to [^.,;]+?modifier)(?: squares?)?/,
+      function (m, d, sen) {
+        /* 「자세 동안 간략 행동으로 순보할 수 있다」처럼 능력을 얻는 글은 지금 움직이는 것이 아니다 */
+        if (/as an? (?:minor|move|free|immediate) action|until the stance ends|while (?:you are )?in this/.test(sen)) return '';
+        var n = /^\d+$/.test(m[1]) ? m[1] : enExpr(m[1].replace(/a number of squares equal to/, ''));
+        return n ? '시프트 ' + n + ' 자신' : '';
+      }
+    ],
+    [
+      /\b(?:the|each|that) (?:target|ally) (?:can |may )?spends? a healing surge(?: and regains? (?:an )?(?:additional )?(\d+d\d+(?: \+ \d+)?|\d+) (?:additional |extra )?hit points)?/,
+      function (m, d, sen) {
+        return '회복 서지' + surgePlus(m[1], sen) + ' 대상';
+      }
+    ],
+    [
+      /\b(?:the|each) (?:target|ally) regains? hit points as if (?:he or she|it|they) had spent a healing surge/,
+      function () {
+        return '회복 서지값 대상';
+      }
+    ],
+    [
+      /\byou (?:can |may )?spend a healing surge(?: and regain (?:an )?(?:additional )?(\d+d\d+(?: \+ \d+)?|\d+) (?:additional |extra )?hit points)?/,
+      function (m, d, sen) {
+        return '회복 서지' + surgePlus(m[1], sen);
+      }
+    ],
+    [
+      /\byou regain hit points as if you had spent a healing surge/,
+      function () {
+        return '회복 서지값';
+      }
+    ],
+    [
+      /(?<!\bof )(?<!\bfrom )\b(you|the target|each target) regains? (?:(\d+d\d+(?: \+ [^.,;]+?modifier)?|\d+) hit points|hit points equal to ([^.,;]+))/,
+      function (m, d, sen) {
+        if (/additional|power points|as if|for each|per /.test(sen)) return '';
+        var e = enExpr(m[2] || m[3]);
+        return e ? '회복 ' + e + (m[1] === 'you' ? '' : ' 대상') : '';
+      }
+    ],
+    [
+      /\b(?:the|each) target gains? vulnerab(?:le|ility) (\d+)(?: to)?(?: (all|[a-z]+))?/,
+      function (m, d) {
+        var ty = EN_TY[m[2]] || '';
+        return '기타 취약 ' + m[1] + (ty ? ' ' + ty : '') + ' 대상' + (d || ' 내다음턴끝');
+      }
+    ],
+    [
+      /\b(?:the|each) target (?:cannot|can't) shift\b/,
+      function (m, d) {
+        return '기타 순보 불가 대상' + (d || ' 내다음턴끝');
+      }
+    ],
+    [
+      /\byou (?:become|are|gain|have) (insubstantial|invisible|concealment|total concealment)\b(?! to)/,
+      function (m, d) {
+        return (
+          '기타 ' +
+          { insubstantial: '비실체', invisible: '투명화', concealment: '엄폐', 'total concealment': '완전 엄폐' }[m[1]] +
+          ' 자신' +
+          (d || ' 내다음턴끝')
+        );
+      }
+    ],
+    [
+      /\byou grant combat advantage\b/,
+      function (m, d) {
+        return '상태 전투불리 자신' + d;
+      }
+    ],
+    [
+      /\byou gain resistance to all damage equal to your (strength|constitution|dexterity|intelligence|wisdom|charisma) modifier/,
+      function (m, d) {
+        return '기타 저항 ' + EN_AB[m[1]] + ' 수정치 자신' + (d || ' 내다음턴끝');
+      }
+    ]
+  ];
   function suggestField(text, when, isAtk) {
     var out = [],
       pre = when === (isAtk ? 'h' : 'e') ? '' : WHEN_KO[when] + ': ',
@@ -650,13 +766,13 @@
         if (/\b(if|when|whenever|unless|instead|one of the following|choose)\b/.test(sen) && !/\bif the attack hits\b/.test(sen))
           return; /* 조건이 붙은 문장은 추천하지 않는다 */
         var dur = enDur(sen),
-          self = /^(you|until[^,]*, you)\b/.test(sen) && !/\byou (push|pull|slide|knock)\b/.test(sen),
+          self = /^(?:(?:before|after) (?:the|each|making the) attack, )?(you|until[^,]*, you)\b/.test(sen) && !YOU_ON_TARGET.test(sen),
           tgt = /\b(the|each|that|primary|secondary) target\b|\bit (is|takes|falls)\b|\bthe target\b/.test(sen),
           who = self ? ' 자신' : '';
         if (/\ba target hit (once|twice|three)|\b(ally|allies|each enemy|enemies|creature)\b/.test(sen) && !tgt)
           return; /* 여러 번 맞은 대상 · 아군 · 다른 크리처 이야기는 손으로 */
         if (when !== 'e' && !self) tgt = true; /* 명중 · 빗나감 줄은 주어가 없으면 대상 */
-        if (!self && !tgt && !/\byou (push|pull|slide|knock)\b/.test(sen)) return;
+        if (!self && !tgt && !YOU_ON_TARGET.test(sen)) return;
         /* 상태: 「주어 is 상태[, 상태 and 상태]」 꼴만. 주어가 you 면 자신, 아니면 대상. 주어 없이 and is … 로 이어지면 앞 주어를 따른다 */
         var ST_RE =
             '(?:' +
@@ -737,15 +853,17 @@
           var e = /^\d+$/.test(th[2]) ? th[2] : enExpr(th[2].replace(/temporary hit points equal to/, ''));
           if (e) push('임시HP ' + e + (th[1] === 'you' ? '' : ' 대상'));
         }
-        var shf = /^you (?:can |may )?shift (\d+) squares?/.exec(sen);
-        if (shf) push('시프트 ' + shf[1] + ' 자신');
         var sv =
           /\b(you|the target|each target|that ally|the ally)(?: can| may)? makes? a saving throw(?: with a ([+\-–]\d+) (?:power |racial |feat )?bonus)?/.exec(
             sen
           );
         if (sv) push('내성굴림' + (sv[2] ? ' ' + sv[2].replace('–', '-') : '') + (sv[1] === 'you' ? '' : ' 대상'));
-        if (/^you (can |may )?spend a healing surge\b/.test(sen)) push('회복 서지');
-        else if (/^you regain hit points as if you had spent a healing surge/.test(sen)) push('회복 서지값');
+        var dtail = dur && dur !== '내다음턴끝' ? ' ' + dur : '';
+        EN_MORE.forEach(function (row) {
+          var mm = row[0].exec(sen),
+            line = mm ? row[1](mm, dtail, sen) : '';
+          if (line) push(line);
+        });
       });
     return out;
   }

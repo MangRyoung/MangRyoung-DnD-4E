@@ -26,13 +26,15 @@
     [/기절/, '기절'],
     [/실명/, '실명'],
     [/붙잡/, '붙잡힘'],
-    [/(?:표식|마크)(?:된다|을 받는다| 상태)/, '마크']
+    [/(?:표식|마크)(?:된다|됩니다|을 받는다|을 받습니다| 상태)/, '마크']
   ];
   var KO_TY = ['화염', '냉기', '산성', '번개', '천둥', '독', '사령', '광휘', '정신', '역장'];
   var KO_HIT = [
     [
-      /지속\s*(?:피해\s*)?(\d+)/,
+      /지속\s*(?:[가-힣]+\s*)?(?:피해\s*)?(\d+)/,
       function (m, c, dur) {
+        /* 「공격에 지속 피해 5 를 추가」는 다음 공격에 얹는 것 — 눌러서 바로 거는 효과가 아니다 */
+        if (/공격에[^.]*추가/.test(c)) return '';
         var ty = KO_TY.filter(function (t) {
           return c.indexOf(t) >= 0;
         }).join(',');
@@ -108,7 +110,11 @@
   /* 특성(상시 보정): 「피해 굴림에 +2」 · 「gains a +2 bonus to damage rolls」 + 조건 낱말. 표 한 줄 = [정규식, 조건]
    * 조건을 못 읽은 「~할 때 · when …」 문장은 추천하지 않는다 */
   var TRAIT_CND = [
-    [/\bwhile (?:it is |you are |the [\w ]+ is )?bloodied|반죽음 상태인 동안|반죽음일 때|피투성이인 동안/i, '자신혈흔'],
+    [
+      /\bwhile (?:it is |you are |the [\w ]+ is )?bloodied|반죽음 상태인 동안|반죽음 상태일 때|반죽음일 때|자신이 반죽음|피투성이인 동안/i,
+      '자신혈흔'
+    ],
+    [/HP가\s*가득\s*찬 (?:대상|적)|HP가 최대인 (?:대상|적)|at full hit points|that (?:is|are) at maximum hit points/i, '대상만피'],
     [
       /(?:against|to|attacking) (?:a |any )?bloodied|bloodied (?:targets?|enemies|creatures?)|혈흔 상태인 (?:대상|적)|반죽음 상태인 (?:대상|적)|반죽은 (?:대상|적)/i,
       '대상혈흔'
@@ -126,7 +132,8 @@
     ]
   ];
   /* 아군 · 오라 안의 다른 크리처에게 주는 것(자기 굴림이 아님), 쓰면 켜지는 특성(조우 · 일일 · 재충전), 못 읽는 조건(「드로우 아군 5칸 안에서」)은 손으로 */
-  var TRAIT_OTHERS = /\ball(?:y|ies)\b|\brider\b|\bmount\b|탑승자|until the end of|다음 턴 끝까지|\bin the aura\b|\bwithin the aura\b|아군|오라 안/i,
+  var TRAIT_OTHERS =
+      /\ball(?:y|ies)\b|\brider\b|\bmount\b|탑승자|until the end of|다음 턴 끝까지|종료\s*시?까지|끝날 때까지|\bin the aura\b|\bwithin the aura\b|아군|오라 안/i,
     TRAIT_QUAL = /\b(when|whenever|if|against|while|until|that|who|which|adjacent|within|as part of|after)\b|때|경우|동안|인접/i,
     USE_ACTIVE = /encounter|daily|recharge|조우|일일|재충전/i,
     USE_BL = /bloodied|반죽음|혈흔/i;

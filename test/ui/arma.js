@@ -95,6 +95,16 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.click('#armaEd [data-ar="pick"]:nth-child(2) [data-ar="pst"] [data-ar-del]');
   await p.fill('#arN', '');
   out.check = [await p.$$eval('#arChk li', (x) => x.map((e) => e.className + ':' + e.textContent)), await p.$$eval('#arPv .arc-picks span', (x) => x.map((e) => e.textContent))];
+  /* 12-21 「+ 자주 쓰는 줄 넣기」: 고르면 그 줄이 자동화 칸 끝에 붙는다 */
+  await p.$eval('#armaEd [data-ar-tpl="arFxPas"]', (sel) => {
+    sel.value = '상시: 보정 피해+2 대상만피';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  out.tpl = [await p.$eval('#arFxPas', (e) => e.value), await p.$$eval('#armaEd [data-ar-tpl="arFxPw"] optgroup', (g) => g.length), await p.$$eval('#arChk li.bad', (x) => x.length)];
+  await p.$eval('#arFxPas', (e) => {
+    e.value = '';
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await p.fill('#arN', '시험 투구');
   await p.click('#armaEd [data-ar-add="pw"]');
   await p.fill('#armaEd [data-ar="pw"] [data-k="text"]', '우선권을 굴릴 때 임시 HP 5.');
@@ -102,7 +112,6 @@ const add = (name, value, type) => ['statadd', { name, value: String(value), typ
   await p.setInputFiles('#arImgF', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
   await p.click('.crop-back [data-crop="ok"]');
   await p.waitForSelector('#armaEd .ar-pic-pick img');
-  await p.click('#armaEd details.ar-grp > summary');
   /* 12-19 자동화 추천: 파워 글 「임시 HP 5」 → 추천 줄 · 「추천 넣기」 */
   out.sug = (await p.textContent('#arSug')).trim();
   await p.click('#armaEd [data-ar-sug]');
