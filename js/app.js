@@ -2400,7 +2400,7 @@
     if (enh) Dp.push({ v: enh, label: '강화 · ' + (itemEnh >= inh && itemEnh ? enhItem.n : '내재 보너스'), type: 'Enhancement' });
     var two = isW && W && /versatile/i.test(wsp['Properties'] || '') && !(ch.eq || {}).off;
     if (two) Dp.push({ v: 1, label: '양손으로 쥠 (Versatile, 보조 손이 비어 있음)' });
-    Dp = Dp.concat(gd.rows);
+    Dp = Dp.concat(gd.rows, sp['_Flat'] ? { v: sp['_Flat'], label: '파워 자체 피해' } : []);
     var dbonus = Dp.reduce(function (a, o) {
         return a + (o.off ? 0 : o.v);
       }, 0),
@@ -2448,6 +2448,7 @@
     p = eff(p, (ctx || calcCtx || {}).ch);
     ctx = ctx || calcCtx;
     if (!ctx) return null;
+    if ((p.sp || {})['_Atk']) return itemAttackInfo(p, ctx);
     var sp = p.sp || {},
       q = ctx.ch.eq || {},
       kws = lc(sp['Keywords']);
@@ -2551,6 +2552,87 @@
     pa.after(d);
   });
 
+  /* ── 조각 05_item_attack.js — 아르마 파워의 공격 계산(고정 명중 · 사용자 명중) ── */
+  /* 12-23 망령(비단화살 님 「고정 명중 or 복사해간 사람 명중」): sp._Atk(js/arma_atk.js)를 읽어 attackInfo 와 같은 꼴로 돌려준다 */
+  function itemAttackInfo(p, ctx) {
+    var a = p.sp['_Atk'],
+      d = a.dmg ? D4EArmaAtk.parseDmg(a.dmg) : null;
+    return { main: a.mode === 'fix' ? fixedAttack(a, d) : userAttack(p, ctx, a, d) };
+  }
+  /* 고정 명중: 적은 값 그대로 — 낀 사람의 능력 · 무기 · 보정은 하나도 안 붙는다 */
+  function fixedAttack(a, d) {
+    var dice = d && d.n ? d.n + 'd' + d.die : '',
+      flat = d ? d.flat : 0;
+    return {
+      fixed: 1,
+      terms: dice ? [{ n: d.n, d: d.die }] : [],
+      dbonus: flat,
+      flatOnly: !!d && !dice,
+      isW: false,
+      isI: false,
+      die: '1d4',
+      atk: a.hit,
+      vs: a.vs,
+      dmg: dice ? dice + (flat ? (flat > 0 ? '+' : '') + flat : '') : d ? String(flat) : '',
+      crit: dice ? String(d.n * d.die + flat) : '',
+      tool: '고정 명중',
+      noTool: false,
+      A: [{ v: a.hit, label: '고정 명중' }],
+      D: flat ? [{ v: flat, label: '고정 피해' }] : [],
+      dice: dice,
+      condA: [],
+      condD: []
+    };
+  }
+  /* 사용자 명중: 낀 캐릭터의 능력 · 무기(도구)로 calcAttack 을 그대로 돌린다. 「알아서」면 무기 · 도구 중 높은 쪽([W] 피해는 무기만) */
+  function userAttack(p, ctx, a, d) {
+    var q = ctx.ch.eq || {},
+      hasW = !!q.main,
+      hasI = !!(q.impl || q.implM),
+      tools = a.tool ? [a.tool] : d && d.w ? ['무기'] : [hasW && '무기', hasI && '도구'].filter(Boolean),
+      best = null;
+    (tools.length ? tools : ['능력만']).forEach(function (tool) {
+      var m = userAttackWith(p, ctx, a, d, tool);
+      if (m && (!best || m.atk > best.atk)) best = m;
+    });
+    return best;
+  }
+  function userAttackWith(p, ctx, a, d, tool) {
+    var q = ctx.ch.eq || {},
+      ab = abilityOf(a.abil, ctx.r.stats),
+      W = tool === '무기' ? db.byId[q.main] || null : null,
+      I = tool === '도구' ? db.byId[q.impl] || db.byId[q.implM] || null : null,
+      enh = tool === '무기' ? db.byId[q.mainM] : tool === '도구' ? db.byId[q.implM] || I : null,
+      dice = d && d.n ? (d.w ? d.n + '[W]' : d.n + 'd' + d.die) : '',
+      sp = Object.assign({}, p.sp, {
+        'Keywords': { '무기': 'Weapon', '도구': 'Implement' }[tool] || '',
+        'Attack Type': rangeWord(a.rng),
+        '_Flat': d ? d.flat : 0
+      }),
+      atkText = ab + (a.hit ? (a.hit > 0 ? ' + ' : ' - ') + Math.abs(a.hit) : '') + ' vs. ' + a.vs,
+      m = calcAttack(Object.assign({}, p, { sp: sp }), ctx, W, I, enh, atkText, d ? dice + (d.ab ? ' + ' + ab + ' modifier' : '') + ' damage' : '');
+    if (m) m.flatOnly = !!d && !dice;
+    return m;
+  }
+  function abilityOf(ko, st) {
+    if (ko)
+      return { '근력': 'Strength', '건강': 'Constitution', '민첩': 'Dexterity', '지능': 'Intelligence', '지혜': 'Wisdom', '매력': 'Charisma' }[ko];
+    return E.ABILITIES.reduce(function (best, x) {
+      return (st[lc(x)] || 10) > (st[lc(best)] || 10) ? x : best;
+    });
+  }
+  /* 「원거리 10」 → 「Ranged」 — 원거리 공격에만 붙는 보정 같은 꼬리표를 맞춘다 */
+  function rangeWord(rng) {
+    var m = [
+      ['근접', 'Melee'],
+      ['원거리', 'Ranged'],
+      ['근거리', 'Close'],
+      ['범위', 'Area']
+    ].filter(function (x) {
+      return String(rng || '').indexOf(x[0]) >= 0;
+    })[0];
+    return m ? m[1] : '';
+  }
   /* ── 조각 06_mtdata.js — 맵툴로 내보낼 자료 ── */
   /* ---------- 맵툴로 내보낼 자료 ----------
    * 4판 맵툴 캠페인(속성 종류 Basic, Lib:Initiative 의 set_ability)에 맞춘 꼴.
@@ -2628,7 +2710,31 @@
       return none;
     }
   }
-  /* inner = 가방 아르마를 세려고 한 번 더 부를 때(armaBagRun) — 아르마 자료를 또 만들지 않는다 */
+  /* 계산한 공격(m = attackInfo().main)을 맵툴 단추의 칸으로: 명중은 토큰 속성(Hit · Hit2) + 나머지(Amod). 고정 명중은 'fix' — Lib:4E 가 토큰 보정을 하나도 안 붙인다 */
+  function mtAttack(a, m, P) {
+    var set = m.fixed ? ['fix', 0] : m.isW ? ['Hit', P.hit] : ['Hit2', P.Hit2],
+      first = m.terms[0],
+      rest = m.terms.slice(1),
+      dmgStr = '',
+      adm = [];
+    if (first && first.w && first.w <= 9) dmgStr = first.w + (m.isW ? 'W' : 'W2');
+    else if (first && !first.w && first.n <= 9) dmgStr = first.n + 'd' + first.d;
+    else if (first) rest = m.terms;
+    rest.forEach(function (x) {
+      adm.push(x.w ? x.w * +m.die.split('d')[0] + 'd' + m.die.split('d')[1] : x.n + 'd' + x.d);
+    });
+    /* 주사위 없는 피해(아르마 「피해 5」): 맵툴은 주사위가 있어야 피해를 굴리므로 1d1 + (N-1) 로 */
+    if (m.flatOnly) dmgStr = '1d1';
+    var bonus = m.dbonus - (m.flatOnly ? 1 : 0);
+    if (bonus || !adm.length) adm.push(String(bonus));
+    a.AHit = set[0];
+    a.Attack = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will' }[m.vs] || 'AC';
+    a.Amod = String(m.atk - set[1]);
+    a.Damage = dmgStr;
+    a.Dmod = 'None';
+    a.ADM = adm.join('+').replace(/\+-/g, '-');
+  }
+  /* inner = 가방 아르마를 세려고 한 번 더 부를 때(armaBagRun) — 아르마 자료를 또 만들지 않는다. {r, ch} = 가방 것을 안 낀 실제 캐릭터(공격은 이것으로 센다) */
   function mtData(ch0, r0, inner) {
     var MK = markPlan(ch0 || cur, r0 || res);
     if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal(((ch0 || cur || {}).st || []).concat(MK.st));
@@ -2818,11 +2924,7 @@
         A_Memo: '',
         submit: ''
       };
-      var wt = m && m.isW ? weaponDmgType(db.byId[(ch.eq || {}).mainM]) : null;
-      if (wt) {
-        a.wty = wt.ty;
-        a.wth = wt.half;
-      }
+      if (m && m.isW) mtWeaponType(a, ch);
       var fxT = (ch.fx || {})[p.id] || MK.fx(p.n),
         fxAll = m ? (ch.fx || {})['*'] || MK.all : '';
       if ((fxT || fxAll) && window.D4EFx) {
@@ -2835,24 +2937,7 @@
         powers.push({ nonatk: 1, util: isUtil, args: a });
         return;
       }
-      var set = m.isW ? ['Hit', P.hit] : ['Hit2', P.Hit2],
-        first = m.terms[0],
-        rest = m.terms.slice(1),
-        dmgStr = '',
-        adm = [];
-      if (first && first.w && first.w <= 9) dmgStr = first.w + (m.isW ? 'W' : 'W2');
-      else if (first && !first.w && first.n <= 9) dmgStr = first.n + 'd' + first.d;
-      else if (first) rest = m.terms;
-      rest.forEach(function (x) {
-        adm.push(x.w ? x.w * +m.die.split('d')[0] + 'd' + m.die.split('d')[1] : x.n + 'd' + x.d);
-      });
-      if (m.dbonus || !adm.length) adm.push(String(m.dbonus));
-      a.AHit = set[0];
-      a.Attack = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will' }[m.vs] || 'AC';
-      a.Amod = String(m.atk - set[1]);
-      a.Damage = dmgStr;
-      a.Dmod = 'None';
-      a.ADM = adm.join('+').replace(/\+-/g, '-');
+      mtAttack(a, m, P);
       a.Description = txt(p, 'Hit');
       a.Miss = txt(p, 'Miss');
       powers.push({ nonatk: 0, util: isUtil, args: a });
@@ -2889,6 +2974,10 @@
       var sp = e.sp || {},
         t = T[e.id] || {},
         nm0 = t.n || e.n;
+      if (D4EArma.is(e) && D4EArma.hasAttack(e)) {
+        powers = powers.concat(armaAtkPowers(e, nm0, { ctx: inner || ctx, P: P, safe: safe, blank: blankArgs, fx: (ch.fx || {})[e.id] }));
+        return;
+      }
       Object.keys(sp).forEach(function (k) {
         if (!/^(Power|Utility Power|Attack Power)/.test(k) || !sp[k]) return;
         var raw = String(sp[k]),
@@ -3017,6 +3106,58 @@
       powers: powers,
       arma: inner ? undefined : armaMtOf(ch)
     };
+  }
+  /* 공격이 붙은 아르마(12-23): 파워마다 단추 하나 — 공격 파워는 굴림 단추로. 자동화 구문은 파워가 여럿이면 「명중: · 빗나감: · 치명타:」 줄만 공격 단추에, 나머지는 공격 아닌 첫 단추에 */
+  function armaAtkPowers(e, name, o) {
+    var list = itemPowersOf(e),
+      plain = list.filter(function (p) {
+        return !p.sp['_Atk'];
+      })[0],
+      hitRe = /^\s*(명중|빗나감|치명타)\s*[:：]/,
+      fxLines = String(o.fx || D4EArma.auto(e, 'pw')).split('\n'),
+      firstAtk = list.filter(function (p) {
+        return p.sp['_Atk'];
+      })[0];
+    return list.map(function (p, i) {
+      var sp = p.sp,
+        m = sp['_Atk'] ? attackInfo(p, o.ctx).main : null,
+        x = o.blank(
+          name + (list.length > 1 ? ' (' + (i + 1) + ')' : ''),
+          '장비 파워',
+          { Daily: '#404040', Encounter: '#704040' }[sp['Power Usage']] || '#407040',
+          MT_ACT[lc(sp['Action Type'])] || '-',
+          sp['Attack Type'] || '-',
+          o.safe(sp['Effect']),
+          (e.sp || {})['Property'] ? '속성: ' + o.safe(e.sp['Property']) : '',
+          '7. 아르마'
+        ),
+        fx = fxLines.filter(function (l) {
+          return !plain ? p === firstAtk : hitRe.test(l) ? p === firstAtk : p === plain;
+        });
+      if (m) {
+        x.nonatk = 0;
+        x.args.Target = o.safe(sp['Target']);
+        x.args.Description = o.safe(sp['Hit']);
+        x.args.Miss = o.safe(sp['Miss']);
+        mtAttack(x.args, m, o.P);
+        if (m.isW) mtWeaponType(x.args, o.ctx.ch);
+      }
+      var ops = window.D4EFx ? D4EFx.compile(D4EFx.parse(fx.join('\n'), !!m).ops, fxStats(o.P)) : [];
+      if (ops.length) x.args.fx = ops;
+      armaTag(e.id, x, []);
+      return x;
+    });
+  }
+  /* 자동화 구문의 식(능력 · 레벨)에 넣는 값 */
+  function fxStats(P) {
+    return { str: P.strmod, con: P.conmod, dex: P.dexmod, int: P.intmod, wis: P.wismod, cha: P.chamod, lv: P.Level };
+  }
+  /* 속성을 바꾸는 마법 무기를 들었으면 「무기 속성 켬」 이 나오게 */
+  function mtWeaponType(a, ch) {
+    var wt = weaponDmgType(db.byId[(ch.eq || {}).mainM]);
+    if (!wt) return;
+    a.wty = wt.ty;
+    a.wth = wt.half;
   }
   /* 아르마 몫 표시: 맵툴 ar_do 가 이 표(ar)를 보고 파워를 켜고 끄고, 상시 보정(pm4e · tr4e)을 넣고 뺀다 */
   function armaTag(id, power, extras) {
@@ -3195,9 +3336,12 @@
         var ai = tx0.indexOf(am[0]) + am[0].length;
         body = tx0.slice(ai).replace(/^\)?\s*[.:]?\s*/, '');
       } else body = tx0.replace(/^[^:]*:\s*/, '');
+      var atk = D4EArma.is(e) ? D4EArmaAtk.split(body) : null;
+      if (atk && atk.atk) body = atk.text;
       var sp = { 'Power Usage': use, 'Display': 'Item Power', 'Power Type': 'Item', '_Item': e.id };
       if (act) sp['Action Type'] = act;
       if (kw.length) sp['Keywords'] = kw.join(', ');
+      if (atk && atk.atk) Object.assign(sp, D4EArmaAtk.toSp(atk.atk));
       var lab = /(?:^|\n|\.\s+)(Trigger|Requirement|Target|Attack|Hit|Miss|Effect|Special|Sustain \w+):\s*/g,
         lm,
         marks = [];
@@ -6496,7 +6640,7 @@
       }),
       eq = Object.assign({}, ch.eq, { arma: ((ch.eq || {}).arma || []).concat(ids) }),
       ch2 = Object.assign({}, ch, { eq: eq, equip: equipIds(eq) }),
-      d = mtData(ch2, E.build(db, ch2), true),
+      d = mtData(ch2, E.build(db, ch2), { r: E.build(db, ch), ch: ch }),
       mine = function (x) {
         return ids.indexOf(x.ar) >= 0;
       };

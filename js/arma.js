@@ -58,6 +58,12 @@
   function hasPower(e) {
     return !!String((e.sp || {})['Power'] || '').trim();
   }
+  /* 명중 굴림이 붙은 파워가 있는 것(12-23) */
+  function hasAttack(e) {
+    return powerRows((e.sp || {})['Power']).some(function (p) {
+      return p.atk;
+    });
+  }
   function costOf(e) {
     var s = String((e.sp || {})['슬롯'] || '').trim();
     return s === '' ? 1 : Math.max(0, +s || 0);
@@ -197,12 +203,16 @@
   function powerText(rows) {
     return rows
       .filter(function (p) {
-        return p.text.trim();
+        return p.text.trim() || p.atk;
       })
       .map(function (p) {
-        return 'Power (' + p.use + '): ' + p.act + '. ' + p.text.trim();
+        return 'Power (' + p.use + '): ' + p.act + '. ' + withAtk(p);
       })
       .join('\n');
+  }
+  /* 12-23: 효과 글 + 「공격: …」 줄(js/arma_atk.js) */
+  function withAtk(p) {
+    return [p.text.trim(), p.atk ? D4EArmaAtk.line(p.atk) : ''].filter(Boolean).join('\n');
   }
   /* 「간략」 → 'Minor Action' */
   function actOf(ko) {
@@ -227,7 +237,7 @@
       return m ? m[1] : v;
     };
     return powerRows(text).map(function (p) {
-      return { use: p.use, useKo: ko(USES, p.use), actKo: ko(ACTS, p.act), text: p.text };
+      return { use: p.use, useKo: ko(USES, p.use), actKo: ko(ACTS, p.act), text: withAtk(p) };
     });
   }
   function powerRows(text) {
@@ -237,8 +247,9 @@
         return x.trim();
       })
       .map(function (x) {
-        var m = /^Power \(([^)]*)\):\s*([A-Za-z ]+?)\.\s*([\s\S]*)$/.exec(x.trim());
-        return m ? { use: m[1], act: m[2], text: m[3] } : { use: 'Encounter', act: 'Minor Action', text: x.trim() };
+        var m = /^Power \(([^)]*)\):\s*([A-Za-z ]+?)\.\s*([\s\S]*)$/.exec(x.trim()),
+          a = D4EArmaAtk.split(m ? m[3] : x.trim());
+        return { use: m ? m[1] : 'Encounter', act: m ? m[2] : 'Minor Action', text: a.text, atk: a.atk, err: a.err };
       });
   }
 
@@ -297,7 +308,7 @@
     );
   }
   function powerRow(p) {
-    p = p || { use: 'Encounter', act: 'Minor Action', text: '' };
+    p = p || { use: 'Encounter', act: 'Minor Action', text: '', atk: null };
     return (
       '<div class="ar-row" data-ar="pw"><select data-k="use">' +
       opts(USES, p.use) +
@@ -305,7 +316,9 @@
       opts(ACTS, p.act) +
       '</select><textarea data-k="text" placeholder="효과 — 예: 3칸 순보합니다.">' +
       esc(p.text) +
-      '</textarea><button type="button" class="mini ghost" data-ar-up title="위로 올리기 — 파워 카드 · 맵툴 단추 순서" aria-label="위로 올리기">↑</button>' +
+      '</textarea>' +
+      D4EArmaAtk.rowHtml(p.atk) +
+      '<button type="button" class="mini ghost" data-ar-up title="위로 올리기 — 파워 카드 · 맵툴 단추 순서" aria-label="위로 올리기">↑</button>' +
       '<button type="button" class="mini ghost" data-ar-del title="이 파워 지우기" aria-label="이 파워 지우기">×</button></div>'
     );
   }
@@ -555,7 +568,7 @@
       field(
         '자동화 구문 — 파워 단추',
         area('arFxPw', a.pw, '예) 회복 서지+1d6 자신 · 상태 멍함 대상 내다음턴끝') + tplPicker('arFxPw', [0, 1]),
-        '파워를 쓸 때 맵툴이 실행해요. 낀 캐릭터에게 저절로 들어가요'
+        '파워를 쓸 때 맵툴이 실행해요. 공격 파워면 앞에 아무 말 없는 줄은 명중했을 때 걸려요'
       ) +
       field(
         '자동화 구문 — 패시브',
@@ -648,6 +661,14 @@
           })
           .join('') +
         '<button type="button" class="ar-add" data-ar-sug>추천 넣기</button>';
+  }
+  /* 공격 칸에 못 읽는 것이 있으면 까닭들(몇째 파워인지) */
+  function atkErrs(out) {
+    return powerRows(out.sp['Power'])
+      .map(function (p, i) {
+        return p.err ? i + 1 + '번째 파워의 공격: ' + p.err : '';
+      })
+      .filter(Boolean);
   }
   /* 구문이 틀렸으면 저장하지 않고 몇째 줄인지 알린다 */
   function autoErrs(out) {
@@ -833,7 +854,7 @@
     };
   }
   function powerOf(row) {
-    return { use: rowVal(row, 'use'), act: rowVal(row, 'act'), text: rowVal(row, 'text') };
+    return { use: rowVal(row, 'use'), act: rowVal(row, 'act'), text: rowVal(row, 'text'), atk: D4EArmaAtk.rowRead(row) };
   }
   var ROW_HOST = { stat: 'arStats', pick: 'arPicks', pw: 'arPws' };
   var ROW_NEW = {
@@ -868,6 +889,7 @@
     var errs = autoErrs(out);
     if (!out.n) throw new Error('이름을 적어 주세요.');
     if (errs.length) throw new Error('구문을 고쳐 주세요 — ' + errs.join(' · '));
+    if (atkErrs(out).length) throw new Error(atkErrs(out).join(' · '));
     if (!out.id) out.id = D4EHouse.newId('ARMA');
     await uploadMtImg(out);
     await uploadImg(out);
@@ -972,8 +994,9 @@
       preview(box, el);
     };
     box.onchange = function (ev) {
-      if (!ev.target.hasAttribute('data-ar-tpl')) return;
-      tplPick(box, ev.target);
+      if (ev.target.matches('[data-k="aMode"]')) D4EArmaAtk.modeShow(ev.target);
+      else if (ev.target.hasAttribute('data-ar-tpl')) tplPick(box, ev.target);
+      else return;
       preview(box, el);
     };
     keyWire(box, el, opts);
@@ -1044,6 +1067,7 @@
     kindsOf: D4EArmaKind.names,
     kindColor: D4EArmaKind.color,
     hasPower: hasPower,
+    hasAttack: hasAttack,
     costOf: costOf,
     slotsFor: slotsFor,
     maxOf: maxOf,
@@ -1056,6 +1080,7 @@
     statList: statList,
     suggestAuto: suggestAuto,
     powersKo: powersKo,
+    powerRows: powerRows,
     powerText: powerText,
     actOf: actOf,
     mtImgOf: mtImgOf,

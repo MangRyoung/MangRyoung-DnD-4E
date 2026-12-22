@@ -141,9 +141,12 @@
         var ai = tx0.indexOf(am[0]) + am[0].length;
         body = tx0.slice(ai).replace(/^\)?\s*[.:]?\s*/, '');
       } else body = tx0.replace(/^[^:]*:\s*/, '');
+      var atk = D4EArma.is(e) ? D4EArmaAtk.split(body) : null;
+      if (atk && atk.atk) body = atk.text;
       var sp = { 'Power Usage': use, 'Display': 'Item Power', 'Power Type': 'Item', '_Item': e.id };
       if (act) sp['Action Type'] = act;
       if (kw.length) sp['Keywords'] = kw.join(', ');
+      if (atk && atk.atk) Object.assign(sp, D4EArmaAtk.toSp(atk.atk));
       var lab = /(?:^|\n|\.\s+)(Trigger|Requirement|Target|Attack|Hit|Miss|Effect|Special|Sustain \w+):\s*/g,
         lm,
         marks = [];

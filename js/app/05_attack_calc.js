@@ -461,7 +461,7 @@
     if (enh) Dp.push({ v: enh, label: '강화 · ' + (itemEnh >= inh && itemEnh ? enhItem.n : '내재 보너스'), type: 'Enhancement' });
     var two = isW && W && /versatile/i.test(wsp['Properties'] || '') && !(ch.eq || {}).off;
     if (two) Dp.push({ v: 1, label: '양손으로 쥠 (Versatile, 보조 손이 비어 있음)' });
-    Dp = Dp.concat(gd.rows);
+    Dp = Dp.concat(gd.rows, sp['_Flat'] ? { v: sp['_Flat'], label: '파워 자체 피해' } : []);
     var dbonus = Dp.reduce(function (a, o) {
         return a + (o.off ? 0 : o.v);
       }, 0),
@@ -509,6 +509,7 @@
     p = eff(p, (ctx || calcCtx || {}).ch);
     ctx = ctx || calcCtx;
     if (!ctx) return null;
+    if ((p.sp || {})['_Atk']) return itemAttackInfo(p, ctx);
     var sp = p.sp || {},
       q = ctx.ch.eq || {},
       kws = lc(sp['Keywords']);

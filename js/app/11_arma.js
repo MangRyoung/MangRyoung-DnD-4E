@@ -782,7 +782,7 @@
       }),
       eq = Object.assign({}, ch.eq, { arma: ((ch.eq || {}).arma || []).concat(ids) }),
       ch2 = Object.assign({}, ch, { eq: eq, equip: equipIds(eq) }),
-      d = mtData(ch2, E.build(db, ch2), true),
+      d = mtData(ch2, E.build(db, ch2), { r: E.build(db, ch), ch: ch }),
       mine = function (x) {
         return ids.indexOf(x.ar) >= 0;
       };

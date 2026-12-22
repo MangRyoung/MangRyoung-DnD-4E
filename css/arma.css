@@ -82,3 +82,8 @@
 .ar-ed select.pase-tpl{width:auto;max-width:100%;margin-top:4px;font-size:12.5px;color:var(--a-sub)}
 .ar-sug{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;padding:8px 10px;border:1px dashed var(--a-acc);border-radius:9px;background:color-mix(in srgb,var(--a-acc) 6%,var(--a-card));font-size:12.5px}
 .ar-sug[hidden]{display:none}.ar-sug b{color:var(--a-acc);margin-right:4px}.ar-sug code{background:var(--a-soft);color:var(--a-ink);padding:1px 7px;border-radius:5px;font-size:12px}.ar-sug .ar-add{margin:0 0 0 auto}
+/* 12-23 파워의 공격 칸: 굴림 없음이면 고르는 칸만, 고정 · 사용자는 쓰는 칸만 */
+.ar-atk{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--a-sub)}.ar-atk>b{color:var(--a-ink)}
+.ar-atk label{display:inline-flex;align-items:center;gap:5px;margin:0}.ar-atk .ar-atk-t{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 10px}
+.ar-ed .ar-atk .ar-atk-t input[type=text]{flex:1 1 90px;width:110px;min-width:0}.ar-atk small{flex:1 1 100%;font-size:12px}
+.ar-atk[data-mode=""] :is(.u,.r,small),.ar-atk[data-mode="fix"] :is(.u,.us),.ar-atk[data-mode="user"] .f{display:none}

@@ -153,7 +153,7 @@
       v.damage_roll_dice = a.Damage ? a.Damage.slice(1) : 'W';
       v.damage_modifier = a.ADM === '' ? '0' : a.ADM;
       v.miss_entry = a.Miss ? 1 : 0;
-      v.Ahit = a.AHit;
+      v.Ahit = a.AHit === 'fix' ? '0' : a.AHit;
       v.Dmod = '0';
       v.hit_description = a.Description;
       v.miss_description = a.Miss;
