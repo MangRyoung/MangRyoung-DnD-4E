@@ -1,6 +1,6 @@
 /* 아르마 카드 보기(.arc · js/arma_card.js)와 고치기 창(.ar-ed · js/arma.js formHtml) — 제작기와 세션 노트가 같이 쓴다.
    노트는 고치기 창을 열 때 이 파일을 제 문서에 붙이고(js/arma.js useCss), 색은 아래 --a-* 만 제 테마로 바꾼다 */
-.arc,.ar-ed{--a-card:var(--card,#fffdf8);--a-ink:var(--ink,#2a2622);--a-sub:var(--sub,#6f675d);--a-line:var(--line,#d9d2c3);--a-acc:var(--acc,#8a2b22);--a-soft:var(--acc2,#f1e2d6);--a-enc:var(--enc,#93283a);--a-day:var(--day,#3b3b3b);--a-will:var(--at,#3f7d4e)}
+.arc,.ar-ed,.fxb{--a-card:var(--card,#fffdf8);--a-ink:var(--ink,#2a2622);--a-sub:var(--sub,#6f675d);--a-line:var(--line,#d9d2c3);--a-acc:var(--acc,#8a2b22);--a-soft:var(--acc2,#f1e2d6);--a-enc:var(--enc,#93283a);--a-day:var(--day,#3b3b3b);--a-will:var(--at,#3f7d4e)}
 
 /* ---------- 카드 한 장 ---------- */
 .arc{--arc-c:#8a7650;background:var(--a-card);color:var(--a-ink);border:1px solid var(--a-line);border-radius:14px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.03),0 6px 18px -12px rgba(0,0,0,.35);font-size:14px;line-height:1.6}
@@ -90,11 +90,12 @@
 
 /* 12-23: 공격 칸의 여럿 고르는 단추(능력 · 피해 속성) · 구문 조합기(js/fx_build.js) */
 .ar-chips,.fxb-p{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.ar-chips>i{font-style:normal;margin-right:2px}
-.ar-ed :is(.ar-chips,.fxb-p) label{display:inline-flex;align-items:center;gap:3px;margin:0;padding:2px 8px;border:1px solid var(--a-line);border-radius:999px;font-size:12.5px;cursor:pointer;background:var(--a-card)}
-.ar-ed :is(.ar-chips,.fxb-p) label:has(:checked){border-color:var(--a-acc);color:var(--a-acc);font-weight:600}.ar-ed :is(.ar-chips,.fxb-p) label input{width:auto;margin:0}
+:is(.ar-ed,.fxb) :is(.ar-chips,.fxb-p) label{display:inline-flex;align-items:center;gap:3px;margin:0;padding:2px 8px;border:1px solid var(--a-line);border-radius:999px;font-size:12.5px;cursor:pointer;background:var(--a-card)}
+:is(.ar-ed,.fxb) :is(.ar-chips,.fxb-p) label:has(:checked){border-color:var(--a-acc);color:var(--a-acc);font-weight:600}:is(.ar-ed,.fxb) :is(.ar-chips,.fxb-p) label input{width:auto;margin:0}
 .fxb{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:6px;padding:8px 10px;border:1px dashed var(--a-line);border-radius:9px;font-size:13px;color:var(--a-sub)}.fxb>b{color:var(--a-ink)}
-.ar-ed .fxb select{width:auto;max-width:100%}.ar-ed .fxb input[type=number]{width:64px}.ar-ed .fxb input[type=text]{width:150px;flex:1 1 120px}
+.fxb.fxb select{width:auto;max-width:100%}.fxb.fxb input[type=number]{width:64px}.fxb.fxb input[type=text]{width:150px;flex:1 1 120px}
 .fxb button[data-fxb-tok]{border:1px solid var(--a-line);background:var(--a-card);color:var(--a-ink);border-radius:999px;padding:2px 8px;font:inherit;font-size:12px;cursor:pointer}
-.fxb .fxb-p[data-for]{display:none}.fxb[data-act="st"] .fxb-p[data-for~="st"],.fxb[data-act="og"] .fxb-p[data-for~="og"],.fxb[data-act="mod"] .fxb-p[data-for~="mod"],.fxb[data-act="thp"] .fxb-p[data-for~="thp"],.fxb[data-act="heal"] .fxb-p[data-for~="heal"],.fxb[data-act="mv"] .fxb-p[data-for~="mv"],.fxb[data-act="save"] .fxb-p[data-for~="save"],.fxb[data-act="etc"] .fxb-p[data-for~="etc"],.fxb[data-act="note"] .fxb-p[data-for~="note"]{display:inline-flex}
+.fxb .fxb-p[data-for]{display:none}.fxb[data-act="st"] .fxb-p[data-for~="st"],.fxb[data-act="og"] .fxb-p[data-for~="og"],.fxb[data-act="mod"] .fxb-p[data-for~="mod"],.fxb[data-act="thp"] .fxb-p[data-for~="thp"],.fxb[data-act="heal"] .fxb-p[data-for~="heal"],.fxb[data-act="mv"] .fxb-p[data-for~="mv"],.fxb[data-act="save"] .fxb-p[data-for~="save"],.fxb[data-act="etc"] .fxb-p[data-for~="etc"],.fxb[data-act="note"] .fxb-p[data-for~="note"],.fxb[data-act="stat"] .fxb-p[data-for~="stat"],.fxb[data-act="give"] .fxb-p[data-for~="give"]{display:inline-flex}
 .fxb .fxb-out{flex:1 1 100%;background:var(--a-soft);color:var(--a-ink);padding:4px 8px;border-radius:6px;font-size:12.5px;white-space:pre-wrap}.fxb .fxb-out.bad{color:var(--a-sub)}
 .fxb .ar-add{margin:0}.fxb .ar-add:disabled{opacity:.45;cursor:default}
+.fxb.fxb{flex:1 1 100%}.fxb.fxb select,.fxb.fxb input{font-size:13px;padding:3px 6px;border-radius:8px}.fxb-open{border:1px dashed var(--line,#d9d2c3);background:none;color:var(--acc,#8a2b22);border-radius:8px;padding:3px 10px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}

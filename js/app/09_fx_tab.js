@@ -476,6 +476,7 @@
     box.onchange = function (ev) {
       var t = ev.target;
       if (!t.getAttribute || box.id !== 'sheet') return;
+      if (pasFxBuild(ev, box)) return;
       if (t.hasAttribute('data-pwhide')) {
         var hid = t.getAttribute('data-pwhide'),
           hl = (cur.hidePw || []).filter(function (x) {
@@ -547,6 +548,7 @@
       }
     };
     box.onclick = function (ev) {
+      if (pasFxBuild(ev, box)) return;
       if (ev.target.closest('[data-whyx]')) {
         box.querySelector('#why').hidden = true;
         return;

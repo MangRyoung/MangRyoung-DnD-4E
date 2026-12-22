@@ -991,7 +991,11 @@
     modKeys: Object.keys(MODK).filter(function (k) {
       return k !== 'ac';
     }),
-    moves: Object.keys(MOVE)
+    moves: Object.keys(MOVE),
+    statKeys: Object.keys(STATK).filter(function (k) {
+      return k !== '이동력' && k !== '속도';
+    }),
+    statTypes: Object.keys(STATT)
   };
   if (typeof module !== 'undefined') module.exports = root.D4EFx;
 })(typeof window !== 'undefined' ? window : globalThis);

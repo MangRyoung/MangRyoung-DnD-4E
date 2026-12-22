@@ -10,6 +10,7 @@ const house = {
   ID_HOUSE_ARMA_G: arma('ID_HOUSE_ARMA_G', '화염 포탑', PW + '불을 뿜습니다.\n공격: 고정 +8 vs 반사 · 피해 1d10 화염 · 버프 적용'),
   ID_HOUSE_ARMA_O: arma('ID_HOUSE_ARMA_O', '옛 신발', 'Power (Encounter): Minor Action. 3칸 순보합니다.')
 };
+house.ID_HOUSE_ARMA_U.el.sp['Property'] = '날이 푸르게 빛납니다.';
 (async () => {
   const mobile = process.argv[2] === 'm';
   const t = await H.start(mobile ? { viewport: { width: 390, height: 844 }, touch: true } : {});
@@ -36,6 +37,26 @@ const house = {
   });
   out.hit = [mt.hit, mt.hit2];
   out.pw = mt.pw.map((x) => [x.n, x.vs, x.ah, x.am, x.dt, x.dd, x.dm, x.half, x.rng, x.tgt, x.hit, x.miss, x.eff, x.off || 0, (x.fx || []).map((f) => (f.w || '') + ':' + f.k)]);
+  /* 시트의 패시브 고치기: 「단추로 조합」 을 펴서 상시 줄을 넣는다 — 넣은 뒤에도 펴져 있어야 한다 */
+  await p.evaluate(() => document.querySelector('#sheet [data-pasedit]').click());
+  await p.waitForSelector('#sheet [data-fxb-open]', { state: 'attached' });
+  await p.evaluate(() => { const b = document.querySelector('#sheet [data-fxb-open]'); b.scrollIntoView({ block: 'center' }); b.click(); });
+  const ps = '#sheet .fxb ';
+  await p.selectOption(ps + '[data-fb="when"]', '상시');
+  await p.selectOption(ps + '[data-fb="act"]', 'stat');
+  await p.selectOption(ps + '[data-fb="statT"]', '방패');
+  await p.click(ps + '[data-fxb-add]');
+  await p.waitForFunction(() => [...document.querySelectorAll('#sheet [data-pasfx]')].some((x) => /수치 AC\+1 방패/.test(x.value)));
+  await p.selectOption(ps + '[data-fb="when"]', '상시');
+  await p.selectOption(ps + '[data-fb="act"]', 'mod');
+  await p.fill(ps + '[data-fb="has"]', '격노');
+  await p.dispatchEvent(ps + '[data-fb="has"]', 'change');
+  await p.locator(ps).scrollIntoViewIfNeeded();
+  await p.screenshot({ path: 'shots/' + tag + 'pas_fxb.png' });
+  await p.click(ps + '[data-fxb-add]');
+  await p.waitForFunction(() => [...document.querySelectorAll('#sheet [data-pasfx]')].some((x) => /걸림:격노/.test(x.value)));
+  out.pas = await p.evaluate(() => [...document.querySelectorAll('#sheet [data-pasfx]')].map((x) => x.value).filter(Boolean).join('|') + '|열림 ' + document.querySelectorAll('#sheet .fxb').length);
+  await p.evaluate(() => document.querySelector('#sheet [data-pasedit]').click());
   /* 고치기 창 */
   await p.evaluate(() => D4EArma.edit(null, 'set_bidan'));
   await p.fill('#armaEd #arN', '새 포탑');
@@ -105,10 +126,10 @@ const house = {
   out.quick = await p.evaluate(() => D4EArmaQuick.read('포 (공격성)\n조우 표준: 쏜다.\n공격: 사용자 도구 지능 +2 vs 의지 · 피해 1d10')[0].sp['Power']);
   out.ok =
     out.pw[0].slice(0, 8).join() === '센트리건,AC,fix,12,2,d6,4,1' &&
-    out.pw.length === 6 && out.pw.find((x) => x[0] === '화염 포탑').slice(1, 4).join() === 'Ref,fixb,8' && out.pw.find((x) => x[0] === '옛 신발')[1] === '' &&
+    out.pw.length === 7 && out.pw.find((x) => x[0] === '화염 포탑').slice(1, 4).join() === 'Ref,fixb,8' && out.pw.find((x) => x[0] === '옛 신발')[1] === '' &&
     mt.pw.find((x) => x.n === '빌린 칼날').am - mt.pw.find((x) => x.n === '가방 총 (1)').am === 1 &&
     out.vis.join('|') === 'aMode|' + 'aMode,aTool,' + 'aAb,'.repeat(6) + 'aHit,aVs,aRng,aTgt,aDmg,' + 'aTy,'.repeat(10) + 'aHalf|aMode,aHit,aVs,aRng,aTgt,aDmg,' + 'aTy,'.repeat(10) + 'aHalf,aBuf' &&
-    out.saved[1] === 9 && /피해 1d8\+2 화염,냉기 · 버프 적용$/.test(out.saved[0]) && out.fxb === '명중: 상태 멍함,감속 대상 내성|상시: 보정 피해+3 전투우위|빗나감: 반감|회복 서지+1d6+레벨 자신' && out.kw === '화염, 냉기|Fire, Cold' && out.fit && out.fxbFit && out.fxbBad && /못 읽었어요/.test(out.tyErr) && /공격: 사용자 도구 지능 \+2 vs 의지/.test(out.quick);
+    out.saved[1] === 9 && /피해 1d8\+2 화염,냉기 · 버프 적용$/.test(out.saved[0]) && out.fxb === '명중: 상태 멍함,감속 대상 내성|상시: 보정 피해+3 전투우위|빗나감: 반감|회복 서지+1d6+레벨 자신' && out.kw === '화염, 냉기|Fire, Cold' && out.pas === '상시: 수치 AC+1 방패\n상시: 보정 명중+2 걸림:격노|열림 1' && out.fit && out.fxbFit && out.fxbBad && /못 읽었어요/.test(out.tyErr) && /공격: 사용자 도구 지능 \+2 vs 의지/.test(out.quick);
   console.log(JSON.stringify(out, null, 1));
   console.log('errors', t.errors);
   await t.close();

@@ -4598,6 +4598,7 @@
     box.onchange = function (ev) {
       var t = ev.target;
       if (!t.getAttribute || box.id !== 'sheet') return;
+      if (pasFxBuild(ev, box)) return;
       if (t.hasAttribute('data-pwhide')) {
         var hid = t.getAttribute('data-pwhide'),
           hl = (cur.hidePw || []).filter(function (x) {
@@ -4669,6 +4670,7 @@
       }
     };
     box.onclick = function (ev) {
+      if (pasFxBuild(ev, box)) return;
       if (ev.target.closest('[data-whyx]')) {
         box.querySelector('#why').hidden = true;
         return;
@@ -9218,6 +9220,18 @@
       return !D4EFx.parse(l, false).errs.length;
     });
   }
+  /* 12-23 망령 「상시 패시브도 제대로 추천기나 조합단추 만든거임?」: 패시브 고치기의 구문 칸마다 「단추로 조합」(js/fx_build.js).
+     칸이 많아 눌러야 펴지고, 줄을 넣어 화면을 다시 그려도 펴 둔 칸(pasFxbOpen)은 펴진 채로 둔다. 조합기 것이면 true */
+  var pasFxbOpen = '';
+  function pasFxBuild(ev, box) {
+    var t = ev.target;
+    if (ev.type === 'click' && t.hasAttribute && t.hasAttribute('data-fxb-open')) pasFxbOpen = t.getAttribute('data-fxb-open');
+    return D4EFxBuild.onEvent(ev, function (id) {
+      return [].filter.call(box.querySelectorAll('[data-pasfx]'), function (x) {
+        return 'p:' + x.getAttribute('data-pasfx') === id;
+      })[0];
+    });
+  }
   function pasTplSelect(key) {
     return D4EFxKo.tplSelect('data-pastpl="' + esc(key) + '"');
   }
@@ -9305,6 +9319,7 @@
       pasFxExplain(have) +
       '<div class="pase-row">' +
       pasTplSelect(key) +
+      (pasFxbOpen === 'p:' + key ? D4EFxBuild.html('p:' + key, 'pas') : D4EFxBuild.opener('p:' + key, 'pas')) +
       '<button class="pase-link" data-fxtab="1" title="모든 구문 · 설명은 「자동화」 탭">구문 설명 보기</button></div></div>';
     var txt =
       '<details class="pase-txt"><summary><span class="pase-lab">설명 글</span><span class="pase-pre">' +

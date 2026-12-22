@@ -2,6 +2,8 @@
  * 때 · 동작 · 값 · 대상 · 지속을 단추와 고르는 칸으로 골라 구문 한 줄을 만든다. 만든 줄은 D4EFx.parse 로 바로 확인해 「넣기」 로 구문 칸 끝에 붙인다.
  * 고를 수 있는 낱말(상태 · 지속 · 보정 · 조건 · 속성 · 이동)은 전부 js/fx4e.js 에서 받아 온다 — 문법이 늘면 여기도 따라 는다.
  *   html(target, kind)  target = 줄을 넣을 칸의 id, kind = 'pw' 파워 단추 | 'pas' 패시브
+ *   opener(target, kind)  칸이 많은 화면(시트의 패시브 고치기)용 — 누르면 그 자리에 조합기가 펴지는 단추
+ * 12-23 망령 「상시 패시브도 제대로 추천기나 조합단추 만든거임?」: 패시브 쪽에 시트 수치 · 걸림 조건 · 반죽음/우선권 때 · 이름 붙은 상태 부여를 더하고, 시트의 패시브 고치기에도 붙였다
  *   onEvent(ev, findInput)  click · change · input 을 넘기면 조합기 것만 처리하고 true 를 돌려준다 */
 (function () {
   'use strict';
@@ -16,14 +18,18 @@
       ],
       pas: [
         ['', '발동 단추로'],
-        ['상시', '상시(늘 켜짐)']
+        ['상시', '상시(늘 켜짐)'],
+        ['반죽음', '내가 반죽음이 될 때'],
+        ['우선권', '우선권을 굴릴 때']
       ]
     },
-    /* [동작 키, 보이는 글, 구문 머리말, 대상 · 지속을 붙이는지] */
+    /* [동작 키, 보이는 글, 구문 머리말, 대상 · 지속을 붙이는지, 이 종류에서만] */
     ACTS = [
       ['st', '상태 걸기', '상태', 1],
       ['og', '지속 피해', '지속피해', 1],
       ['mod', '보정(명중 · 피해 · 방어)', '보정', 1],
+      ['stat', '시트 수치(방어 · 이동 · 우선권)', '수치', 0, 'pas'],
+      ['give', '이름 붙은 상태 부여', '부여', 1],
       ['thp', '임시 HP', '임시HP', 1],
       ['heal', '회복', '회복', 1],
       ['mv', '강제 이동 · 시프트', '', 1],
@@ -72,7 +78,13 @@
       target +
       '" data-act="st"><b>단추로 조합</b>' +
       sel('when', WHEN[kind], '언제') +
-      sel('act', ACTS, '무엇을') +
+      sel(
+        'act',
+        ACTS.filter(function (a) {
+          return !a[4] || a[4] === kind;
+        }),
+        '무엇을'
+      ) +
       part(
         'st',
         F.states
@@ -89,7 +101,14 @@
         'mod',
         sel('modK', F.modKeys, '무엇에') +
           '<input type="number" data-fb="modN" value="2" aria-label="보정 값">' +
-          sel('cnd', F.conds, '조건', ['', '조건 없이'])
+          sel('cnd', F.conds, '조건', ['', '조건 없이']) +
+          (kind === 'pas' ? '<input type="text" data-fb="has" placeholder="걸림: 내게 걸린 상태 이름(상시만)" aria-label="걸림 조건">' : '')
+      ) +
+      part(
+        'stat',
+        sel('statK', F.statKeys, '어느 수치') +
+          '<input type="number" data-fb="statN" value="1" aria-label="수치 값">' +
+          sel('statT', F.statTypes, '보너스 종류', ['', '종류 없음'])
       ) +
       part('heal', sel('healK', HEAL, '회복 방식')) +
       part(
@@ -101,7 +120,7 @@
       ) +
       part('mv', sel('mvK', F.moves, '이동 종류') + '<input type="number" data-fb="mvN" value="1" min="1" aria-label="칸 수">칸') +
       part('save', '<input type="number" data-fb="saveN" value="0" aria-label="내성 굴림 보정">보정') +
-      part('etc note', '<input type="text" data-fb="text" placeholder="글" aria-label="글">') +
+      part('etc note give', '<input type="text" data-fb="text" placeholder="글 · 상태 이름" aria-label="글">') +
       '<span class="fxb-p fxb-tail">' +
       sel('to', ['대상', '자신'], '누구에게', ['', '누구에게: 기본']) +
       sel('dur', F.durs, '지속', ['', '지속: 기본']) +
@@ -111,7 +130,8 @@
   /* 조합기에 고른 것 → 구문 한 줄 */
   function lineOf(root) {
     var v = function (k) {
-        return root.querySelector('[data-fb="' + k + '"]').value.trim();
+        var e = root.querySelector('[data-fb="' + k + '"]');
+        return e ? e.value.trim() : '';
       },
       act = ACTS.filter(function (a) {
         return a[0] === v('act');
@@ -131,7 +151,13 @@
           return (v('ogN') + ' ' + v('ogTy')).trim();
         },
         mod: function () {
-          return (v('modK') + (n('modN') >= 0 ? '+' : '') + n('modN') + ' ' + v('cnd')).trim();
+          return [v('modK') + (n('modN') >= 0 ? '+' : '') + n('modN'), v('cnd'), v('has') && '걸림:' + v('has')].filter(Boolean).join(' ');
+        },
+        stat: function () {
+          return (v('statK') + (n('statN') >= 0 ? '+' : '') + n('statN') + ' ' + v('statT')).trim();
+        },
+        give: function () {
+          return v('text');
         },
         thp: function () {
           return v('expr');
@@ -173,6 +199,17 @@
     if (!line || !inp) return;
     inp.value = (inp.value.trim() ? inp.value.trim() + '\n' : '') + line;
     inp.focus();
+    /* 칸을 바로 저장하는 화면(시트의 패시브 고치기)이 알도록 */
+    inp.dispatchEvent(new window.Event('change', { bubbles: true }));
+  }
+  function opener(target, kind) {
+    return window.D4EFx ? '<button type="button" class="fxb-open" data-fxb-open="' + target + '" data-kind="' + kind + '">단추로 조합</button>' : '';
+  }
+  /* 「단추로 조합」 을 누르면 그 자리에 조합기를 편다 */
+  function open(btn) {
+    btn.insertAdjacentHTML('afterend', html(btn.getAttribute('data-fxb-open'), btn.getAttribute('data-kind')));
+    refresh(btn.nextElementSibling);
+    btn.remove();
   }
   function tok(root, t) {
     var e = root.querySelector('[data-fb="expr"]');
@@ -180,6 +217,10 @@
   }
   function onEvent(ev, findInput) {
     var root = ev.target.closest && ev.target.closest('.fxb');
+    if (ev.type === 'click' && ev.target.hasAttribute && ev.target.hasAttribute('data-fxb-open')) {
+      open(ev.target);
+      return true;
+    }
     if (!root) return false;
     if (ev.type === 'click' && ev.target.hasAttribute('data-fxb-tok')) tok(root, ev.target.getAttribute('data-fxb-tok'));
     if (ev.type === 'click' && ev.target.hasAttribute('data-fxb-add')) add(root, findInput);
@@ -190,5 +231,5 @@
   function init(box) {
     [].forEach.call(box.querySelectorAll('.fxb'), refresh);
   }
-  window.D4EFxBuild = { html: html, onEvent: onEvent, init: init, lineOf: lineOf };
+  window.D4EFxBuild = { html: html, opener: opener, onEvent: onEvent, init: init, lineOf: lineOf };
 })();
