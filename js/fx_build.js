@@ -186,9 +186,9 @@
     var line = lineOf(root),
       res = window.D4EFx.parse(line, false),
       out = root.querySelector('.fxb-out'),
-      bad = res.errs[0] || (!res.ops.length ? { err: '고를 것이 남았어요' } : null);
+      bad = res.errs[0] || (!res.ops.length ? { msg: '고를 것이 남았어요' } : null);
     root.setAttribute('data-act', root.querySelector('[data-fb="act"]').value);
-    out.textContent = line + (bad ? '  ← ' + bad.err : '');
+    out.textContent = line + (bad ? '  ← ' + bad.msg : '');
     out.classList.toggle('bad', !!bad);
     root.querySelector('[data-fxb-add]').disabled = !!bad;
     return bad ? '' : line;

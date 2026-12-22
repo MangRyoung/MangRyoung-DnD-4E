@@ -28,13 +28,18 @@
   ];
 
   /* 12-23 망령 「아르마는 이 캠페인에서 쓰는 명칭이고 원하면 쉽게 바꿀 수 있게 해줘」: 화면에 나오는 이름을 GM 이 「분류 고치기」 창에서 바꾼다.
-     저장 자리 = 분류와 같은 문서의 name. 화면 글은 '아르마' 로 적어 두고 term() 을 거쳐 내보낸다 — 조사(를/을 · 가/이 · 는/은 · 와/과 · 로/으로)도 새 이름에 맞춘다.
-     바꾸지 않는 것: 자료의 열쇠(Magic Item Type 'Arma' · 출처 '아르마' · 슬롯 이름)와 맵툴 Lib:4E 쪽 글 */
+     저장 자리 = 분류와 같은 문서의 names(세팅마다). 화면 글은 '아르마' 로 적어 두고 term() 을 거쳐 내보낸다 — 조사(를/을 · 가/이 · 는/은 · 와/과 · 로/으로)도 새 이름에 맞춘다.
+     바꾸지 않는 것: 자료의 열쇠(Magic Item Type 'Arma' · 출처 '아르마' · 슬롯 이름). 맵툴에는 토큰 속성 ar_nm 으로 나간다(js/mt.js) */
   var TERM = '아르마',
     JOSA = { '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' };
-  function name() {
-    var own = window.D4EHouse && D4EHouse.cfgDoc(DOC);
-    return (own && own.name) || TERM;
+  /* 12-23 망령 「세팅별로 다르게.」: 이름은 세팅마다 따로(names = {세팅 id: 이름}). set 을 안 주면 지금 룰 데이터가 얹힌 세팅(시트를 보면 그 시트의 세팅) */
+  function name(set) {
+    var own = (window.D4EHouse && D4EHouse.cfgDoc(DOC)) || {};
+    return (own.names || {})[set || D4EHouse.curSet()] || TERM;
+  }
+  /* 12-23 망령 「맵툴도 호환되게.」: 맵툴(Lib:4E 의 ar_nm)이 받아 쓰는 꼴 — 이름과 조사 붙인 꼴들 */
+  function forms() {
+    return { n: name(), r: term('아르마를'), g: term('아르마가'), u: term('아르마는') };
   }
   function term(text) {
     var n = name(),
@@ -154,11 +159,23 @@
       term(
         '<p class="hint">이름을 바꾸면 그 분류의 아르마도 같이 바뀌어요. 아르마 하나의 분류는 목록에서 골라 카드 아래 「분류 바꾸기」로 바꿔요.</p>'
       ) +
-      '<label class="ak-name">이 장비를 부르는 이름 <input type="text" data-ak-name maxlength="12" value="' +
-      esc(name()) +
-      '" placeholder="' +
-      TERM +
-      '"> <span class="hint">캠페인마다 부르는 말이 다르면 바꿔요. 화면의 글이 전부 이 이름으로 나와요</span></label>' +
+      '<div class="ak-name"><b>세팅마다 이 장비를 부르는 이름</b> <span class="hint">화면의 글과 맵툴 토큰이 그 세팅의 이름으로 나와요</span>' +
+      D4EHouse.setIds()
+        .map(function (id) {
+          return (
+            '<label>' +
+            esc(D4EHouse.setOf(id).name) +
+            ' <input type="text" data-ak-name="' +
+            esc(id) +
+            '" maxlength="12" value="' +
+            esc(name(id)) +
+            '" placeholder="' +
+            TERM +
+            '"></label>'
+          );
+        })
+        .join('') +
+      '</div>' +
       '<div class="ak-list"></div><p class="ak-foot"><button class="mini ghost" data-ak="add">+ 분류</button><span class="hint" data-ak-msg></span><button data-ak="save">저장</button></p></div>'
     );
   }
@@ -175,7 +192,7 @@
     for (var i = 0; i < rows.length; i++) {
       var n = rows[i].n.trim();
       if (!n) return '이름이 빈 분류가 있어요.';
-      if (/["'<>&,\[\]{}\\]/.test(termNew)) return '부르는 이름에 따옴표 · 쉼표 · 괄호([ ] { } < >)는 못 써요.';
+      if (/["'<>&,\[\]{}\\]/.test(Object.values(termNew).join(''))) return '부르는 이름에 따옴표 · 쉼표 · 괄호([ ] { } < >)는 못 써요.';
       if (/["'<>&,\[\]{}\\]/.test(n)) return '이름에 따옴표 · 쉼표 · 괄호([ ] { } < >)는 못 써요.';
       if (seen[n]) return '「' + n + '」가 둘이에요.';
       seen[n] = 1;
@@ -203,11 +220,11 @@
         return el;
       });
   }
-  var termNew = TERM;
+  var termNew = {};
   async function save() {
     var els = movedArmas(list());
     await D4EHouse.saveCfg(DOC, {
-      name: termNew === TERM ? '' : termNew,
+      names: termNew,
       list: rows.map(function (r) {
         return { k: r.k || '', n: r.n.trim(), c: r.c };
       })
@@ -225,11 +242,17 @@
     var say = function (t) {
       box.querySelector('[data-ak-msg]').textContent = t;
     };
-    termNew = name();
+    termNew = {};
+    D4EHouse.setIds().forEach(function (id) {
+      if (name(id) !== TERM) termNew[id] = name(id);
+    });
     box.innerHTML = shell();
     draw(box);
     box.oninput = function (ev) {
-      if (ev.target.hasAttribute('data-ak-name')) termNew = ev.target.value.trim() || TERM;
+      if (ev.target.hasAttribute('data-ak-name')) {
+        termNew[ev.target.getAttribute('data-ak-name')] = ev.target.value.trim();
+        if (!ev.target.value.trim() || ev.target.value.trim() === TERM) delete termNew[ev.target.getAttribute('data-ak-name')];
+      }
       var n = ev.target.getAttribute('data-ak-n'),
         c = ev.target.getAttribute('data-ak-c');
       if (n !== null) rows[+n].n = ev.target.value;
@@ -261,5 +284,5 @@
     };
     box.style.display = 'flex';
   }
-  window.D4EArmaKind = { name: name, term: term, paint: paint, list: list, of: of, names: names, color: color, open: open };
+  window.D4EArmaKind = { name: name, forms: forms, term: term, paint: paint, list: list, of: of, names: names, color: color, open: open };
 })();

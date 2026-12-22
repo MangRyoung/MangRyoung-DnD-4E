@@ -357,7 +357,7 @@
           '-',
           txt(e, k),
           sp['Property'] ? '속성: ' + txt(e, 'Property') : '',
-          D4EArma.is(e) ? '7. 아르마' : act === '-' ? '0. 장비' : ''
+          D4EArma.is(e) ? D4EArmaKind.term('7. 아르마') : act === '-' ? '0. 장비' : ''
         );
         if (D4EArma.is(e)) armaTag(e.id, ipx, []);
         var ifx = (ch.fx || {})[e.id] || D4EArma.auto(e, 'pw');
@@ -449,7 +449,7 @@
     Object.keys(pasAr).forEach(function (id) {
       var n0 = pmAll.length,
         t0 = trAll.length;
-      pasBtn('패시브 · ' + clean(db.byId[id].n) + ' (아르마)', '아르마 패시브', pasAr[id]);
+      pasBtn('패시브 · ' + clean(db.byId[id].n) + D4EArmaKind.term(' (아르마)'), D4EArmaKind.term('아르마 패시브'), pasAr[id]);
       armaTag(id, powers[powers.length - 1], pmAll.slice(n0).concat(trAll.slice(t0)));
     });
     powers.forEach(function (p) {
@@ -494,7 +494,7 @@
           sp['Attack Type'] || '-',
           o.safe(sp['Effect']),
           (e.sp || {})['Property'] ? '속성: ' + o.safe(e.sp['Property']) : '',
-          '7. 아르마'
+          D4EArmaKind.term('7. 아르마')
         ),
         fx = fxLines.filter(function (l) {
           return !plain ? p === firstAtk : hitRe.test(l) ? p === firstAtk : p === plain;

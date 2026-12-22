@@ -376,11 +376,11 @@
       ['기능', 'skill|solo', 'blue', 'white', '기능 · 능력 판정 창'],
       ['상태', 'fx|solo', 'maroon', 'white', '상태 · 효과 창 — 내성 · 걸린 효과'],
       ['패시브', 'passive', 'gray25', 'white', '패시브 모음'],
-      ['아르마', 'arma|solo', 'orange', 'black', '아르마 창 — 끼고 빼기 · 슬롯 · 부위 · 수치 · 단추가 같이 바뀌어요'],
+      [D4EArmaKind.name(), 'arma|solo', 'orange', 'black', D4EArmaKind.term('아르마 창 — 끼고 빼기 · 슬롯 · 부위 · 수치 · 단추가 같이 바뀌어요')],
       ['설정', 'cfg', 'gray', 'white', '수치 · 이름 · 연출 고치기']
     ]
       .filter(function (b) {
-        return b[0] !== '아르마' || d.arma;
+        return b[1] !== 'arma|solo' || d.arma;
       })
       .forEach(function (b) {
         macros.push({
@@ -401,7 +401,9 @@
       font: 'black',
       sort: '',
       command: '[h, macro("sheet_load@Lib:4E"): currentToken()]',
-      tip: '제작기 「맵툴로 내보내기 → 시트 글 복사」 로 복사한 글을 붙여 넣으면 수치 · 파워 · 아르마 · 단추가 새 시트대로 바뀌어요 (HP · 쓴 파워는 그대로)'
+      tip: D4EArmaKind.term(
+        '제작기 「맵툴로 내보내기 → 시트 글 복사」 로 복사한 글을 붙여 넣으면 수치 · 파워 · 아르마 · 단추가 새 시트대로 바뀌어요 (HP · 쓴 파워는 그대로)'
+      )
     });
     macros.push({
       label: '전투 현황판',
@@ -461,6 +463,7 @@
     });
     return {
       ar4e: JSON.stringify({ v: 1, max: arma.max, x: arma.x, kl: arma.kl, list: arma.list }),
+      ar_nm: JSON.stringify(D4EArmaKind.forms()),
       ar_hit: 0,
       ar_dmg: 0,
       arma4e: JSON.stringify(
@@ -941,7 +944,7 @@
         it.on = 0;
         return it;
       });
-    return { name: d.name, arma: arma, pw: pw, kl: d.arma.kl };
+    return { name: d.name, arma: arma, pw: pw, kl: d.arma.kl, arn: JSON.parse(props.ar_nm) };
   }
   /* 붙여 넣기용 글: 맵툴의 decode() 로 풀 수 있게 주소 인코딩 (예전 꼴) */
   function pasteText() {

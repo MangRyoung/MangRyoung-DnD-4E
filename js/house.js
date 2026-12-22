@@ -1149,6 +1149,10 @@
       return sets;
     },
     setIds: setIds,
+    /* 지금 룰 데이터가 얹힌 세팅(시트를 보면 그 시트의 세팅, 아니면 보는 세팅) */
+    curSet: function () {
+      return appliedSet || viewSet;
+    },
     setOf: setOf,
     load: load,
     apply: apply,
