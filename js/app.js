@@ -6380,8 +6380,13 @@
       '</div>'
     );
   }
+  /* 12-22 노트의 「여러 개 등록」: 등록이 끝나면 노트가 창을 닫고 목록을 다시 읽는다 */
+  function noteArmaMade(els) {
+    tellNotes({ d4e: 'saved', kind: 'dnd4e_house', id: els[0].id, n: els.length });
+  }
   /* 세션 노트의 아르마 목록(GM)에서 여는 창: id = 'new' 면 새 아르마. 다른 세팅의 아르마도 문서 그대로 연다 */
   function openNoteArma(id, set) {
+    if (id === 'quick') return D4EArmaQuick.open(set, noteArmaMade);
     var el = id === 'new' ? null : D4EHouse.elOf(id) || db.byId[id];
     if (id !== 'new' && !el) {
       status('그 아르마를 찾지 못했어요');
@@ -10138,7 +10143,7 @@
        ?newch=1&team=&set=&name=        그 팀의 새 시트
        ?enc=<조우 id>                   조우 판 · ?newenc=1&fold=&name=&plv=&pn= 새 조우
        ?mon=<몬스터 id>[&edit=1]        몬스터 · ?newmon=1 새 몬스터
-       ?arma=<아르마 id>|new[&set=]     아르마 고치기 · 새 아르마(GM, 12-19) — 저장하면 kind dnd4e_house
+       ?arma=<아르마 id>|new|quick[&set=] 아르마 고치기 · 새 아르마 · 여러 개 등록(GM, 12-19 · 12-22) — 저장하면 kind dnd4e_house
      저장하면 js/share.js 가 노트에 알리고({d4e:'saved'|'deleted', kind, id}), 닫기 전에 노트가 D4ENotes 로 안 저장한 것을 묻는다.
      창 없이 부르는 일: D4ENotes.arma(시트 id, 할 일) — 노트가 자기 화면에서 아르마를 끼고 뺀다(아래 noteArma) */
   var FROM_NOTES = new URLSearchParams(location.search);
@@ -10155,6 +10160,7 @@
       };
     if (q.get('arma'))
       return function () {
+        if (embed) hideTabs();
         openNoteArma(q.get('arma'), q.get('set') || '');
       };
     if (q.get('mon') || q.get('newmon') || (embed && (q.get('enc') || q.get('newenc'))))
@@ -10197,7 +10203,7 @@
   /* 앞 일이 남긴 것(보기 액자 표시 · 한 장 요약 · 아르마 창 · 시트 상자)을 걷는다 */
   function clearForNotes() {
     document.body.classList.remove('embed-view', 'op-open');
-    ['onePage', 'armaEd', 'armaBox'].forEach(function (id) {
+    ['onePage', 'armaEd', 'armaBox', 'armaQuick'].forEach(function (id) {
       var el = $(id);
       if (el) el.style.display = 'none';
     });
@@ -10226,6 +10232,12 @@
       pn: +q.get('pn') || 4
     });
   }
+  /* 액자에서 탭 화면을 모두 걷는다 */
+  function hideTabs() {
+    ['edit', 'house', 'data', 'req', 'mon', 'team'].forEach(function (t) {
+      $('tab-' + t).hidden = true;
+    });
+  }
   async function openNoteSheet(id, embed, edit) {
     var box = $('teamSheet');
     var say = function (t) {
@@ -10233,9 +10245,7 @@
       box.innerHTML = '<p class="hint">' + esc(t) + '</p>';
     };
     if (embed) {
-      ['edit', 'house', 'data', 'req', 'mon'].forEach(function (t) {
-        $('tab-' + t).hidden = true;
-      });
+      hideTabs();
       $('tab-team').hidden = false;
       say('시트를 펴는 중이에요.');
     } else tab('team');
@@ -10331,6 +10341,11 @@
     },
     armaDrop: function (id) {
       return D4EHouse.dropEl(id);
+    },
+    /* 12-22 분류: 노트의 아르마 DB 거르기도 제작기와 같은 규칙으로 → {n 이름, c 색} */
+    armaKind: function (el) {
+      var k = D4EArma.kindOf(el);
+      return { n: k, c: D4EArma.kindColor(k) };
     },
     /* 12-19 망령 「아르마 ui 디자인도 이거보단 더 개선하고」: 노트 자료 탭의 아르마 한 장도 제작기와 같은 카드로 */
     armaCard: function (doc, el, o) {

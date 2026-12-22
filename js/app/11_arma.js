@@ -666,8 +666,13 @@
       '</div>'
     );
   }
+  /* 12-22 노트의 「여러 개 등록」: 등록이 끝나면 노트가 창을 닫고 목록을 다시 읽는다 */
+  function noteArmaMade(els) {
+    tellNotes({ d4e: 'saved', kind: 'dnd4e_house', id: els[0].id, n: els.length });
+  }
   /* 세션 노트의 아르마 목록(GM)에서 여는 창: id = 'new' 면 새 아르마. 다른 세팅의 아르마도 문서 그대로 연다 */
   function openNoteArma(id, set) {
+    if (id === 'quick') return D4EArmaQuick.open(set, noteArmaMade);
     var el = id === 'new' ? null : D4EHouse.elOf(id) || db.byId[id];
     if (id !== 'new' && !el) {
       status('그 아르마를 찾지 못했어요');
