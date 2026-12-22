@@ -263,7 +263,8 @@
     return out;
   }
 
-  /* 편집 창의 파워 카드 아래 칸. data-sug = 보여 준 추천(그대로 두면 계속 추천을 따름) */
+  /* 편집 창의 파워 카드 아래 칸. data-sug = 보여 준 추천(그대로 두면 계속 추천을 따름)
+   * 12-23 망령 「제작기 몬스터 파워 패시브도 다 구문 자동화 추천버튼 제대로 달고」: 칸 아래 「단추로 조합」(js/fx_build.js) — 공격 파워는 파워용, 특성 · 굴림 없는 파워는 패시브용 낱말 */
   function rowHtml(m, p) {
     if (!F()) return '';
     var sug = sugText(m, p),
@@ -286,6 +287,7 @@
       '" placeholder="예) 상태 멍함 내성 · 지속피해 5 화염 · 상시: 보정 피해+2 자신혈흔">' +
       esc(cur) +
       '</textarea>' +
+      (window.D4EFxBuild ? D4EFxBuild.opener('mfx', isAtk(p) ? 'pw' : 'pas') : '') +
       (pr.errs.length
         ? '<div class="mfx-err">' +
           pr.errs

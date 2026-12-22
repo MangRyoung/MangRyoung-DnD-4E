@@ -942,6 +942,22 @@
       '<option value="__">직접 적기…</option>'
     );
   }
+  /* 자동화 칸의 「단추로 조합」(js/fx_build.js): 조합기 것이면 처리하고 true. 넣은 줄은 그 파워의 구문 칸 끝에 붙는다 */
+  function fxBuildEvent(ev) {
+    var box = ev.target.closest && ev.target.closest('.mfx');
+    if (!editing || !box || !window.D4EFxBuild) return false;
+    var done = D4EFxBuild.onEvent(ev, function () {
+      return box.querySelector('textarea');
+    });
+    if (done && ev.type === 'click' && ev.target.hasAttribute('data-fxb-add')) previewNow();
+    return done;
+  }
+  /* 고치는 중인 칸을 읽어 옆의 미리 보기만 다시 그린다(칸은 그대로) */
+  function previewNow() {
+    readForm();
+    var pv = document.querySelector('#tab-mon .mf-prev');
+    if (pv) pv.innerHTML = '<small>미리 보기</small>' + block(editing);
+  }
   /* 자동화 칸의 「추천으로」 · 「끄기」 */
   function fxButton(t) {
     readForm();
@@ -1586,6 +1602,7 @@
     srcPick.draw($('monSrc'));
     root.addEventListener('input', function (ev) {
       var t = ev.target;
+      if (fxBuildEvent(ev)) return;
       if (t.id === 'monQ') {
         F.q = t.value;
         renderList();
@@ -1599,14 +1616,11 @@
         borrow.q = t.value;
         var bl = $('pwBorrowList');
         if (bl) bl.innerHTML = borrowFind();
-      } else if (t.closest('.mform') && editing) {
-        readForm();
-        var pv = root.querySelector('.mf-prev');
-        if (pv) pv.innerHTML = '<small>미리 보기</small>' + block(editing);
-      }
+      } else if (t.closest('.mform') && editing) previewNow();
     });
     root.addEventListener('change', function (ev) {
       var t = ev.target;
+      if (fxBuildEvent(ev)) return;
       if (t.id === 'pwBorrowFit') {
         borrow.fit = t.checked;
         return;
@@ -1834,6 +1848,7 @@
         renderView();
         return;
       }
+      if (fxBuildEvent(ev)) return;
       if (t.closest('[data-mfxsug],[data-mfxoff]') && editing) {
         fxButton(t);
         return;

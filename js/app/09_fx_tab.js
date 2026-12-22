@@ -23,6 +23,24 @@
       });
     return out;
   }
+  /* 12-23 망령 「구문 자동화 추천버튼 제대로 달고」: 자동화 탭의 구문 칸(파워 · 홈브류 파워 · 장비 파워 · 패시브)마다 「단추로 조합」(js/fx_build.js).
+     펴 둔 칸(fxOpen)은 줄을 넣어 탭을 다시 그려도 펴진 채로 둔다 */
+  var fxOpen = '';
+  function fxOpener(id, kind) {
+    if (!window.D4EFxBuild) return '';
+    return fxOpen === id ? D4EFxBuild.html(id, kind) : D4EFxBuild.opener(id, kind);
+  }
+  /* 조합기 것이면 처리하고 true */
+  function fxBuildEvent(ev, bx) {
+    var t = ev.target;
+    if (!window.D4EFxBuild) return false;
+    if (ev.type === 'click' && t.hasAttribute && t.hasAttribute('data-fxb-open')) fxOpen = t.getAttribute('data-fxb-open');
+    return D4EFxBuild.onEvent(ev, function (id) {
+      return [].filter.call(bx.querySelectorAll('[data-fx]'), function (x) {
+        return x.getAttribute('data-fx') === id;
+      })[0];
+    });
+  }
   function fxTab() {
     var F = window.D4EFx,
       bx = document.createElement('div');
@@ -86,6 +104,7 @@
             '">' +
             esc(have) +
             '</textarea>' +
+            fxOpener(p.id, 'pw') +
             (pr.errs.length
               ? '<div class="fx-err">' +
                 pr.errs
@@ -159,6 +178,7 @@
           '" placeholder="예) 보정 피해+2 자신 조우">' +
           esc(have) +
           '</textarea>' +
+          fxOpener(e.id, 'pw') +
           (pr.errs.length
             ? '<div class="fx-err">' +
               pr.errs
@@ -222,6 +242,7 @@
           '" placeholder="발동 단추용: 보정 AC+1,반사+1 자신 · 늘 켜 두기: 상시: 보정 명중+1 전투우위">' +
           esc(have) +
           '</textarea>' +
+          fxOpener(id, 'pas') +
           (pr.errs.length
             ? '<div class="fx-err">' +
               pr.errs
@@ -301,6 +322,7 @@
       (nErr ? ' · 오류 ' + nErr : '') +
       '</span></div>' +
       (cards || '<p class="hint">파워가 아직 없어요.</p>');
+    if (window.D4EFxBuild) D4EFxBuild.init(bx);
     var setFx = function (id, v) {
       v = String(v || '')
         .replace(/\r/g, '')
@@ -309,14 +331,19 @@
       if (v) cur.fx[id] = v;
       else delete cur.fx[id];
     };
+    bx.oninput = function (ev) {
+      fxBuildEvent(ev, bx);
+    };
     bx.onchange = function (ev) {
       var t = ev.target;
+      if (fxBuildEvent(ev, bx)) return;
       if (!t.hasAttribute || !t.hasAttribute('data-fx')) return;
       setFx(t.getAttribute('data-fx'), t.value);
       saveChars();
       rebuild();
     };
     bx.onclick = function (ev) {
+      if (fxBuildEvent(ev, bx)) return;
       var u = ev.target.closest('[data-fxuse]'),
         al = ev.target.closest('[data-fxall]');
       if (!u && !al) return;
