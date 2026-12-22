@@ -8,7 +8,7 @@
 코드 정리(죽은 것 걷기 → 겹친 것 모으기 → 한 줄 함수 풀기 → 큰 파일 나누기)를 2026-12-14 에 마쳤다. 그 모양을 지키는 약속이다. **고치기 전에 읽고, push 전에 아래 「push 전 점검」을 그대로 한다.**
 
 ### 쓰는 모양
-1. **한 줄에 한 문장.** 함수 하나를 한 줄에 몰아 쓰지 않는다. 들여쓰기 2칸 · 작은따옴표 · 줄 너비 150 (`.prettierrc.json`). 새로 쓴 코드도 같은 모양으로 쓰고, push 전에 `npx prettier@3 --check .` 가 통과해야 한다.
+1. **한 줄에 한 문장.** 함수 하나를 한 줄에 몰아 쓰지 않는다. 들여쓰기 2칸 · 작은따옴표 · 줄 너비 150 (`.prettierrc.json`). 새로 쓴 코드도 같은 모양으로 쓰고, push 전에 `npx prettier@3.8.1 --check .` 가 통과해야 한다. (12-23: 판을 3.8.1 로 못 박았다 — `prettier@3` 만 쓰면 새 판이 나올 때마다 안 건드린 파일의 줄 바꿈이 달라진다. 판을 올릴 때는 다섯 저장소를 같이 올리고 정렬만 한 커밋을 따로 낸다)
 2. **함수는 한 가지 일만.** 화면 두 장(100줄쯤)을 넘기면 이름 붙은 작은 함수로 나눈다. 이미 큰 함수(`sheetHtml` · `calcAttack` · `renderSelects` 등)에 기능을 더할 때는 그 안에 줄을 보태지 말고, 새 함수를 만들어 부른다.
 3. **같은 일을 하는 코드는 한 벌만.** 요소 찾기 · HTML 글자 피하기 · 소문자 · 파일 내려받기는 `js/util.js`(`D4EUtil`)에 있다 — 파일마다 다시 만들지 않는다. 새로 만들기 전에 저장소 전체(포켓몬 쪽 저장소도)에서 같은 기능을 검색한다. 글을 읽어 판정하는 것은 표 하나 + 판정 함수 하나로(본보기: `fx4e.js` 의 구문 표, `mon.js` 의 `ACTS` · `USES`).
 4. **죽은 코드를 남기지 않는다.** 옛 판을 `…Old` 로 바꿔 두거나 주석으로 막아 두지 않는다(git 에 남아 있다). 안 쓰게 된 함수 · 상수 · 인자는 그 커밋에서 지운다. `npx eslint@9 js` 의 「never used」 · 「already defined」 가 새로 생기면 안 된다.
@@ -26,7 +26,7 @@
 ### push 전 점검 (차례대로)
 1. `node tools/parts.js` → `node tools/parts.js --check`
 2. 바뀐 js 마다 `node --check`
-3. `npx prettier@3 --check .` · `npx eslint@9 js` (새 경고 없음)
+3. `npx prettier@3.8.1 --check .` · `npx eslint@9 js` (새 경고 없음)
 4. 화면 시험: `node test/ui/pw.js` · `node test/ui/enc.js` · `node test/ui/fold.js` (+ `m` = 모바일) · `node test/ui/ov.js` · `node test/ui/modal.js` · `node test/ui/notes.js` · `node test/ui/mt.js`(PC 내보내기) — 전부 `errors []`. 계산 · 내보내기를 건드렸으면 같은 캐릭터를 처음부터 만들어 시트 · 한 장 요약 · rptok · 조우 맵이 뜻한 대로만 달라졌는지 본다(12-14 노트 745 · 748 의 golden 대조 방식).
 5. `sh tools/bump.sh` 로 판 번호를 올린다(`index.html` 의 `?v=` · meta · `version.json`).
 6. push → 라이브(mangryoung.github.io/MangRyoung-DnD-4E)에서 데스크톱 · 모바일 둘 다 확인(콘솔 오류 없음 · 고친 화면을 실제로 열어 봄).
