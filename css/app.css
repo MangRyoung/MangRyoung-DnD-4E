@@ -811,6 +811,10 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .encmemo .mm.lead{font-weight:700;column-span:all}
 .encmemo .mm.gim{border:1px solid var(--line);background:var(--acc2);border-radius:9px;padding:8px 11px}
 .encmemo .mm.gim>b{color:var(--acc);font-size:13.5px}
+.encmemo .mm-mt,.encmemo .mm-ck{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--sub);font-size:11.5px;font-weight:600;line-height:1.6;vertical-align:1px}
+.encmemo .mm-mt.pub{color:var(--acc);border-color:var(--acc)}
+.encmemo-tip{display:block;margin-top:6px;color:var(--sub);font-size:12.5px;line-height:1.5}
+.encmemo.read .encmemo-tip{display:none}
 .encmemo .mm ul{margin:4px 0 0;padding-left:16px}
 .encmemo .mm li{margin:2px 0}
 .encmemo .mm em{font-style:normal;font-weight:700}

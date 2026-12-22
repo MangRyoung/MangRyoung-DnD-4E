@@ -1284,6 +1284,7 @@
     newPack: newPack,
     guid: guid,
     uuid: uuid,
+    packText: packText,
     loadZip: loadZip,
     xe: xe,
     md5: md5,

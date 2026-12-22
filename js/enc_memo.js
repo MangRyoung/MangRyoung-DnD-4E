@@ -3,7 +3,7 @@
  * [눈금] 줄은 세션 중에 눌러서 세는 칸이 된다(12-16 망령 「조우 재검토 해서 개선할거 해보고」 — 손으로 세던 기믹 눈금):
  *   [눈금] 졸음 0/6 (2 명중 -2; 6 잠든다) | 소란×4 0/5 | 남은 실 4/4   =  이름(×칸 수) 시작/최대 (값 글; 값 글)
  *   센 값은 조우 문서가 아니라 이 브라우저에만 둔다(판을 돌리는 GM 의 것 · 「처음으로」 로 되돌린다).
- * [기믹 …] 은 강조 카드. 메모가 있으면 읽는 화면으로 열고 「고치기」 로 글 칸을 편다. enc.js 가 html() 을 넣고 클릭을 handle() 에 넘긴다. */
+ * [기믹 …] 은 강조 카드이자 맵툴 맵의 메모 단추(12-23, 아래 「기믹 → 맵툴 메모」). 메모가 있으면 읽는 화면으로 열고 「고치기」 로 글 칸을 편다. enc.js 가 html() 을 넣고 클릭을 handle() 에 넘긴다. */
 (function () {
   'use strict';
   var esc = D4EUtil.esc;
@@ -155,17 +155,72 @@
     saveState(id, st);
   }
 
+  /* ---------- 기믹 → 맵툴 메모 ----------
+   * 12-23 망령 「조우제작기에 저런 기믹 메모를 적어놓을 수 있어야겠다」 · 「스킬체크 요구 창 같은 것도」 · 「비공개였다가 공개로 전환」:
+   *   [기믹 · 무너지는 다리] 글        → GM 만 보는 메모 단추(맵툴에서 「공개로 바꾸기」 를 누르면 PL 단추로 옮겨 간다)
+   *   [공개 기믹 · 뜨거운 증기] 글     → 처음부터 PL 도 누르는 메모 단추
+   *     판정: 곡예 15, 운동 DC 17      → 카드에 「굴리기」(기능 이름은 맵툴 토큰의 기능 이름 그대로)
+   * 맵툴 맵을 받을 때 enc_gim.js 가 이 꼴을 토큰 둘(「조우 기믹」 · 「조우 기믹 (GM)」)의 단추로 만든다 */
+  var GIM_HEAD = /^(공개\s*)?기믹\s*(?:[·:\-]\s*)?(.*)$/,
+    GIM_CHECK = /^\s*(.+?)\s*(?:DC\s*)?(\d+)\s*$/i;
+  /* 「곡예 15, 운동 DC 17」 → [['곡예', 15], ['운동', 17]] */
+  function checksOf(text) {
+    return String(text || '')
+      .split(/[,，、]/)
+      .map(function (p) {
+        var m = GIM_CHECK.exec(p);
+        return m ? [m[1], +m[2]] : null;
+      })
+      .filter(Boolean);
+  }
+  /* 항목 하나 → {t 이름, s 글(딸린 줄은 줄바꿈), ck 판정, pub 공개} 또는 기믹이 아니면 null */
+  function gimmickOf(x) {
+    var head = GIM_HEAD.exec(String(x.h || '').trim());
+    if (!head) return null;
+    var lines = x.t ? [x.t] : [],
+      ck = [];
+    x.sub.forEach(function (row) {
+      if (row[0] === '판정') ck = ck.concat(checksOf(row[1]));
+      else lines.push((row[0] ? row[0] + ': ' : '') + row[1]);
+    });
+    return { t: (head[2] || '').trim() || '기믹', s: lines.join('\n'), ck: ck, pub: !!head[1] };
+  }
+  function gimmicks(note) {
+    return parse(note).map(gimmickOf).filter(Boolean);
+  }
+  /* 읽는 화면 카드 머리의 꼬리표: 맵툴에서 누가 보는 단추가 되는지 · 굴릴 판정 */
+  function gimmickTags(g) {
+    return (
+      '<span class="mm-mt' +
+      (g.pub ? ' pub' : '') +
+      '" title="맵툴 맵을 받으면 「' +
+      (g.pub ? '조우 기믹' : '조우 기믹 (GM)') +
+      '」 토큰의 메모 단추가 돼요">' +
+      (g.pub ? '맵툴 · 공개' : '맵툴 · GM만') +
+      '</span>' +
+      g.ck
+        .map(function (c) {
+          return '<span class="mm-ck">' + esc(c[0]) + ' DC ' + c[1] + '</span>';
+        })
+        .join('')
+    );
+  }
+
   function itemHtml(x) {
-    var cls = !x.h ? 'lead' : /^기믹/.test(x.h) ? 'gim' : '';
+    var g = gimmickOf(x),
+      cls = !x.h ? 'lead' : g ? 'gim' : '';
     return (
       '<div class="mm ' +
       cls +
       '">' +
-      (x.h ? '<b>' + esc(x.h) + '</b>' : '') +
+      (x.h ? '<b>' + esc(x.h) + (g ? gimmickTags(g) : '') + '</b>' : '') +
       (x.t ? '<p>' + esc(x.t) + '</p>' : '') +
       (x.sub.length
         ? '<ul>' +
           x.sub
+            .filter(function (s) {
+              return !(g && s[0] === '판정');
+            })
             .map(function (s) {
               return '<li>' + (s[0] ? '<em>' + esc(s[0]) + '</em> ' : '') + esc(s[1]) + '</li>';
             })
@@ -196,7 +251,7 @@
       viewHtml(note) +
       '</div><textarea id="encNote" rows="3" placeholder="전술 · 지형 효과 · 증원 시점 같은 것 (GM만 봐요). 줄 머리에 [기믹] 처럼 제목을 적으면 읽는 화면에서 카드로 나뉘고, [눈금] 졸음 0/6 (2 명중 -2; 6 잠든다) 처럼 적으면 눌러서 세는 칸이 생겨요">' +
       esc(note || '') +
-      '</textarea></div>'
+      '</textarea><small class="encmemo-tip">[기믹 · 이름] 은 맵툴 맵에 GM 만 보는 메모 단추로, [공개 기믹 · 이름] 은 PL 도 누르는 단추로 나가요. 그 아래 줄을 한 칸 들여 「판정: 곡예 15, 운동 17」 이라고 적으면 카드에 굴리기가 붙어요.</small></div>'
     );
   }
   /* 「고치기」 ↔ 「읽는 화면」. 글 칸은 글 길이만큼 펴 준다 */
@@ -229,5 +284,5 @@
     return true;
   }
 
-  window.D4EEncMemo = { html: html, handle: handle };
+  window.D4EEncMemo = { html: html, handle: handle, gimmicks: gimmicks };
 })();

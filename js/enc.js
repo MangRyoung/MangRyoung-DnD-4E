@@ -1311,6 +1311,10 @@
         pcFail.push(pc.n + ': ' + pe.message);
       }
     }
+    (await D4EEncGim.parts(enc.note, { x: ox - c, y: oy, cell: c, z: 900 })).forEach(function (gp) {
+      addAsset(gp.hash, gp.bytes, gp.name, 'png');
+      parts.push(gp);
+    });
     var area = function (tag) {
         return '<' + tag + '>\n<curves/>\n</' + tag + '>';
       },
