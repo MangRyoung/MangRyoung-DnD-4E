@@ -2374,10 +2374,7 @@
       3: 'fwABAdBlFSoHAAAAKgABAA==',
       4: 'fwABAdFlFSoIAAAAKgABAQ=='
     };
-    var tk = (d.fresh ? D4EMonMt.stripTemplateMacros(T.token) : T.token).replace(
-      '&quot;Special_Name | 0 | Special name | Text&quot;,\n&quot;special_effect | 0 | Effect | Text &quot;\n)]',
-      '&quot;Special_Name | | 이름 | TEXT&quot;,\n&quot;special_effect | | 효과 | TEXT&quot;\n)]\n[h: abort(status)]'
-    );
+    var tk = D4EMonMt.gimmickMakerButton(d.fresh ? D4EMonMt.stripTemplateMacros(T.token) : T.token);
     if (o) {
       tk = tk.replace(
         /<x>-?\d+<\/x>(\s*)<y>-?\d+<\/y>(\s*)<z>-?\d+<\/z>(\s*)<lastX>-?\d+<\/lastX>(\s*)<lastY>-?\d+<\/lastY>/,
