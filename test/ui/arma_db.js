@@ -41,6 +41,9 @@ const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르�
   out.setKind = await p.evaluate(() => [window.__FAKE_DB.dnd4e_house.ID_HOUSE_ARMA_T1.set, window.__FAKE_DB.dnd4e_house.ID_HOUSE_ARMA_T1.el.sp['부위']]);
   /* 12-22 분류 고치기: 이름 바꾸면 카드도 같이 · 차례 · 더하기 · 없애면 저절로 정하는 분류로 */
   await p.click('#adbParts [data-adb="kinds"]');
+  /* 폰에서 ↑ ↓ × 가 창 밖으로 잘리던 것 */
+  out.kindFit = await p.evaluate(() => document.querySelector('#armaKind [data-ak="del"]').getBoundingClientRect().right < document.querySelector('#armaKind .mtin').getBoundingClientRect().right);
+  if (!out.kindFit) t.errors.push('분류 고치기 창: 단추가 잘림');
   await p.fill('#armaKind [data-ak-n="5"]', '');
   await p.click('#armaKind [data-ak="save"]');
   out.kindWrong = await p.textContent('#armaKind [data-ak-msg]');

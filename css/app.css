@@ -895,7 +895,7 @@ body.embed .mform>.mbar{top:0}
 .encfil .ms-g{display:block}.encfil .ms-g>b{display:block;padding:0 0 4px}
 @media (max-width:620px){.ms-g{display:block}.ms-g>b{display:block;padding:0 0 4px}}
 .adb-ks{margin:10px 0}
-.mtin.ak{max-width:520px}.ak-list{margin:10px 0;display:grid;gap:6px}
+.mtin.ak{max-width:520px}.ak-list{margin:10px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .ak-row{display:flex;gap:6px;align-items:center}.ak-row input[type=color]{flex:0 0 36px;height:32px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
-.ak-row input[type=text]{flex:1;min-width:0}.ak-row .hint{flex:0 0 40px;text-align:right}
+.ak-row input[type=text]{flex:1 1 0;min-width:0;width:0}.ak-row .hint{flex:0 0 40px;text-align:right}
 .ak-foot{display:flex;gap:8px;align-items:center;margin:0}.ak-foot .hint{flex:1}
