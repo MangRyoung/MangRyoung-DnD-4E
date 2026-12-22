@@ -16,26 +16,6 @@
   };
   /* 12-19 망령 「아르마」: 영웅 티어 4개 · 정점 티어 5개, 보통 1개 = 슬롯 1. 「부위」가 같은 것끼리는 같이 못 낀다. 장비 조건이 붙은 것도 있다 */
   var PARTS = ['주 방어구', '보조 방어구', '공격성', '기동', '장식품'];
-  /* 12-22 망령 「분류별로 필터링도 있어야」: 부위는 스물셋 중 열넷이 「없음」이라 하는 일로 다시 나눈다 — [이름, 색].
-     GM 이 「분류」 칸에 고르면 그대로, 비워 두면 KIND_RULES 가 부위 · 이름 · 효과 글을 읽어 위에서부터 처음 맞는 것(아무것도 아니면 보조) */
-  var KINDS = [
-    ['공격', '#a3323b'],
-    ['방어', '#5f6f86'],
-    ['기동', '#2f74a8'],
-    ['비약', '#3f7a4a'],
-    ['보조', '#80529a']
-  ];
-  /* [분류, 부위 · 이름에서 찾는 말, 효과 글에서 찾는 말] */
-  var KIND_RULES = [
-    ['비약', /비약|영약|증강제|촉매제|연무제|물약/, /'비약' 분류/],
-    ['공격', /공격성/, null],
-    ['방어', /방어구/, null],
-    ['기동', /기동/, null],
-    ['보조', /장식품/, null],
-    ['방어', null, /(AC|체질|반사|의지|방어)[^.]{0,14}[+＋]\d|저항 \d|임시 HP|최대 HP/],
-    ['공격', null, /명중(했을|한 뒤|에)|피해에|명중\/피해/],
-    ['기동', null, /순보|이동력/]
-  ];
   /* [룰 수치 이름, 화면 이름, 맵툴 열쇠] — 맵툴 열쇠는 Lib:4E ar_do 가 토큰 속성으로 바꾼다(AC → MaxAC, hit → ar_hit …) */
   var STATS = [
     ['AC', 'AC', 'AC'],
@@ -73,33 +53,6 @@
   function partOf(e) {
     var p = String((e.sp || {})['부위'] || '').trim();
     return p === '없음' ? '' : p;
-  }
-  function kindOf(e) {
-    var sp = e.sp || {},
-      name = partOf(e) + ' ' + (e.n || ''),
-      text = [statsKo(e), sp['Property'], sp['Power'], sp['Special']].filter(Boolean).join(' '),
-      own = String(sp['분류'] || '').trim();
-    if (own) return own;
-    var hit = KIND_RULES.filter(function (k) {
-      return (k[1] && k[1].test(name)) || (k[2] && k[2].test(text));
-    })[0];
-    return hit ? hit[0] : '보조';
-  }
-  /* 분류 이름들: 표에 있는 것 + GM 이 직접 적은 것(list 에 있는 만큼) */
-  function kindsOf(list) {
-    var names = KINDS.map(function (k) {
-      return k[0];
-    });
-    list.forEach(function (e) {
-      if (names.indexOf(kindOf(e)) < 0) names.push(kindOf(e));
-    });
-    return names;
-  }
-  function kindColor(name) {
-    var k = KINDS.filter(function (x) {
-      return x[0] === name;
-    })[0];
-    return k ? k[1] : '#8a7650';
   }
   /* 파워 단추가 되는 것 — 세션 중에 눌러 쓰는 아르마 */
   function hasPower(e) {
@@ -146,7 +99,7 @@
         return listOf(w, '부위 2개').indexOf(p) >= 0;
       });
     if (same.length < (two ? 2 : 1)) return '';
-    return '「' + p + '」 부위는 ' + same.map(nameOf).join(' · ') + '(으)로 찼어요';
+    return '「' + p + '」 부위가 찼어요 (' + same.map(nameOf).join(' · ') + ')';
   }
   /* 「착용 불가 부위」: 열정의 토템은 주 방어구와, 결전의 종은 보조 방어구와 같이 못 낀다 (어느 쪽에 적혀 있어도) */
   function banBlock(e, worn) {
@@ -154,7 +107,7 @@
     var hit = worn.filter(function (w) {
       return listOf(e, '착용 불가 부위').indexOf(partOf(w)) >= 0 || (p && listOf(w, '착용 불가 부위').indexOf(p) >= 0);
     });
-    return hit.length ? hit.map(nameOf).join(' · ') + '와(과) 같이 못 껴요' : '';
+    return hit.length ? hit.map(nameOf).join(' · ') + ' 때문에 못 껴요' : '';
   }
   /* 이 아르마를 지금 낄 수 없는 까닭들. worn = 이미 낀 아르마(이것은 빼고), add = 캐릭터에 더한 슬롯 */
   function blocks(e, worn, level, add) {
@@ -757,6 +710,11 @@
       '<span id="arMsg"></span></footer></div>'
     );
   }
+  function kindTags() {
+    return D4EArmaKind.list().map(function (x) {
+      return [x.n, x.c];
+    });
+  }
   function basicGroup(el, sp) {
     return group(
       '기본',
@@ -768,7 +726,7 @@
         field('부위', partTags('arP', sp['부위'], false, '직접 적기 — 비우면 부위 없음'), '같은 부위끼리는 같이 못 껴요') +
         field(
           '분류',
-          tagBtns(KINDS, 'arK', sp['분류'], false, '비우면 저절로: ' + kindOf(el)),
+          tagBtns(kindTags(), 'arK', sp['분류'], false, '비우면 저절로: ' + D4EArmaKind.of(el)),
           '목록을 거를 때 써요 — 비워 두면 효과 글을 읽어 정해요'
         ) +
         '</div></div><div class="ar-fr">' +
@@ -1082,9 +1040,9 @@
     STATS: STATS,
     is: is,
     partOf: partOf,
-    kindOf: kindOf,
-    kindsOf: kindsOf,
-    kindColor: kindColor,
+    kindOf: D4EArmaKind.of,
+    kindsOf: D4EArmaKind.names,
+    kindColor: D4EArmaKind.color,
     hasPower: hasPower,
     costOf: costOf,
     slotsFor: slotsFor,

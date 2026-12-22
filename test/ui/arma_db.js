@@ -34,6 +34,27 @@ const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르�
   await p.click('#adbList [data-adb-id="ID_HOUSE_ARMA_T1"]');
   out.view = (await p.innerText('#adbView')).replace(/\s+/g, ' ');
   await p.screenshot({ path: 'shots/' + tag + 'arma_db.png', fullPage: !mobile });
+  /* 12-22 카드 아래에서 분류를 바로 바꾸기 — 세팅은 그대로 */
+  await p.click('#adbView [data-adb-setkind="보조"]');
+  await p.waitForFunction(() => window.__FAKE_DB.dnd4e_house.ID_HOUSE_ARMA_T1.el.sp['분류'] === '보조', null, { timeout: 10000 });
+  await p.waitForFunction(() => document.querySelector('#adbView [data-adb-setkind="보조"].on'), null, { timeout: 10000 });
+  out.setKind = await p.evaluate(() => [window.__FAKE_DB.dnd4e_house.ID_HOUSE_ARMA_T1.set, window.__FAKE_DB.dnd4e_house.ID_HOUSE_ARMA_T1.el.sp['부위']]);
+  /* 12-22 분류 고치기: 이름 바꾸면 카드도 같이 · 차례 · 더하기 · 없애면 저절로 정하는 분류로 */
+  await p.click('#adbParts [data-adb="kinds"]');
+  await p.fill('#armaKind [data-ak-n="5"]', '');
+  await p.click('#armaKind [data-ak="save"]');
+  out.kindWrong = await p.textContent('#armaKind [data-ak-msg]');
+  await p.fill('#armaKind [data-ak-n="5"]', '기타');
+  await p.click('#armaKind [data-ak="up"][data-i="5"]');
+  await p.click('#armaKind [data-ak="add"]');
+  await p.fill('#armaKind [data-ak-n="6"]', '비전');
+  await p.click('#armaKind [data-ak="del"][data-i="3"]');
+  await p.screenshot({ path: 'shots/' + tag + 'arma_kinds.png' });
+  await p.click('#armaKind [data-ak="save"]');
+  await p.waitForFunction(() => window.__FAKE_DB.dnd4e_house.ID_HOUSE_ARMA_T1.el.sp['분류'] === '기타', null, { timeout: 10000 });
+  await p.waitForFunction(() => document.getElementById('armaKind').style.display === 'none');
+  out.kinds = await p.$$eval('#adbParts [data-adb-kind]', (x) => x.map((e) => e.textContent));
+  out.kindDoc = await p.evaluate(() => window.__FAKE_DB.dnd4e_cfg.arma_kinds.list.map((x) => x.k + ':' + x.n));
   /* 12-19 닫기 묻기: 그대로면 바로 닫히고, 고친 뒤 Esc 면 묻고 닫는다 */
   await p.click('#adbView [data-adb="edit"]');
   await p.waitForSelector('#armaEd #arN');

@@ -6384,9 +6384,14 @@
   function noteArmaMade(els) {
     tellNotes({ d4e: 'saved', kind: 'dnd4e_house', id: els[0].id, n: els.length });
   }
+  /* 12-22 노트의 「분류 고치기」 */
+  function noteKindsMade() {
+    tellNotes({ d4e: 'saved', kind: 'dnd4e_house', id: 'arma_kinds' });
+  }
   /* 세션 노트의 아르마 목록(GM)에서 여는 창: id = 'new' 면 새 아르마. 다른 세팅의 아르마도 문서 그대로 연다 */
   function openNoteArma(id, set) {
     if (id === 'quick') return D4EArmaQuick.open(set, noteArmaMade);
+    if (id === 'kinds') return D4EArmaKind.open(noteKindsMade);
     var el = id === 'new' ? null : D4EHouse.elOf(id) || db.byId[id];
     if (id !== 'new' && !el) {
       status('그 아르마를 찾지 못했어요');
@@ -6411,7 +6416,7 @@
     };
   }
   /* 12-19 망령 「맵툴에 적용 되는지도 체크하고 맵툴 기능도」: 토큰의 ar4e — 맵툴(Lib:4E ar_do)이 끼고 뺄 때 읽는 규칙 · 수치.
-     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, c 분류, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, im 맵툴 그림 주소, pk 고르는 것, pi 고른 번호, on}], bag 가방 것의 파워 · 보정}
+     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, c 분류, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, im 맵툴 그림 주소, pk 고르는 것, pi 고른 번호, on}], kl 분류의 차례와 색 [{n, c}], bag 가방 것의 파워 · 보정}
      파워 · 패시브 단추 번호는 mt.js newPack 이 붙인다 */
   /* 12-22 망령 「가방은 제작기에 추가해 둔 것으로 연동」: 맵툴 토큰의 가방에는 시트 가방(eq.armaBag)에 더해, 이 세팅의 아르마 DB 에서 팀(캠페인)별 설정(js/arma_pack.js — 기본은 전체)이 고른 것을 싣는다
      — 제작기에 아르마를 추가하고 토큰을 다시 뽑으면(또는 「시트 불러오기」) 맵툴 아르마 창에서 바로 끼울 수 있다. 시트 가방 것이 앞에 온다 */
@@ -6450,6 +6455,9 @@
           .map(armaMtBonus)
       ),
       list: list,
+      kl: D4EArmaKind.list().map(function (x) {
+        return { n: x.n, c: x.c };
+      }),
       bag: armaBagRun(ch, bag)
     };
   }
@@ -10143,7 +10151,7 @@
        ?newch=1&team=&set=&name=        그 팀의 새 시트
        ?enc=<조우 id>                   조우 판 · ?newenc=1&fold=&name=&plv=&pn= 새 조우
        ?mon=<몬스터 id>[&edit=1]        몬스터 · ?newmon=1 새 몬스터
-       ?arma=<아르마 id>|new|quick[&set=] 아르마 고치기 · 새 아르마 · 여러 개 등록(GM, 12-19 · 12-22) — 저장하면 kind dnd4e_house
+       ?arma=<아르마 id>|new|quick|kinds[&set=] 아르마 고치기 · 새 아르마 · 여러 개 등록 · 분류 고치기(GM, 12-19 · 12-22) — 저장하면 kind dnd4e_house
      저장하면 js/share.js 가 노트에 알리고({d4e:'saved'|'deleted', kind, id}), 닫기 전에 노트가 D4ENotes 로 안 저장한 것을 묻는다.
      창 없이 부르는 일: D4ENotes.arma(시트 id, 할 일) — 노트가 자기 화면에서 아르마를 끼고 뺀다(아래 noteArma) */
   var FROM_NOTES = new URLSearchParams(location.search);
@@ -10203,7 +10211,7 @@
   /* 앞 일이 남긴 것(보기 액자 표시 · 한 장 요약 · 아르마 창 · 시트 상자)을 걷는다 */
   function clearForNotes() {
     document.body.classList.remove('embed-view', 'op-open');
-    ['onePage', 'armaEd', 'armaBox', 'armaQuick'].forEach(function (id) {
+    ['onePage', 'armaEd', 'armaBox', 'armaQuick', 'armaKind'].forEach(function (id) {
       var el = $(id);
       if (el) el.style.display = 'none';
     });
@@ -10346,6 +10354,9 @@
     armaKind: function (el) {
       var k = D4EArma.kindOf(el);
       return { n: k, c: D4EArma.kindColor(k) };
+    },
+    armaKinds: function () {
+      return D4EArmaKind.list();
     },
     /* 12-19 망령 「아르마 ui 디자인도 이거보단 더 개선하고」: 노트 자료 탭의 아르마 한 장도 제작기와 같은 카드로 */
     armaCard: function (doc, el, o) {

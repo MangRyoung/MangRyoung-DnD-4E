@@ -76,10 +76,11 @@
       .forEach(function (x) {
         var slot = /^슬롯\s*(\d+)$/.exec(x),
           lv = /^(\d+)\s*레벨(?:부터)?$/.exec(x),
-          kind = D4EArma.PARTS.indexOf(x) < 0 && D4EArma.kindsOf([]).indexOf(x) >= 0;
+          own = /^분류\s*[:：]?\s*(.+)$/.exec(x),
+          kind = own ? own[1] : D4EArma.PARTS.indexOf(x) < 0 && D4EArma.kindsOf([]).indexOf(x) >= 0 ? x : '';
         if (slot) e.sp['슬롯'] = slot[1];
         else if (lv) e.sp['Level'] = lv[1];
-        else if (kind) e.sp['분류'] = x;
+        else if (kind) e.sp['분류'] = kind;
         else if (x !== '부위 없음') e.sp['부위'] = x;
       });
   }

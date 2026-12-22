@@ -20,6 +20,7 @@
     presetIds = {},
     gmDoc = { hashes: [], names: [] },
     teams = {},
+    cfgDocs = {},
     viewSet = localStorage.getItem('d4e_set') || 'set_bidan',
     appliedSet = null;
   function presetSets() {
@@ -151,9 +152,13 @@
       if (r.data) docs[r.id] = r.data;
     });
     sets = presetSets();
-    if (cfg.length) teams = {};
+    if (cfg.length) {
+      teams = {};
+      cfgDocs = {};
+    }
     cfg.forEach(function (r) {
       if (/^set_/.test(r.id) && r.data && r.data.name) sets[r.id] = Object.assign({}, sets[r.id] || {}, r.data);
+      if (r.id === 'arma_kinds' && r.data) cfgDocs[r.id] = r.data;
       if (r.id === 'glossary' && r.data && typeof r.data.text === 'string') glossary = parseGloss(r.data.text);
       if (r.id === 'gm' && r.data && Array.isArray(r.data.hashes)) gmDoc = r.data;
       if (/^team_/.test(r.id) && r.data && r.data.name) teams[r.id] = r.data;
@@ -161,6 +166,16 @@
     if (!sets[viewSet]) viewSet = setIds()[0];
     if (db) apply(db, appliedSet);
     return Object.keys(docs).length;
+  }
+
+  /* 낱개 설정 문서(아르마 분류 arma_kinds …): 읽은 것 · 저장 */
+  function cfgDoc(id) {
+    return cfgDocs[id] || null;
+  }
+  async function saveCfg(id, data) {
+    var doc = Object.assign({}, data, { by: localStorage.getItem('d4e_me') || '', at: Date.now() });
+    await window.D4EShare.put(id, doc, CFG);
+    cfgDocs[id] = doc;
   }
 
   /* 팀 문서에 칸을 더하거나 고친다 — 다른 칸(이름 · armaPack …)은 DB 의 지금 값을 지킨다. 새 팀이면 만든다 */
@@ -1114,6 +1129,8 @@
     newEl: newEl,
     editEl: editEl,
     CFG: CFG,
+    cfgDoc: cfgDoc,
+    saveCfg: saveCfg,
     gm: function () {
       return gmDoc;
     },

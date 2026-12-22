@@ -460,7 +460,7 @@
       it.h = armaHash(it, pw);
     });
     return {
-      ar4e: JSON.stringify({ v: 1, max: arma.max, x: arma.x, list: arma.list }),
+      ar4e: JSON.stringify({ v: 1, max: arma.max, x: arma.x, kl: arma.kl, list: arma.list }),
       ar_hit: 0,
       ar_dmg: 0,
       arma4e: JSON.stringify(
@@ -907,7 +907,7 @@
     var ds = await teamData(team);
     return { text: newPasteText(ds), names: ds.map(nameOf) };
   }
-  /* 12-22 망령 「그걸 맵툴에 반영하는 것도」: 아르마만 — {v: 3, list: [{name, arma 아르마 줄들, pw 그 파워들}]}. 줄의 pw · mk 번호는 이 pw 안의 자리라 Lib:4E ar_take 가 토큰의 번호로 다시 매긴다 */
+  /* 12-22 망령 「그걸 맵툴에 반영하는 것도」: 아르마만 — {v: 3, list: [{name, arma 아르마 줄들, pw 그 파워들, kl 분류의 차례와 색}]}. 줄의 pw · mk 번호는 이 pw 안의 자리라 Lib:4E ar_take 가 토큰의 번호로 다시 매긴다 */
   async function armaPasteText(team) {
     var ds = await teamData(team),
       list = ds.map(armaOnly);
@@ -941,7 +941,7 @@
         it.on = 0;
         return it;
       });
-    return { name: d.name, arma: arma, pw: pw };
+    return { name: d.name, arma: arma, pw: pw, kl: d.arma.kl };
   }
   /* 붙여 넣기용 글: 맵툴의 decode() 로 풀 수 있게 주소 인코딩 (예전 꼴) */
   function pasteText() {

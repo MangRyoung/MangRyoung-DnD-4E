@@ -158,6 +158,7 @@
     return (
       '<span class="adb-pl">분류</span>' +
       D4EArmaCard.kindBar('data-adb-kind', els('kind'), V.kind) +
+      (gm() ? '<button class="mini ghost" data-adb="kinds" title="분류의 이름 · 색 · 차례를 고치고, 더하거나 없애요">분류 고치기</button>' : '') +
       '<span class="adb-pl">부위</span>' +
       D4EArmaCard.chipBar('data-adb-part', opts, V.part, function (v) {
         return byPart.filter(function (e) {
@@ -206,6 +207,46 @@
       '</div>'
     );
   }
+  /* 12-22 망령 「이런거 수정은 어디서 해야돼요?」(분류): 고치기 창을 열지 않고 카드 아래에서 눌러 바로 바꾼다 */
+  function kindSetHtml(e) {
+    var now = D4EArma.kindOf(e);
+    return (
+      '<div class="adb-parts adb-ks"><span class="adb-pl">분류 바꾸기 — 누르면 바로 저장돼요</span>' +
+      D4EArma.kindsOf([])
+        .map(function (k) {
+          return (
+            '<button type="button" class="adb-pt' +
+            (k === now ? ' on' : '') +
+            '" data-adb-setkind="' +
+            esc(k) +
+            '" style="--pc:' +
+            D4EArma.kindColor(k) +
+            '" aria-pressed="' +
+            (k === now) +
+            '">' +
+            esc(k) +
+            '</button>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  function setKind(k) {
+    var d = byId(V.sel);
+    if (!d || !gm()) return;
+    var el = JSON.parse(JSON.stringify(d.el));
+    el.sp['분류'] = k;
+    D4EHouse.putEls([el]).then(
+      function () {
+        renderList();
+        A().status('「' + el.n + '」 분류를 「' + k + '」로 바꿨어요');
+      },
+      function (err) {
+        alert('저장하지 못했어요: ' + err.message);
+      }
+    );
+  }
   /* 12-19 망령 「아르마 ui 디자인도 이거보단 더 개선하고」: 한 장은 카드 보기(js/arma_card.js) + 아래 GM 단추 */
   function viewHtml(d) {
     if (!d) return '<p class="hint">목록에서 아르마를 고르면 카드와 낀 캐릭터가 여기에 나와요.</p>';
@@ -213,6 +254,7 @@
     return (
       '<div class="adb-v">' +
       D4EArmaCard.html(e, { set: setName(d.set), wear: V.wear ? wearers(d.id) : null, auto: true }) +
+      (gm() ? kindSetHtml(e) : '') +
       (gm()
         ? '<p class="adb-acts"><button data-adb="edit">고치기</button><button class="ghost" data-adb="copy" title="같은 내용으로 새 아르마를 만들어요(저장해야 생겨요)">복제</button><button class="ghost" data-adb="del">지우기</button></p>'
         : '') +
@@ -339,12 +381,19 @@
     packSave(D4EArmaPack.toggle(ids, on));
   }
 
+  function afterKinds(moved) {
+    V.kind = '';
+    renderList();
+    A().status('아르마 분류를 저장했어요' + (moved.length ? ' — 아르마 ' + moved.length + '개도 같이 바꿨어요' : ''));
+  }
+
   /* ---------- 누르기 ---------- */
   function act(k) {
     var d = byId(V.sel),
       set = V.set && V.set !== '_common' ? V.set : '';
     if (k === 'new') D4EArma.edit(null, set, { common: V.set === '_common', saved: afterSave });
     else if (k === 'quick') D4EArmaQuick.open(set || mainSet(), afterQuick);
+    else if (k === 'kinds') D4EArmaKind.open(afterKinds);
     else if (k === 'send') D4EArmaSend.open(D4EArmaPack.teamNow());
     else if (k === 'seed') D4EArma.importSeed(set || undefined);
     else if (k === 'packAll' || k === 'packNone') packShown(k === 'packAll');
@@ -383,9 +432,11 @@
       var b = ev.target.closest('[data-adb]'),
         pt = ev.target.closest('[data-adb-part]'),
         kd = ev.target.closest('[data-adb-kind]'),
+        ks = ev.target.closest('[data-adb-setkind]'),
         r = ev.target.closest('[data-adb-id]');
       if (ev.target.closest('[data-adb-pack]')) return;
       if (b) act(b.getAttribute('data-adb'));
+      else if (ks) setKind(ks.getAttribute('data-adb-setkind'));
       else if (kd) {
         V.kind = kd.getAttribute('data-adb-kind');
         renderList();

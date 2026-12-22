@@ -78,7 +78,7 @@ const TABLE = '이름\t부위\t효과\n표에서 온 것\t기동\t이동력 +1\n
   /* 줄을 누르면 만들기 화면의 아르마 창 → 분류로 거르기 · 시트 줄의 ± */
   await p.click('#teamSheet .gmain.arma .gm-l');
   await p.waitForSelector('#armaBox .ar-flt');
-  await p.click('#armaBox [data-arma-kind="공격"]');
+  await p.click('#armaBox [data-arma-kind="공격성"]');
   out.shelf = await p.$$eval('#armaBox .ar-shelf .ar-chip', (x) => x.map((e) => e.textContent));
   await p.click('#armaBox [data-arma-kind=""]');
   await p.click('#armaBox [data-arma="pw"]');

@@ -670,9 +670,14 @@
   function noteArmaMade(els) {
     tellNotes({ d4e: 'saved', kind: 'dnd4e_house', id: els[0].id, n: els.length });
   }
+  /* 12-22 노트의 「분류 고치기」 */
+  function noteKindsMade() {
+    tellNotes({ d4e: 'saved', kind: 'dnd4e_house', id: 'arma_kinds' });
+  }
   /* 세션 노트의 아르마 목록(GM)에서 여는 창: id = 'new' 면 새 아르마. 다른 세팅의 아르마도 문서 그대로 연다 */
   function openNoteArma(id, set) {
     if (id === 'quick') return D4EArmaQuick.open(set, noteArmaMade);
+    if (id === 'kinds') return D4EArmaKind.open(noteKindsMade);
     var el = id === 'new' ? null : D4EHouse.elOf(id) || db.byId[id];
     if (id !== 'new' && !el) {
       status('그 아르마를 찾지 못했어요');
@@ -697,7 +702,7 @@
     };
   }
   /* 12-19 망령 「맵툴에 적용 되는지도 체크하고 맵툴 기능도」: 토큰의 ar4e — 맵툴(Lib:4E ar_do)이 끼고 뺄 때 읽는 규칙 · 수치.
-     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, c 분류, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, im 맵툴 그림 주소, pk 고르는 것, pi 고른 번호, on}], bag 가방 것의 파워 · 보정}
+     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, c 분류, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, im 맵툴 그림 주소, pk 고르는 것, pi 고른 번호, on}], kl 분류의 차례와 색 [{n, c}], bag 가방 것의 파워 · 보정}
      파워 · 패시브 단추 번호는 mt.js newPack 이 붙인다 */
   /* 12-22 망령 「가방은 제작기에 추가해 둔 것으로 연동」: 맵툴 토큰의 가방에는 시트 가방(eq.armaBag)에 더해, 이 세팅의 아르마 DB 에서 팀(캠페인)별 설정(js/arma_pack.js — 기본은 전체)이 고른 것을 싣는다
      — 제작기에 아르마를 추가하고 토큰을 다시 뽑으면(또는 「시트 불러오기」) 맵툴 아르마 창에서 바로 끼울 수 있다. 시트 가방 것이 앞에 온다 */
@@ -736,6 +741,9 @@
           .map(armaMtBonus)
       ),
       list: list,
+      kl: D4EArmaKind.list().map(function (x) {
+        return { n: x.n, c: x.c };
+      }),
       bag: armaBagRun(ch, bag)
     };
   }
