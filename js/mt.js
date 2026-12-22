@@ -340,7 +340,16 @@
       }
     };
   }
+  /* 줄마다 파워 자리 · 단추를 적어 넣으므로 사본에 한다 — 같은 시트를 두 번 내보내면(글 복사 뒤 토큰 받기) 파워가 겹쳐 적히던 것(12-22) */
+  function armaCopy(arma) {
+    if (!arma) return arma;
+    var list = arma.list.map(function (it) {
+      return Object.assign({}, it);
+    });
+    return Object.assign({}, arma, { list: list });
+  }
   function newPack(d) {
+    d = Object.assign({}, d, { arma: armaCopy(d.arma) });
     var pw = [],
       macros = [];
     chosen(d)
@@ -467,13 +476,19 @@
   }
   /* 아르마 한 줄의 지문: 끼었는지 · 고른 번호 · 파워 자리 번호를 뺀 내용 — 맵툴이 「바뀐 아르마」를 가려낸다(Lib:4E ar_take) */
   function armaHash(it, pw) {
-    var o = Object.assign({}, it, { on: 0, pi: 0, mk: (it.mk || []).length }),
+    var skip = ['h', 'on', 'pi', 'pw', 'mk'],
+      own = Object.keys(it)
+        .filter(function (k) {
+          return skip.indexOf(k) < 0;
+        })
+        .sort()
+        .map(function (k) {
+          return [k, it[k]];
+        }),
       mine = (it.pw || []).map(function (i) {
         return Object.assign({}, pw[i], { off: 1 });
       });
-    delete o.h;
-    delete o.pw;
-    return md5(new TextEncoder().encode(JSON.stringify([o, mine]))).slice(0, 12);
+    return md5(new TextEncoder().encode(JSON.stringify([own, mine]))).slice(0, 12);
   }
   function baseCmd(tok, label, cmd) {
     var re = new RegExp(
