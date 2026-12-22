@@ -5,7 +5,9 @@
  *   동작 : 상태 멍함,감속 | 지속피해 5 화염 | 반감 | 임시HP 식 | 회복 식 · 회복 서지+식(원기 1 소모) · 회복 서지값+식(소모 없이 서지 값만)
  *          기타 글 (걸어 두고 지속이 끝나면 풀리는 글 효과: 저항 · 보정 등)
  *          보정 명중+2,피해+4 (굴림에 실제로 더해짐. AC 인내 반사 의지 모든방어 · 내명중 내피해 = 이 대상에게 내가 칠 때)
- *          내성굴림 [+N] (바로 내성 굴림을 한 번 굴린다. 기본 자신)
+ *          내성굴림 [+N] [감속,고정] (바로 내성 굴림을 한 번 굴려, 성공하면 내성으로 끝나는 효과 하나를 푼다. 상태를 적으면 그것만. 기본 자신)
+ *          피해전환 (원기 1 소모 · 반죽음이 될 만큼 피해를 받고, 그 피해 + 서지값만큼 임시 HP)
+ *          아군사용 간략 5칸 (이 파워를 아군에게도 쓸 수 있다 — 누르면 나 · 아군을 묻고, 아군이면 이 행동 · 거리로)
  *          밀기 N | 당기기 N | 미끄러뜨리기 N | 순간이동 N | 시프트 N | 넘어뜨리기 | 메모 글
  *   대상 : 대상(기본) | 자신
  *   지속 : 내성 | 내다음턴끝 | 내다음턴시작 | 대상다음턴끝 | 대상다음턴시작 | 내턴끝 | 조우
@@ -257,6 +259,38 @@
     return out;
   }
 
+  function stKey(n) {
+    return ST_KEY[n];
+  }
+  /* 내성굴림 [+N] [상태,상태] */
+  function saveOp(op, tk, to) {
+    op.k = 'sv';
+    op.b = 0;
+    op.to = to || 's';
+    var ok = tk.every(function (x) {
+      if (/^[+\-]\d+$/.test(x)) {
+        op.b = parseInt(x, 10);
+        return true;
+      }
+      op.s = x.split(',').map(function (n) {
+        return ST_ALIAS[n] || n;
+      });
+      return op.s.every(stKey);
+    });
+    return ok ? op : null;
+  }
+  /* 12-22 망령 「페퍼민트 연무제 파생 효과」: 아군사용 행동 거리 — 비약의 「간략 / ①의 파워를 5칸 내의 한 아군에게 사용」 */
+  var ALLY_ACT = { '간략': '간략 행동', '보조': '간략 행동', '이동': '이동 행동', '자유': '자유 행동', '표준': '표준 행동' };
+  function allyOp(op, tk) {
+    if (!ALLY_ACT[tk[0]]) return null;
+    op.w = 'e';
+    op.k = 'ally';
+    op.to = 's';
+    op.a = tk[0];
+    op.r = tk.slice(1).join(' ') || '인접';
+    return op;
+  }
+
   function parseLine(raw, isAtk) {
     var line = String(raw).trim();
     if (!line || line.charAt(0) === '#') return null;
@@ -331,6 +365,7 @@
       op.raw = '무기 ' + tk.join(' ');
       return op;
     }
+    if (head === '아군사용') return allyOp(op, tk) || err('아군사용 뒤에 행동이 와요 — 간략 · 이동 · 자유 · 표준, 그다음 거리(5칸 · 인접)');
     /* 뒤에서부터 대상 · 지속 낱말을 떼어 낸다 */
     if (hasC && (head !== '보정' || w !== 'p')) return err('걸림: 조건은 「상시: 보정 …」 줄에만 써요');
     var dur = null,
@@ -377,12 +412,12 @@
       return op;
     }
     if (head === '내성굴림') {
-      var sb = tk.join('');
-      if (sb && !/^[+\-]\d+$/.test(sb)) return err('내성굴림 뒤에는 +2 같은 보정만 와요');
-      op.k = 'sv';
-      op.b = sb ? parseInt(sb, 10) : 0;
+      return saveOp(op, tk, to) || err('내성굴림 뒤에는 +2 같은 보정이나 감속,고정 같은 상태 이름만 와요');
+    }
+    if (head === '피해전환') {
+      op.k = 'trade';
       op.to = to || 's';
-      return op;
+      return tk.length ? err('피해전환 뒤에는 대상만 와요') : op;
     }
     if (head === '보정') {
       var pm = parseMods(tk.join(''));
@@ -484,13 +519,16 @@
       t = '';
     if (o.k === 'note') return pre + '메모 ' + o.t;
     if (o.k === 'half') return pre + '반감';
+    if (o.k === 'ally') return '아군사용 ' + o.a + ' ' + o.r;
     if (o.k === 'st') {
       if (o.d === '_man' && o.s.length === 1 && o.s[0] === '넘어짐') return pre + '넘어뜨리기' + (o.to === 's' ? ' 자신' : '');
       t = '상태 ' + o.s.join(',') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
     } else if (o.k === 'give')
       t = '부여 ' + o.n + (o.slot ? ' 칸:' + o.slot : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== (sdef(o.n).d || '내다음턴끝') ? ' ' + o.d : '');
     else if (o.k === 'etc') t = '기타 ' + o.t + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
-    else if (o.k === 'sv') t = '내성굴림' + (o.b ? ' ' + (o.b > 0 ? '+' : '') + o.b : '') + (o.to === 't' ? ' 대상' : '');
+    else if (o.k === 'sv')
+      t = '내성굴림' + (o.b ? ' ' + (o.b > 0 ? '+' : '') + o.b : '') + (o.s ? ' ' + o.s.join(',') : '') + (o.to === 't' ? ' 대상' : '');
+    else if (o.k === 'trade') t = '피해전환' + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'mod')
       t =
         '보정 ' +
@@ -564,7 +602,9 @@
             })
           )
         );
-      else if (o.k === 'sv') out.push(Object.assign(b, { k: 'sv', b: o.b || 0 }));
+      else if (o.k === 'sv') out.push(Object.assign(b, { k: 'sv', b: o.b || 0 }, o.s ? { o: o.s.map(stKey) } : {}));
+      else if (o.k === 'trade') out.push(Object.assign(b, { k: 'trade' }));
+      else if (o.k === 'ally') out.push({ w: 'e', to: 's', k: 'ally', act: ALLY_ACT[o.a], rng: o.r });
       else if (o.k === 'mod') {
         var md = { hit: 0, dmg: 0, AC: 0, Fort: 0, Reflex: 0, Will: 0, ahit: 0, admg: 0 },
           lab = [];

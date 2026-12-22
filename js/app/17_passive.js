@@ -342,7 +342,12 @@
     if (o.k === 'give') return who + '에게 「' + o.n + '」' + d;
     if (o.k === 'st') return who + '에게 ' + o.s.join(', ') + d;
     if (o.k === 'etc') return who + ': ' + o.t + d;
-    if (o.k === 'sv') return '내성 굴림' + (o.b ? ' ' + sg(o.b) : '');
+    if (o.k === 'sv')
+      return (
+        who + ' 내성 굴림' + (o.b ? ' ' + sg(o.b) : '') + ' — 성공하면 ' + (o.s ? o.s.join(' · ') + ' 중' : '내성으로 끝나는 효과') + ' 하나가 끝나요'
+      );
+    if (o.k === 'trade') return who + ' 원기 1 소모 · 반죽음까지 피해 → 그 피해 + 서지값만큼 임시 HP';
+    if (o.k === 'ally') return '아군에게도 쓸 수 있음 (' + o.a + ' · ' + o.r + ')';
     if (o.k === 'thp') return who + ' 임시 HP ' + o.v;
     if (o.k === 'heal') return who + ' 회복 ' + (o.sg ? (o.ns ? '' : '원기 1 소모 · ') + '서지값' + (o.v ? ' + ' + o.v : '') : o.v);
     if (o.k === 'mv') return o.m + ' ' + (o.v || '') + '칸 (' + who + ')';

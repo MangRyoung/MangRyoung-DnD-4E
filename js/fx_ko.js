@@ -71,6 +71,22 @@
         return (/것처럼/.test(m[0]) ? '회복 서지값' : '회복 서지') + who;
       }
     ],
+    /* 원기를 쓰고 피해를 임시 HP 로(어둠 엉겅퀴 영약) — 앞 문장이 「원기를 소모합니다」 */
+    [
+      'heal',
+      /반죽(?:음이 될|을) 만큼 피해를 받고[^.]*임시 HP/,
+      function (m, s, who) {
+        return '피해전환' + who;
+      }
+    ],
+    /* 12-22 망령 「원기를 소모하고 + 내성 굴림」(페퍼민트 연무제): 회복 글이 없어도 원기를 쓰면 서지값만큼 회복한다 */
+    [
+      'heal',
+      /원기(?:를|를 1회|\s*1회)?\s*소모(?:하고|하여|해|한 뒤)/,
+      function (m, s, who) {
+        return '회복 서지' + who;
+      }
+    ],
     [
       'heal',
       /HP를\s*([^.]+?)(?:만큼|을|를)?\s*회복/,
@@ -238,6 +254,11 @@
       }
     ]
   ];
+  /* 비약의 「간략 / ①의 파워를 5칸 내의 한 아군에게 사용합니다」 → 아군사용 간략 5칸 */
+  function allyLine(text) {
+    var m = /(간략|보조|이동|자유|표준)\s*(?:행동)?\s*\/\s*①의 파워를\s*(?:(\d+)\s*칸|(인접))[^.]*아군[^.]*사용/.exec(String(text || ''));
+    return m ? ['아군사용 ' + m[1] + ' ' + (m[2] ? m[2] + '칸' : '인접')] : [];
+  }
   function uniq(list) {
     return list.filter(function (l, i) {
       return l && list.indexOf(l) === i;
@@ -348,6 +369,8 @@
         ['원기 1 쓰고 회복 +1d6', '회복 서지+1d6 자신'],
         ['원기 안 쓰고 서지 값만 회복', '회복 서지값 자신'],
         ['내성 굴림 +2', '내성굴림 +2'],
+        ['원기 1 쓰고 내성 굴림', '회복 서지 자신\n내성굴림'],
+        ['아군에게도 쓸 수 있음 (간략 · 5칸)', '아군사용 간략 5칸'],
         ['저항 5 (다음 턴 끝)', '기타 저항 5 자신'],
         ['투명화 (다음 턴 끝)', '기타 투명화 자신 내다음턴끝'],
         ['메모만 남기기', '메모 효과 설명']
@@ -434,5 +457,15 @@
       '</select>'
     );
   }
-  root.D4EFxKo = { lines: lines, passive: passive, power: power, hasKo: hasKo, dur: durOf, expr: exprOf, templates: TPL, tplSelect: tplSelect };
+  root.D4EFxKo = {
+    lines: lines,
+    allyLine: allyLine,
+    passive: passive,
+    power: power,
+    hasKo: hasKo,
+    dur: durOf,
+    expr: exprOf,
+    templates: TPL,
+    tplSelect: tplSelect
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

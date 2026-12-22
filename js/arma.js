@@ -589,7 +589,7 @@
         })
         .join(' '),
       pas = [sp['Property'], sp['Special']].filter(Boolean).join(' ');
-    return K ? { pw: K.lines(pw), pas: K.passive(pas) } : { pw: [], pas: [] };
+    return K ? { pw: K.lines(pw).concat(K.allyLine(sp['Special'])), pas: K.passive(pas) } : { pw: [], pas: [] };
   }
   /* 「추천 넣기」: 칸에 없는 줄만 뒤에 붙인다 */
   function sugFill(box, el) {
