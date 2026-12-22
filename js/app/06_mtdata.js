@@ -75,9 +75,9 @@
       return none;
     }
   }
-  /* 계산한 공격(m = attackInfo().main)을 맵툴 단추의 칸으로: 명중은 토큰 속성(Hit · Hit2) + 나머지(Amod). 고정 명중은 'fix' — Lib:4E 가 토큰 보정을 하나도 안 붙인다 */
+  /* 계산한 공격(m = attackInfo().main)을 맵툴 단추의 칸으로: 명중은 토큰 속성(Hit · Hit2) + 나머지(Amod). 고정 명중은 'fix' — Lib:4E 가 토큰 보정을 하나도 안 붙인다. 'fixb' 는 걸린 버프 · 상태만 붙인다 */
   function mtAttack(a, m, P) {
-    var set = m.fixed ? ['fix', 0] : m.isW ? ['Hit', P.hit] : ['Hit2', P.Hit2],
+    var set = m.fixed ? [m.fixedBuf ? 'fixb' : 'fix', 0] : m.isW ? ['Hit', P.hit] : ['Hit2', P.Hit2],
       first = m.terms[0],
       rest = m.terms.slice(1),
       dmgStr = '',
@@ -502,6 +502,7 @@
       if (m) {
         x.nonatk = 0;
         x.args.Target = o.safe(sp['Target']);
+        x.args.keyword = D4EArmaAtk.typesKo(sp['_Atk']);
         x.args.Description = o.safe(sp['Hit']);
         x.args.Miss = o.safe(sp['Miss']);
         mtAttack(x.args, m, o.P);

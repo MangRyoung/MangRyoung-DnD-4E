@@ -2559,12 +2559,13 @@
       d = a.dmg ? D4EArmaAtk.parseDmg(a.dmg) : null;
     return { main: a.mode === 'fix' ? fixedAttack(a, d) : userAttack(p, ctx, a, d) };
   }
-  /* 고정 명중: 적은 값 그대로 — 낀 사람의 능력 · 무기 · 보정은 하나도 안 붙는다 */
+  /* 고정 명중: 적은 값 그대로 — 낀 사람의 능력 · 무기 · 보정은 하나도 안 붙는다. fixedBuf(「버프 적용」)면 맵툴에서 걸린 버프 · 상태만 붙는다 */
   function fixedAttack(a, d) {
     var dice = d && d.n ? d.n + 'd' + d.die : '',
       flat = d ? d.flat : 0;
     return {
       fixed: 1,
+      fixedBuf: a.buf ? 1 : 0,
       terms: dice ? [{ n: d.n, d: d.die }] : [],
       dbonus: flat,
       flatOnly: !!d && !dice,
@@ -2575,7 +2576,7 @@
       vs: a.vs,
       dmg: dice ? dice + (flat ? (flat > 0 ? '+' : '') + flat : '') : d ? String(flat) : '',
       crit: dice ? String(d.n * d.die + flat) : '',
-      tool: '고정 명중',
+      tool: a.buf ? '고정 명중 · 버프 적용' : '고정 명중',
       noTool: false,
       A: [{ v: a.hit, label: '고정 명중' }],
       D: flat ? [{ v: flat, label: '고정 피해' }] : [],
@@ -2605,7 +2606,7 @@
       enh = tool === '무기' ? db.byId[q.mainM] : tool === '도구' ? db.byId[q.implM] || I : null,
       dice = d && d.n ? (d.w ? d.n + '[W]' : d.n + 'd' + d.die) : '',
       sp = Object.assign({}, p.sp, {
-        'Keywords': { '무기': 'Weapon', '도구': 'Implement' }[tool] || '',
+        'Keywords': [{ '무기': 'Weapon', '도구': 'Implement' }[tool], p.sp['Keywords']].filter(Boolean).join(', '),
         'Attack Type': rangeWord(a.rng),
         '_Flat': d ? d.flat : 0
       }),
@@ -2615,9 +2616,13 @@
     return m;
   }
   function abilityOf(ko, st) {
-    if (ko)
-      return { '근력': 'Strength', '건강': 'Constitution', '민첩': 'Dexterity', '지능': 'Intelligence', '지혜': 'Wisdom', '매력': 'Charisma' }[ko];
-    return E.ABILITIES.reduce(function (best, x) {
+    var en = { '근력': 'Strength', '건강': 'Constitution', '민첩': 'Dexterity', '지능': 'Intelligence', '지혜': 'Wisdom', '매력': 'Charisma' },
+      pool = ko
+        ? ko.split('/').map(function (k) {
+            return en[k];
+          })
+        : E.ABILITIES;
+    return pool.reduce(function (best, x) {
       return (st[lc(x)] || 10) > (st[lc(best)] || 10) ? x : best;
     });
   }
@@ -2710,9 +2715,9 @@
       return none;
     }
   }
-  /* 계산한 공격(m = attackInfo().main)을 맵툴 단추의 칸으로: 명중은 토큰 속성(Hit · Hit2) + 나머지(Amod). 고정 명중은 'fix' — Lib:4E 가 토큰 보정을 하나도 안 붙인다 */
+  /* 계산한 공격(m = attackInfo().main)을 맵툴 단추의 칸으로: 명중은 토큰 속성(Hit · Hit2) + 나머지(Amod). 고정 명중은 'fix' — Lib:4E 가 토큰 보정을 하나도 안 붙인다. 'fixb' 는 걸린 버프 · 상태만 붙인다 */
   function mtAttack(a, m, P) {
-    var set = m.fixed ? ['fix', 0] : m.isW ? ['Hit', P.hit] : ['Hit2', P.Hit2],
+    var set = m.fixed ? [m.fixedBuf ? 'fixb' : 'fix', 0] : m.isW ? ['Hit', P.hit] : ['Hit2', P.Hit2],
       first = m.terms[0],
       rest = m.terms.slice(1),
       dmgStr = '',
@@ -3137,6 +3142,7 @@
       if (m) {
         x.nonatk = 0;
         x.args.Target = o.safe(sp['Target']);
+        x.args.keyword = D4EArmaAtk.typesKo(sp['_Atk']);
         x.args.Description = o.safe(sp['Hit']);
         x.args.Miss = o.safe(sp['Miss']);
         mtAttack(x.args, m, o.P);

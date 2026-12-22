@@ -3,7 +3,12 @@
  *   사용자 명중 = 낀 캐릭터의 명중(레벨 절반 · 능력 · 숙련 · 강화 · 재주 …)으로 캐릭터마다 다시 센다
  * 파워 글(sp['Power'])의 한 줄로 적혀 있어 카드 · 세션 노트 · 여러 개 등록이 같은 글을 읽는다:
  *   공격: 고정 +12 vs AC · 거리 원거리 10 · 대상 적 하나 · 피해 2d6+4 화염 · 빗나가면 절반
+ *   공격: 고정 +12 vs AC · 피해 2d6+4 · 버프 적용   ← 12-23 비단화살 님 「수치는 주어진 값으로 계산하되 명중 증가/감소 · 넘어짐이 걸리면 적용」:
+ *     값은 고정이되 쓰는 토큰에 걸린 버프 · 상태(명중/피해 버프 · 걸린 효과 · 넘어짐 · 실명 · 약화 · 마크 · 돌격)는 붙는다. 낀 사람의 능력 · 장비 · 재주는 여전히 안 붙는다
  *   공격: 사용자 무기 근력 +2 vs 반사 · 거리 근접 1 · 피해 2W+능력
+ * 12-23 망령 「피해는 태그를 규칙에 의해 나누고. 사용자 명중은 좀 더 세분화 — 능력치 뭐 쓰게 하던지 가장 높은걸 따라가던지」:
+ *   피해 속성은 규칙의 열 가지(D4EFx.types)만, 쉼표로 여럿(「2d6 화염,냉기」) — 파워 키워드로 나가 저항 · 취약 · 속성 재주가 읽는다
+ *   능력은 안 적으면 가장 높은 것, 「근력/민첩」 처럼 여럿이면 그중 높은 쪽
  * 그 줄을 읽고 쓰는 곳은 여기 한 곳. 계산은 js/app/05_item_attack.js, 맵툴 단추는 js/app/06_mtdata.js 의 armaAtkPowers. */
 (function () {
   'use strict';
@@ -25,19 +30,11 @@
       ['도구', '도구로'],
       ['능력만', '능력만(무기 없이)']
     ],
-    ABILS = [
-      ['', '가장 높은 능력'],
-      ['근력', '근력'],
-      ['건강', '건강'],
-      ['민첩', '민첩'],
-      ['지능', '지능'],
-      ['지혜', '지혜'],
-      ['매력', '매력']
-    ];
+    ABILS = ['근력', '건강', '민첩', '지능', '지혜', '매력'];
   var LINE_RE = /^공격\s*[:：]\s*(?=고정|사용자)/,
     HEAD_RE =
-      /^(?:(고정)\s*([+-]?\s*\d+)|사용자(?:\s+(무기|도구|능력만))?(?:\s+(근력|건강|민첩|지능|지혜|매력))?(?:\s*([+-]\s*\d+))?)\s*vs\.?\s*(AC|체질|인내|반사|의지)$/i,
-    DMG_RE = /^(\d+)(?:(d\d+)|\[?(W)\]?)?\s*([+-]\s*\d+)?\s*(\+\s*능력)?\s*([가-힣]+(?:\s*,\s*[가-힣]+)*)?$/i;
+      /^(?:(고정)\s*([+-]?\s*\d+)|사용자(?:\s+(무기|도구|능력만))?(?:\s+((?:근력|건강|민첩|지능|지혜|매력)(?:\/(?:근력|건강|민첩|지능|지혜|매력))*))?(?:\s*([+-]\s*\d+))?)\s*vs\.?\s*(AC|체질|인내|반사|의지)$/i,
+    DMG_RE = /^(\d+)(?:(d\d+)|\[?(W)\]?)?\s*([+-]\s*\d+)?\s*(\+\s*능력)?\s*([가-힣]+(?:[\s,]+[가-힣]+)*)?$/i;
 
   function sign(n) {
     return (n >= 0 ? '+' : '') + n;
@@ -45,19 +42,37 @@
   function int(x) {
     return parseInt(String(x || '0').replace(/\s/g, ''), 10) || 0;
   }
-  /* 「2d6+4 화염」 → {n 주사위 수, die 면, w [W] 인지, flat 더하는 수, ab 능력 더함, ty 속성}. 못 읽으면 null */
+  /* 규칙의 피해 속성: [[한글, 영어 키워드] …] — 표는 js/fx4e.js(EN_TY) 한 벌 */
+  function types() {
+    var T = window.D4EFx.types;
+    return Object.keys(T).map(function (en) {
+      return [T[en], en.charAt(0).toUpperCase() + en.slice(1)];
+    });
+  }
+  /* 「2d6+4 화염,냉기」 → {n 주사위 수, die 면, w [W] 인지, flat 더하는 수, ab 능력 더함, tys 속성들, ty 쉼표로 이은 것}. 못 읽거나 규칙에 없는 속성이면 null */
   function parseDmg(text) {
     var m = DMG_RE.exec(String(text || '').trim());
     if (!m) return null;
-    var dice = !!(m[2] || m[3]);
+    var dice = !!(m[2] || m[3]),
+      tys = m[6] ? m[6].split(/[\s,]+/) : [],
+      known = types().map(function (t) {
+        return t[0];
+      });
     if (dice && (+m[1] < 1 || +m[1] > 9)) return null;
+    if (
+      tys.some(function (t) {
+        return known.indexOf(t) < 0;
+      })
+    )
+      return null;
     return {
       n: dice ? +m[1] : 0,
       die: m[2] ? +m[2].slice(1) : 0,
       w: !!m[3],
       flat: (dice ? 0 : +m[1]) + int(m[4]),
       ab: !!m[5],
-      ty: m[6] || ''
+      tys: tys,
+      ty: tys.join(',')
     };
   }
   /* 「공격: …」 한 줄 → {mode, hit, tool, abil, vs, rng, tgt, dmg 글, half} 또는 {err 까닭} */
@@ -82,15 +97,18 @@
       rng: '',
       tgt: '',
       dmg: '',
-      half: false
+      half: false,
+      buf: false
     };
     parts.slice(1).forEach(function (x) {
       var m = /^(거리|대상|피해)\s+(.+)$/.exec(x);
       if (m) a[{ '거리': 'rng', '대상': 'tgt', '피해': 'dmg' }[m[1]]] = m[2];
       else if (/^빗나가면 절반$/.test(x)) a.half = true;
+      else if (/^버프 적용$/.test(x)) a.buf = a.mode === 'fix';
     });
     var d = a.dmg ? parseDmg(a.dmg) : null;
-    if (a.dmg && !d) return { err: '피해 「' + a.dmg + '」 를 못 읽었어요 — 「2d6+4 화염」 처럼 적어 주세요(주사위는 9개까지)' };
+    if (a.dmg && !d)
+      return { err: '피해 「' + a.dmg + '」 를 못 읽었어요 — 「2d6+4 화염」 처럼 적어 주세요(주사위는 9개까지 · 속성은 규칙의 열 가지만)' };
     if (d && a.mode === 'fix' && (d.w || d.ab)) return { err: '고정 명중의 피해에는 [W] · 능력을 못 써요 — 「2d6+4」 처럼 적어 주세요' };
     return a;
   }
@@ -124,7 +142,8 @@
         a.rng && '거리 ' + plain(a.rng),
         a.tgt && '대상 ' + plain(a.tgt),
         a.dmg && '피해 ' + plain(a.dmg),
-        a.half && '빗나가면 절반'
+        a.half && '빗나가면 절반',
+        a.buf && a.mode === 'fix' && '버프 적용'
       ]
         .filter(Boolean)
         .join(' · ')
@@ -139,12 +158,31 @@
   function toSp(a) {
     var d = parseDmg(a.dmg),
       sp = { '_Atk': a };
-    sp['Attack'] = line({ mode: a.mode, hit: a.hit, tool: a.tool, abil: a.abil, vs: a.vs }).replace(/^공격: (고정|사용자)/, '$1 명중');
+    sp['Attack'] =
+      line({ mode: a.mode, hit: a.hit, tool: a.tool, abil: a.abil, vs: a.vs }).replace(/^공격: (고정|사용자)/, '$1 명중') +
+      (a.buf ? ' (버프 · 상태 적용)' : '');
     if (a.rng) sp['Attack Type'] = a.rng;
     if (a.tgt) sp['Target'] = a.tgt;
-    if (d) sp['Hit'] = (d.ty ? d.ty + ' ' : '') + '피해 ' + dmgText(d) + (d.ab ? ' + 능력 수정치' : '');
+    if (d) sp['Hit'] = (d.ty ? d.tys.join(' · ') + ' ' : '') + '피해 ' + dmgText(d) + (d.ab ? ' + 능력 수정치' : '');
+    if (d && d.ty) sp['Keywords'] = typeWords(d, 1);
     if (a.half) sp['Miss'] = '피해 절반';
     return sp;
+  }
+  /* 피해 속성을 키워드 글로: col 0 = 한글(맵툴 단추), 1 = 영어(시트 계산 · 카드) */
+  function typeWords(d, col) {
+    return types()
+      .filter(function (t) {
+        return d.tys.indexOf(t[0]) >= 0;
+      })
+      .map(function (t) {
+        return t[col];
+      })
+      .join(', ');
+  }
+  /* 맵툴 단추의 키워드 칸 — Lib:4E 가 여기서 피해 속성을 읽어 저항 · 취약을 센다 */
+  function typesKo(a) {
+    var d = a && a.dmg ? parseDmg(a.dmg) : null;
+    return d ? typeWords(d, 0) : '';
   }
   function dmgText(d) {
     if (!d.n) return String(d.flat);
@@ -172,9 +210,31 @@
   function inp(k, val, label, ph) {
     return '<label>' + label + ' <input type="text" data-k="' + k + '" value="' + esc(val || '') + '" placeholder="' + esc(ph) + '"></label>';
   }
+  /* 여럿 고르는 단추 줄(능력 · 피해 속성). 고른 것은 rowRead 가 :checked 로 읽는다 */
+  function chips(k, cls, label, names, on) {
+    return (
+      '<span class="ar-chips ' +
+      cls +
+      '" role="group" aria-label="' +
+      label +
+      '"><i>' +
+      label +
+      '</i>' +
+      names
+        .map(function (n) {
+          return '<label><input type="checkbox" data-k="' + k + '" value="' + n + '"' + (on.indexOf(n) >= 0 ? ' checked' : '') + '>' + n + '</label>';
+        })
+        .join('') +
+      '</span>'
+    );
+  }
   /* 파워 한 줄 아래의 공격 칸. data-mode 에 따라 쓰는 칸만 보인다(css/arma.css) */
   function rowHtml(a) {
     a = a || { mode: '', hit: 0, vs: 'AC' };
+    var d = a.dmg ? parseDmg(a.dmg) : null,
+      tyNames = types().map(function (t) {
+        return t[0];
+      });
     return (
       '<div class="ar-atk" data-mode="' +
       a.mode +
@@ -182,25 +242,33 @@
       sel('aMode', MODES, a.mode, '명중 굴림') +
       '<label class="u">' +
       sel('aTool', TOOLS, a.tool, '무엇으로') +
-      '</label><label class="u">' +
-      sel('aAbil', ABILS, a.abil, '능력') +
-      '</label><label class="r"><span class="f">명중</span><span class="us">추가 보정</span> <input type="number" data-k="aHit" value="' +
+      '</label>' +
+      chips('aAb', 'u', '능력', ABILS, String(a.abil || '').split('/')) +
+      '<label class="r"><span class="f">명중</span><span class="us">추가 보정</span> <input type="number" data-k="aHit" value="' +
       esc(a.hit) +
       '"></label><label class="r">vs ' +
       sel('aVs', VS, a.vs, '노리는 방어') +
       '</label><div class="r ar-atk-t">' +
       inp('aRng', a.rng, '거리', '원거리 10') +
       inp('aTgt', a.tgt, '대상', '한 개체') +
-      inp('aDmg', a.dmg, '피해', '2d6+4 화염') +
+      inp('aDmg', d ? dmgText(d) + (d.ab ? '+능력' : '') : a.dmg, '피해', '2d6+4') +
+      chips('aTy', 'r', '피해 속성', tyNames, d ? d.tys : []) +
       '<label><input type="checkbox" data-k="aHalf"' +
       (a.half ? ' checked' : '') +
-      '> 빗나가면 절반</label></div><small class="f">누가 끼든 적은 값 그대로 굴려요. 낀 사람의 명중 · 피해 보정은 안 붙어요.</small>' +
-      '<small class="us">낀 캐릭터의 명중으로 저절로 세요. 피해에 「2W」(무기 주사위) · 「2d6+능력」 도 돼요.</small></div>'
+      '> 빗나가면 절반</label><label class="f" title="쓰는 토큰에 걸린 명중 · 피해 버프, 넘어짐 · 실명 · 약화 같은 상태가 맵툴에서 붙어요"><input type="checkbox" data-k="aBuf"' +
+      (a.buf ? ' checked' : '') +
+      '> 버프 · 상태 적용</label></div><small class="f">누가 끼든 적은 값으로 굴려요. 낀 사람의 능력 · 장비 보정은 안 붙어요. 「버프 · 상태 적용」 을 켜면 걸린 버프 · 넘어짐 등은 붙어요.</small>' +
+      '<small class="us">낀 캐릭터의 명중으로 저절로 세요. 능력을 안 고르면 가장 높은 능력, 여럿 고르면 그중 높은 쪽이에요. 피해에 「2W」(무기 주사위) · 「2d6+능력」 도 돼요.</small></div>'
     );
   }
   function rowRead(row) {
     var v = function (k) {
         return row.querySelector('[data-k="' + k + '"]');
+      },
+      picked = function (k) {
+        return [].map.call(row.querySelectorAll('[data-k="' + k + '"]:checked'), function (c) {
+          return c.value;
+        });
       },
       mode = v('aMode').value;
     if (!mode) return null;
@@ -208,17 +276,27 @@
       mode: mode,
       hit: int(v('aHit').value),
       tool: mode === 'user' ? v('aTool').value : '',
-      abil: mode === 'user' ? v('aAbil').value : '',
+      abil: mode === 'user' ? picked('aAb').join('/') : '',
       vs: v('aVs').value,
       rng: v('aRng').value.trim(),
       tgt: v('aTgt').value.trim(),
-      dmg: v('aDmg').value.trim(),
-      half: v('aHalf').checked
+      dmg: (v('aDmg').value.trim() + ' ' + picked('aTy').join(',')).trim(),
+      half: v('aHalf').checked,
+      buf: mode === 'fix' && v('aBuf').checked
     };
   }
   /* 「공격」 고르기를 바꾸면 쓰는 칸만 보이게 */
   function modeShow(select) {
     select.closest('.ar-atk').setAttribute('data-mode', select.value);
   }
-  window.D4EArmaAtk = { split: split, line: line, toSp: toSp, parseDmg: parseDmg, rowHtml: rowHtml, rowRead: rowRead, modeShow: modeShow };
+  window.D4EArmaAtk = {
+    split: split,
+    line: line,
+    toSp: toSp,
+    parseDmg: parseDmg,
+    typesKo: typesKo,
+    rowHtml: rowHtml,
+    rowRead: rowRead,
+    modeShow: modeShow
+  };
 })();
