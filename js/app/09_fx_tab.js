@@ -170,7 +170,9 @@
             : '') +
           (sug.length && !same
             ? '<div class="fx-sug">' +
-              (mkw ? '<span class="hint">아르마 기본값 · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>' : '<span class="hint">추천</span>') +
+              (mkw
+                ? D4EArmaKind.term('<span class="hint">아르마 기본값 · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>')
+                : '<span class="hint">추천</span>') +
               ' <code>' +
               sug.map(esc).join('</code> <code>') +
               '</code> <button class="mini" data-fxuse="' +
@@ -232,7 +234,7 @@
           (sug.length && !same
             ? '<div class="fx-sug">' +
               (mkp
-                ? '<span class="hint">기본값(표식 · 아르마) · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>'
+                ? D4EArmaKind.term('<span class="hint">기본값(표식 · 아르마) · 비워 둬도 맵툴로 내보낼 때 저절로 들어가요</span>')
                 : '<span class="hint">추천</span>') +
               ' <code>' +
               sug.map(esc).join('</code> <code>') +

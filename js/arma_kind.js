@@ -27,6 +27,31 @@
     ['move', null, /순보|이동력/]
   ];
 
+  /* 12-23 망령 「아르마는 이 캠페인에서 쓰는 명칭이고 원하면 쉽게 바꿀 수 있게 해줘」: 화면에 나오는 이름을 GM 이 「분류 고치기」 창에서 바꾼다.
+     저장 자리 = 분류와 같은 문서의 name. 화면 글은 '아르마' 로 적어 두고 term() 을 거쳐 내보낸다 — 조사(를/을 · 가/이 · 는/은 · 와/과 · 로/으로)도 새 이름에 맞춘다.
+     바꾸지 않는 것: 자료의 열쇠(Magic Item Type 'Arma' · 출처 '아르마' · 슬롯 이름)와 맵툴 Lib:4E 쪽 글 */
+  var TERM = '아르마',
+    JOSA = { '를': '을', '가': '이', '는': '은', '와': '과', '로': '으로' };
+  function name() {
+    var own = window.D4EHouse && D4EHouse.cfgDoc(DOC);
+    return (own && own.name) || TERM;
+  }
+  function term(text) {
+    var n = name(),
+      code = n.charCodeAt(n.length - 1),
+      jong = code >= 0xac00 && code <= 0xd7a3 ? (code - 0xac00) % 28 : 0;
+    if (n === TERM) return text;
+    return String(text).replace(/아르마(를|가|는|와|로)?/g, function (m, josa) {
+      if (!josa || !jong || (josa === '로' && jong === 8)) return n + (josa || '');
+      return n + JOSA[josa];
+    });
+  }
+  /* index.html 처럼 글이 박힌 곳: data-arterm 에 적어 둔 글을 지금 이름으로 다시 쓴다 */
+  function paint(root) {
+    [].forEach.call((root || document).querySelectorAll('[data-arterm]'), function (e) {
+      e.textContent = term(e.getAttribute('data-arterm'));
+    });
+  }
   function list() {
     var own = window.D4EHouse && D4EHouse.cfgDoc(DOC);
     return own && Array.isArray(own.list) && own.list.length ? own.list : DEF;
@@ -120,13 +145,20 @@
       i +
       '"' +
       (rows.length > 1 ? '' : ' disabled') +
-      ' aria-label="지우기" title="이 분류를 없애요. 들어 있던 아르마는 저절로 정하는 분류로 가요">×</button></div>'
+      term(' aria-label="지우기" title="이 분류를 없애요. 들어 있던 아르마는 저절로 정하는 분류로 가요">×</button></div>')
     );
   }
   function shell() {
     return (
-      '<div class="mtin ak"><button class="mtx" data-ak="x" aria-label="닫기">×</button><h3>아르마 분류 고치기</h3>' +
-      '<p class="hint">이름을 바꾸면 그 분류의 아르마도 같이 바뀌어요. 아르마 하나의 분류는 목록에서 골라 카드 아래 「분류 바꾸기」로 바꿔요.</p>' +
+      term('<div class="mtin ak"><button class="mtx" data-ak="x" aria-label="닫기">×</button><h3>아르마 분류 고치기</h3>') +
+      term(
+        '<p class="hint">이름을 바꾸면 그 분류의 아르마도 같이 바뀌어요. 아르마 하나의 분류는 목록에서 골라 카드 아래 「분류 바꾸기」로 바꿔요.</p>'
+      ) +
+      '<label class="ak-name">이 장비를 부르는 이름 <input type="text" data-ak-name maxlength="12" value="' +
+      esc(name()) +
+      '" placeholder="' +
+      TERM +
+      '"> <span class="hint">캠페인마다 부르는 말이 다르면 바꿔요. 화면의 글이 전부 이 이름으로 나와요</span></label>' +
       '<div class="ak-list"></div><p class="ak-foot"><button class="mini ghost" data-ak="add">+ 분류</button><span class="hint" data-ak-msg></span><button data-ak="save">저장</button></p></div>'
     );
   }
@@ -143,6 +175,7 @@
     for (var i = 0; i < rows.length; i++) {
       var n = rows[i].n.trim();
       if (!n) return '이름이 빈 분류가 있어요.';
+      if (/["'<>&,\[\]{}\\]/.test(termNew)) return '부르는 이름에 따옴표 · 쉼표 · 괄호([ ] { } < >)는 못 써요.';
       if (/["'<>&,\[\]{}\\]/.test(n)) return '이름에 따옴표 · 쉼표 · 괄호([ ] { } < >)는 못 써요.';
       if (seen[n]) return '「' + n + '」가 둘이에요.';
       seen[n] = 1;
@@ -170,9 +203,11 @@
         return el;
       });
   }
+  var termNew = TERM;
   async function save() {
     var els = movedArmas(list());
     await D4EHouse.saveCfg(DOC, {
+      name: termNew === TERM ? '' : termNew,
       list: rows.map(function (r) {
         return { k: r.k || '', n: r.n.trim(), c: r.c };
       })
@@ -190,9 +225,11 @@
     var say = function (t) {
       box.querySelector('[data-ak-msg]').textContent = t;
     };
+    termNew = name();
     box.innerHTML = shell();
     draw(box);
     box.oninput = function (ev) {
+      if (ev.target.hasAttribute('data-ak-name')) termNew = ev.target.value.trim() || TERM;
       var n = ev.target.getAttribute('data-ak-n'),
         c = ev.target.getAttribute('data-ak-c');
       if (n !== null) rows[+n].n = ev.target.value;
@@ -215,6 +252,7 @@
       try {
         var moved = await save();
         box.style.display = 'none';
+        paint(document);
         done(moved);
       } catch (err) {
         b.disabled = false;
@@ -223,5 +261,5 @@
     };
     box.style.display = 'flex';
   }
-  window.D4EArmaKind = { list: list, of: of, names: names, color: color, open: open };
+  window.D4EArmaKind = { name: name, term: term, paint: paint, list: list, of: of, names: names, color: color, open: open };
 })();

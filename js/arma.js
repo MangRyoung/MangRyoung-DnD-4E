@@ -279,7 +279,7 @@
       '"><select data-k="type" aria-label="보너스 종류">' +
       opts(
         [
-          [BONUS, '아르마 보너스'],
+          [BONUS, D4EArmaKind.term('아르마 보너스')],
           ['', '종류 없음']
         ],
         a.type == null ? BONUS : a.type
@@ -707,7 +707,7 @@
     var sp = el.sp || {};
     return (
       '<div class="mtin ar-ed"><header class="ar-ed-top"><h3>' +
-      (el.id ? '아르마 고치기' : '새 아르마') +
+      (el.id ? D4EArmaKind.term('아르마 고치기') : D4EArmaKind.term('새 아르마')) +
       '</h3><label class="ar-common"><input type="checkbox" id="arAll"' +
       (common ? ' checked' : '') +
       '> 모든 세팅에 공통</label><button type="button" class="mini ghost ar-pvt" data-ar-pv>미리 보기</button>' +
@@ -920,7 +920,7 @@
         find(box, 'arN').focus();
       } else opts.close();
       if (opts.saved) opts.saved(out);
-      A().status('아르마 「' + out.n + '」를 저장했어요');
+      A().status(D4EArmaKind.term('아르마 「') + out.n + '」를 저장했어요');
     } catch (err) {
       say(box, '저장하지 못했어요: ' + err.message);
     }
@@ -934,7 +934,7 @@
   }
   async function drop(box, el, opts) {
     if (!gmOk(opts)) return;
-    if (!askBox(box, '아르마 「' + el.n + '」를 지울까요? 낀 캐릭터에게서도 빠져요.')) return;
+    if (!askBox(box, D4EArmaKind.term('아르마 「') + el.n + '」를 지울까요? 낀 캐릭터에게서도 빠져요.')) return;
     try {
       await D4EHouse.dropEl(el.id);
       opts.close();
@@ -1061,14 +1061,14 @@
           return !D4EHouse.elOf(e.id);
         }),
         fill = seeds.map(seedFill).filter(Boolean);
-      if (!fresh.length && !fill.length) return A().status('대투기장 아르마 카드는 이미 다 들어와 있어요');
+      if (!fresh.length && !fill.length) return A().status(D4EArmaKind.term('대투기장 아르마 카드는 이미 다 들어와 있어요'));
       var ask = [
         fresh.length ? '새 카드 ' + fresh.length + '장을 넣고' : '',
         fill.length ? '이미 있는 ' + fill.length + '장에 그림 · 자동화 구문을 채울까요?' : '넣을까요?'
       ];
-      if (!confirm('대투기장 아르마: ' + ask.join(' ') + ' 팀 모두에게 반영돼요.')) return;
+      if (!confirm(D4EArmaKind.term('대투기장 아르마: ') + ask.join(' ') + ' 팀 모두에게 반영돼요.')) return;
       await D4EHouse.putEls(fresh.concat(fill), set);
-      A().status('아르마 카드: 새로 ' + fresh.length + '장 · 채움 ' + fill.length + '장');
+      A().status(D4EArmaKind.term('아르마 카드: 새로 ') + fresh.length + '장 · 채움 ' + fill.length + '장');
     } catch (err) {
       alert('넣지 못했어요: ' + err.message);
     }

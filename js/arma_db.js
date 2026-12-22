@@ -132,11 +132,21 @@
       optList(SORTS, V.sort) +
       '</select><span class="sp"></span>' +
       (g
-        ? '<button data-adb="new">+ 새 아르마</button><button data-adb="quick" title="글이나 표를 붙여 넣어 한 번에 여러 개를 만들어요">여러 개 등록</button>'
+        ? D4EArmaKind.term(
+            '<button data-adb="new">+ 새 아르마</button><button data-adb="quick" title="글이나 표를 붙여 넣어 한 번에 여러 개를 만들어요">여러 개 등록</button>'
+          )
         : '') +
-      '<button class="ghost" data-adb="export" title="보이는 아르마를 파일(JSON)로 받아요 — 다른 세팅 · 백업용">파일로 내보내기</button>' +
-      (g ? '<button class="ghost" data-adb="import" title="내보낸 파일을 다시 넣어요. 같은 아르마는 덮어써요">파일에서 넣기</button>' : '') +
-      (g ? '<button class="ghost" data-adb="seed" title="맵툴 캠페인의 아르마 카드 23장을 보는 세팅에 넣어요">대투기장 카드 들여오기</button>' : '') +
+      D4EArmaKind.term(
+        '<button class="ghost" data-adb="export" title="보이는 아르마를 파일(JSON)로 받아요 — 다른 세팅 · 백업용">파일로 내보내기</button>'
+      ) +
+      (g
+        ? D4EArmaKind.term('<button class="ghost" data-adb="import" title="내보낸 파일을 다시 넣어요. 같은 아르마는 덮어써요">파일에서 넣기</button>')
+        : '') +
+      (g
+        ? D4EArmaKind.term(
+            '<button class="ghost" data-adb="seed" title="맵툴 캠페인의 아르마 카드 23장을 보는 세팅에 넣어요">대투기장 카드 들여오기</button>'
+          )
+        : '') +
       '<input type="file" id="adbFile" accept=".json,application/json" hidden>'
     );
   }
@@ -258,14 +268,16 @@
   }
   /* 12-19 망령 「아르마 ui 디자인도 이거보단 더 개선하고」: 한 장은 카드 보기(js/arma_card.js) + 아래 GM 단추 */
   function viewHtml(d) {
-    if (!d) return '<p class="hint">목록에서 아르마를 고르면 카드와 낀 캐릭터가 여기에 나와요.</p>';
+    if (!d) return D4EArmaKind.term('<p class="hint">목록에서 아르마를 고르면 카드와 낀 캐릭터가 여기에 나와요.</p>');
     var e = d.el;
     return (
       '<div class="adb-v">' +
       D4EArmaCard.html(e, { set: setName(d.set), wear: V.wear ? wearers(d.id) : null, auto: true }) +
       (gm() ? kindSetHtml(e) : '') +
       (gm()
-        ? '<p class="adb-acts"><button data-adb="edit">고치기</button><button class="ghost" data-adb="copy" title="같은 내용으로 새 아르마를 만들어요(저장해야 생겨요)">복제</button><button class="ghost" data-adb="del">지우기</button></p>'
+        ? D4EArmaKind.term(
+            '<p class="adb-acts"><button data-adb="edit">고치기</button><button class="ghost" data-adb="copy" title="같은 내용으로 새 아르마를 만들어요(저장해야 생겨요)">복제</button><button class="ghost" data-adb="del">지우기</button></p>'
+          )
         : '') +
       '<p class="hint dexid">' +
       esc(d.id) +
@@ -289,7 +301,7 @@
     $('adbParts').innerHTML = chipsHtml();
     $('adbList').innerHTML = L.length
       ? L.map(rowHtml).join('')
-      : '<p class="hint">' + (rows().length ? '조건에 맞는 아르마가 없어요.' : '아직 아르마가 없어요.') + '</p>';
+      : '<p class="hint">' + (rows().length ? D4EArmaKind.term('조건에 맞는 아르마가 없어요.') : D4EArmaKind.term('아직 아르마가 없어요.')) + '</p>';
     $('adbView').innerHTML = viewHtml(byId(V.sel));
   }
   function render() {
@@ -330,12 +342,16 @@
     V.sel = els[0].id;
     V.sort = 'at';
     render();
-    A().status('아르마 ' + els.length + '개를 등록했어요 — 「맵툴로 보내기」로 토큰 가방에 넣을 수 있어요');
+    A().status(D4EArmaKind.term('아르마 ') + els.length + '개를 등록했어요 — 「맵툴로 보내기」로 토큰 가방에 넣을 수 있어요');
   }
   async function del(d) {
     if (!A().canGM('하우스룰')) return;
     var w = wearers(d.id),
-      ask = '아르마 「' + d.el.n + '」를 지울까요?' + (w.length ? '\n지금 낀 캐릭터: ' + w.join(', ') + ' — 그 시트에서도 빠져요.' : '');
+      ask =
+        D4EArmaKind.term('아르마 「') +
+        d.el.n +
+        '」를 지울까요?' +
+        (w.length ? '\n지금 낀 캐릭터: ' + w.join(', ') + ' — 그 시트에서도 빠져요.' : '');
     if (!confirm(ask)) return;
     try {
       await D4EHouse.dropEl(d.id);
@@ -361,8 +377,8 @@
       }),
       sets = D4EHouse.sets(),
       fallback = V.set && V.set !== '_common' ? V.set : D4EHouse.setIds()[0];
-    if (!list.length) return alert('이 파일에서 아르마를 찾지 못했어요.');
-    if (!confirm('아르마 ' + list.length + '개를 넣을까요? 이미 있는 것은 파일 내용으로 바뀌어요. 팀 모두에게 반영돼요.')) return;
+    if (!list.length) return alert(D4EArmaKind.term('이 파일에서 아르마를 찾지 못했어요.'));
+    if (!confirm(D4EArmaKind.term('아르마 ') + list.length + '개를 넣을까요? 이미 있는 것은 파일 내용으로 바뀌어요. 팀 모두에게 반영돼요.')) return;
     var group = {};
     list.forEach(function (x) {
       var s = x.set && sets[x.set] ? x.set : x.set ? fallback : '';
@@ -372,7 +388,7 @@
       if (s) await D4EHouse.putEls(group[s], s);
       else for (var i = 0; i < group[s].length; i++) await D4EHouse.saveEl(group[s][i], true);
     }
-    A().status('아르마 ' + list.length + '개를 넣었어요');
+    A().status(D4EArmaKind.term('아르마 ') + list.length + '개를 넣었어요');
     render();
   }
 
@@ -393,7 +409,9 @@
   function afterKinds(moved) {
     V.kind = '';
     renderList();
-    A().status('아르마 분류를 저장했어요' + (moved.length ? ' — 아르마 ' + moved.length + '개도 같이 바꿨어요' : ''));
+    A().status(
+      D4EArmaKind.term('아르마 분류를 저장했어요') + (moved.length ? D4EArmaKind.term(' — 아르마 ') + moved.length + '개도 같이 바꿨어요' : '')
+    );
   }
 
   /* ---------- 누르기 ---------- */
@@ -432,7 +450,7 @@
     if (root._w) return;
     root._w = 1;
     $('adbList').tabIndex = 0;
-    $('adbList').setAttribute('aria-label', '아르마 목록 — 위아래 화살표로 옮겨요');
+    $('adbList').setAttribute('aria-label', D4EArmaKind.term('아르마 목록 — 위아래 화살표로 옮겨요'));
     $('adbList').addEventListener('keydown', listKey);
     root.addEventListener('dblclick', function (ev) {
       if (ev.target.closest('[data-adb-id]') && gm()) act('edit');

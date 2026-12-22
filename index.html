@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="d4e-version" content="202612230727">
+<meta name="d4e-version" content="202612230737">
 <title>4판 캐릭터 제작기</title>
-<link rel="stylesheet" href="css/app.css?v=202612230727">
-<link rel="stylesheet" href="css/arma.css?v=202612230727">
+<link rel="stylesheet" href="css/app.css?v=202612230737">
+<link rel="stylesheet" href="css/arma.css?v=202612230737">
 </head>
 <body>
 <header class="top">
@@ -27,9 +27,9 @@
 </header>
 
 <main id="tab-data" class="tab" hidden>
-  <nav class="card bar dsubs" id="dataSubs"><button data-dsub="arma">아르마 DB</button><button data-dsub="dex">도감</button><button data-dsub="stat">상태변화</button><button data-dsub="rule">룰 데이터</button></nav>
+  <nav class="card bar dsubs" id="dataSubs"><button data-dsub="arma" data-arterm="아르마 DB">아르마 DB</button><button data-dsub="dex">도감</button><button data-dsub="stat">상태변화</button><button data-dsub="rule">룰 데이터</button></nav>
   <section class="card" id="adbCard" data-dsub-of="arma">
-    <h2>아르마 DB <span class="hint">모든 세팅의 아르마를 한곳에서 — 찾아보고, GM 은 만들고 고치고 지워요</span></h2>
+    <h2><span data-arterm="아르마 DB">아르마 DB</span> <span class="hint" data-arterm="모든 세팅의 아르마를 한곳에서 — 찾아보고, GM 은 만들고 고치고 지워요">모든 세팅의 아르마를 한곳에서 — 찾아보고, GM 은 만들고 고치고 지워요</span></h2>
     <div id="adbBody">
       <div id="adbBar" class="monbar dexbar"></div>
       <div id="adbPackBar" class="adb-pack"></div>
@@ -142,7 +142,7 @@
 <main id="tab-house" class="tab" hidden>
   <section class="card" id="gmPanel"></section>
   <section class="card bar"><h2>하우스룰 · 자작 요소</h2><span class="sp"></span>
-    <button id="hNewPower">새 파워</button><button id="hFromPower">기존 파워 고치기</button><button id="hNewArma" class="ghost">새 아르마</button><button id="hNew" class="ghost">새 요소</button><button id="hFrom" class="ghost">기존 요소에서 시작</button><button id="hRefresh" class="ghost">새로 읽기</button></section>
+    <button id="hNewPower">새 파워</button><button id="hFromPower">기존 파워 고치기</button><button id="hNewArma" class="ghost" data-arterm="새 아르마">새 아르마</button><button id="hNew" class="ghost">새 요소</button><button id="hFrom" class="ghost">기존 요소에서 시작</button><button id="hRefresh" class="ghost">새로 읽기</button></section>
   <section class="card">
     <div class="bar"><strong>세팅</strong><select id="setSel"></select><button id="setNew" class="mini ghost">새 세팅</button><span class="sp"></span>
       <label>이름 <input id="setName" size="12"></label><label>능력치 포인트 <input id="cfgPoints" type="number" min="0" max="99" style="width:64px" value="22"></label><label>시작 레벨 <input id="setLevel" type="number" min="1" max="30" style="width:56px" value="1"></label>
@@ -195,46 +195,46 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="js/util.js?v=202612230727"></script>
-<script src="js/config.js?v=202612230727"></script>
-<script src="js/ko.js?v=202612230727"></script>
-<script src="js/presets.js?v=202612230727"></script>
-<script src="js/engine.js?v=202612230727"></script>
-<script src="js/data.js?v=202612230727"></script>
-<script src="js/share.js?v=202612230727"></script>
-<script src="js/house.js?v=202612230727"></script>
-<script src="js/arma_card.js?v=202612230727"></script>
-<script src="js/arma_kind.js?v=202612230727"></script>
-<script src="js/arma_atk.js?v=202612230727"></script>
-<script src="js/fx_build.js?v=202612230727"></script>
-<script src="js/arma.js?v=202612230727"></script>
-<script src="js/arma_pack.js?v=202612230727"></script>
-<script src="js/arma_quick.js?v=202612230727"></script>
-<script src="js/arma_send.js?v=202612230727"></script>
-<script src="js/arma_db.js?v=202612230727"></script>
-<script src="js/fx_ko.js?v=202612230727"></script>
-<script src="js/fx4e.js?v=202612230727"></script>
-<script src="js/statdb.js?v=202612230727"></script>
-<script src="js/marks.js?v=202612230727"></script>
-<script src="js/app.js?v=202612230727"></script>
-<script src="js/mon_tpl.js?v=202612230727"></script>
-<script src="js/mon_ko_w.js?v=202612230727"></script><script src="js/mon_ko.js?v=202612230727"></script>
-<script src="js/mon_in.js?v=202612230727"></script>
-<script src="js/imgcrop.js?v=202612230727"></script>
-<script src="js/mon_pw.js?v=202612230727"></script>
-<script src="js/mon_fx.js?v=202612230727"></script>
-<script src="js/mon_mt.js?v=202612230727"></script>
-<script src="js/mon_src.js?v=202612230727"></script>
-<script src="js/mon.js?v=202612230727"></script>
-<script src="js/dex.js?v=202612230727"></script>
-<script src="js/enc_memo.js?v=202612230727"></script>
-<script src="js/enc_gim.js?v=202612230727"></script>
-<script src="js/enc_gim_ed.js?v=202612230727"></script>
-<script src="js/enc_fold.js?v=202612230727"></script>
-<script src="js/enc.js?v=202612230727"></script>
-<script src="js/mt_tpl.js?v=202612230727"></script>
-<script src="js/mt.js?v=202612230727"></script>
-<script src="js/presence.js?v=202612230727"></script>
-<script src="js/verbar.js?v=202612230727"></script>
+<script src="js/util.js?v=202612230737"></script>
+<script src="js/config.js?v=202612230737"></script>
+<script src="js/ko.js?v=202612230737"></script>
+<script src="js/presets.js?v=202612230737"></script>
+<script src="js/engine.js?v=202612230737"></script>
+<script src="js/data.js?v=202612230737"></script>
+<script src="js/share.js?v=202612230737"></script>
+<script src="js/house.js?v=202612230737"></script>
+<script src="js/arma_card.js?v=202612230737"></script>
+<script src="js/arma_kind.js?v=202612230737"></script>
+<script src="js/arma_atk.js?v=202612230737"></script>
+<script src="js/fx_build.js?v=202612230737"></script>
+<script src="js/arma.js?v=202612230737"></script>
+<script src="js/arma_pack.js?v=202612230737"></script>
+<script src="js/arma_quick.js?v=202612230737"></script>
+<script src="js/arma_send.js?v=202612230737"></script>
+<script src="js/arma_db.js?v=202612230737"></script>
+<script src="js/fx_ko.js?v=202612230737"></script>
+<script src="js/fx4e.js?v=202612230737"></script>
+<script src="js/statdb.js?v=202612230737"></script>
+<script src="js/marks.js?v=202612230737"></script>
+<script src="js/app.js?v=202612230737"></script>
+<script src="js/mon_tpl.js?v=202612230737"></script>
+<script src="js/mon_ko_w.js?v=202612230737"></script><script src="js/mon_ko.js?v=202612230737"></script>
+<script src="js/mon_in.js?v=202612230737"></script>
+<script src="js/imgcrop.js?v=202612230737"></script>
+<script src="js/mon_pw.js?v=202612230737"></script>
+<script src="js/mon_fx.js?v=202612230737"></script>
+<script src="js/mon_mt.js?v=202612230737"></script>
+<script src="js/mon_src.js?v=202612230737"></script>
+<script src="js/mon.js?v=202612230737"></script>
+<script src="js/dex.js?v=202612230737"></script>
+<script src="js/enc_memo.js?v=202612230737"></script>
+<script src="js/enc_gim.js?v=202612230737"></script>
+<script src="js/enc_gim_ed.js?v=202612230737"></script>
+<script src="js/enc_fold.js?v=202612230737"></script>
+<script src="js/enc.js?v=202612230737"></script>
+<script src="js/mt_tpl.js?v=202612230737"></script>
+<script src="js/mt.js?v=202612230737"></script>
+<script src="js/presence.js?v=202612230737"></script>
+<script src="js/verbar.js?v=202612230737"></script>
 </body>
 </html>

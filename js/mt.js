@@ -1079,12 +1079,12 @@
       return it.on;
     }).length;
     return (
-      '<p class="hint">아르마: 낀 것 ' +
+      D4EArmaKind.term('<p class="hint">아르마: 낀 것 ') +
       on +
       ' · 가방 ' +
       (d.arma.list.length - on) +
       (fmt() === 'new'
-        ? ' — 토큰에 같이 실려요. 맵툴 행동판의 「아르마」 탭에서 끼고 빼면 수치 · 단추가 같이 바뀌어요.'
+        ? D4EArmaKind.term(' — 토큰에 같이 실려요. 맵툴 행동판의 「아르마」 탭에서 끼고 빼면 수치 · 단추가 같이 바뀌어요.')
         : ' — 예전 꼴에는 낀 것의 단추만 들어가요(맵툴에서 끼고 빼기는 새 캠페인 꼴).') +
       '</p>'
     );
