@@ -140,6 +140,10 @@
       '<input type="file" id="adbFile" accept=".json,application/json" hidden>'
     );
   }
+  /* 12-23 망령 「네가 보기에 중요한 것들 다 해봐」: 분류 줄과 부위 줄이 같은 이름으로 두 번 나와 길다 — 부위 줄은 지금 걸러진 목록에 하나도 없는 부위를 빼고 그린다(「부위 전체」와 고른 부위는 남김) */
+  function usedPart(part, countPart) {
+    return !part || part === V.part || countPart(part) > 0;
+  }
   /* 12-21 망령 「ui/작동/조작/추가나 편집 모두 개선」: 부위는 고르는 칸 대신 개수가 보이는 단추 줄. 12-22: 그 위에 분류(하는 일) 줄 — 줄마다 다른 줄로 거른 뒤의 개수 */
   function chipsHtml() {
     var els = function (skip) {
@@ -152,19 +156,24 @@
           });
       },
       byPart = els('part'),
-      opts = partOpts().map(function (o) {
-        return o.concat(o[0] && o[0] !== NO_PART ? D4EArmaCard.colorOf({ sp: { '부위': o[0] } }) : '');
-      });
+      countPart = function (v) {
+        return byPart.filter(function (e) {
+          return !v || (v === NO_PART ? !D4EArma.partOf(e) : D4EArma.partOf(e) === v);
+        }).length;
+      },
+      opts = partOpts()
+        .filter(function (o) {
+          return usedPart(o[0], countPart);
+        })
+        .map(function (o) {
+          return o.concat(o[0] && o[0] !== NO_PART ? D4EArmaCard.colorOf({ sp: { '부위': o[0] } }) : '');
+        });
     return (
       '<span class="adb-pl">분류</span>' +
       D4EArmaCard.kindBar('data-adb-kind', els('kind'), V.kind) +
       (gm() ? '<button class="mini ghost" data-adb="kinds" title="분류의 이름 · 색 · 차례를 고치고, 더하거나 없애요">분류 고치기</button>' : '') +
       '<span class="adb-pl">부위</span>' +
-      D4EArmaCard.chipBar('data-adb-part', opts, V.part, function (v) {
-        return byPart.filter(function (e) {
-          return !v || (v === NO_PART ? !D4EArma.partOf(e) : D4EArma.partOf(e) === v);
-        }).length;
-      })
+      D4EArmaCard.chipBar('data-adb-part', opts, V.part, countPart)
     );
   }
   /* 세팅이 둘 넘게 섞여 보일 때만 줄에 세팅 이름을 적는다 */
