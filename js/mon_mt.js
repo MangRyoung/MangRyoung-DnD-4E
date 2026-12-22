@@ -308,5 +308,19 @@
     );
   }
 
-  window.D4EMonMt = { pack: pack, stripTemplateMacros: stripTemplateMacros, rechargeMin: rechargeMin, splitDice: splitDice };
+  /* 12-23 비단화살 님 「눌렀을 때 자신에게만 보이게 · 제목만 좌측 정렬」: 틀의 「특수 제작」 단추가 Lib:4E 의 기믹 메모 창(gk_make)을 열게 한다.
+     만든 메모 단추는 gk_show 가 누른 사람 채팅에만 보여 준다. 캠페인 쪽 짝은 알짜 4판맵툴/기믹공지_2026-12-23/patch16.py */
+  function gimmickMakerButton(tokenXml) {
+    return tokenXml.replace(/<command>(?:(?!<\/command>)[\s\S])*<\/command>(\s*<label>특수 제작<\/label>)/, function (all, tail) {
+      return '<command>[h, macro(&quot;gk_make@Lib:4E&quot;): &quot;&quot;]</command>' + tail;
+    });
+  }
+
+  window.D4EMonMt = {
+    pack: pack,
+    stripTemplateMacros: stripTemplateMacros,
+    gimmickMakerButton: gimmickMakerButton,
+    rechargeMin: rechargeMin,
+    splitDice: splitDice
+  };
 })();
