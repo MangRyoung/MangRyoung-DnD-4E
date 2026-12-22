@@ -974,7 +974,6 @@
   }
 
   /* 캠페인에 한 번 넣어 두는 매크로 (캠페인 매크로나 GM 매크로로) */
-  var LOADER_NEW = '[h, macro("sheet_load@Lib:4E"): ""]';
   var LOADER = [
     '[h: assert(listCount(getSelected()) == 1, "토큰을 하나만 고르고 눌러 주세요.", 0)]',
     '[h: switchToken(getSelected())]',
@@ -1166,11 +1165,12 @@
       '</div>' +
       '<div><b>나) 있는 토큰에 덮어쓰기</b><p class="hint">' +
       (fmt() === 'new'
-        ? '「시트 글 복사」를 누르고, 맵툴에서 토큰 단추나 캠페인 패널의 「시트 불러오기」 창에 붙여 넣어요. 바뀌는 것을 먼저 보여 주고, 적용한 뒤에도 되돌릴 수 있어요. 「팀 전원 글 복사」는 팀에 올라온 시트 모두를 한 번에 바꿔요. 단추가 없는 옛 캠페인이면 「불러오기 매크로 복사」로 한 번 넣어 두세요.'
+        ? '「시트 글 복사」를 누르고, 맵툴에서 토큰 단추나 캠페인 패널의 「시트 불러오기」 창에 붙여 넣어요. 바뀌는 것을 먼저 보여 주고, 적용한 뒤에도 되돌릴 수 있어요. 「팀 전원 글 복사」는 팀에 올라온 시트 모두를 한 번에 바꿔요.'
         : '캠페인에 「시트 불러오기」 매크로를 한 번 넣어 두고, 토큰을 고른 뒤 그 매크로에 글을 붙여 넣어요. 수치와 능력 버튼만 바뀌어요.') +
       '</p><button data-mt="copy">시트 글 복사</button> ' +
       (fmt() === 'new' && d.team ? '<button data-mt="copyteam">팀 전원 글 복사</button> ' : '') +
-      '<button data-mt="loader">불러오기 매크로 복사</button></div></div>' +
+      (fmt() === 'new' ? '' : '<button data-mt="loader">불러오기 매크로 복사</button>') +
+      '</div></div>' +
       '<details><summary>수치 미리 보기</summary><div class="mtprev">' +
       Object.keys(d.props)
         .map(function (k) {
@@ -1271,10 +1271,7 @@
           }
         );
       } else if (k === 'loader')
-        copy(
-          fmt() === 'new' ? LOADER_NEW : LOADER,
-          '매크로를 복사했어요. 캠페인 매크로 창에서 새 매크로를 만들고 붙여 넣으세요(이름은 「시트 불러오기」).'
-        );
+        copy(LOADER, '매크로를 복사했어요. 캠페인 매크로 창에서 새 매크로를 만들고 붙여 넣으세요(이름은 「시트 불러오기」).');
     };
   }
   window.D4EMt = {
