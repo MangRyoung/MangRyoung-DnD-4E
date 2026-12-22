@@ -1,0 +1,42 @@
+/* 몬스터 출처 거르기: 책을 여러 개 같이 켜기 · 만든 것과 섞기 · 책 찾기 · 검색 칸에 「MM3, MV」 · 조우 판에서도 같은 거르개. node test/ui/mon_src.js [m] */
+const H = require('./h');
+(async () => {
+  const mobile = process.argv[2] === 'm';
+  const db = { dnd4e_mon: { my1: { n: '시험 몹', lv: 5, tier: 'Standard', role: 'Brute', pw: [] } } };
+  const t = await H.start(Object.assign({ db }, mobile ? { viewport: { width: 390, height: 844 }, touch: true } : {}));
+  const p = t.page, out = {}, shot = (n) => p.screenshot({ path: 'shots/' + (mobile ? 'm_' : 'd_') + 'src_' + n + '.png' });
+  const count = async () => parseInt(await p.textContent('#monCount'), 10);
+  const chip = (box, k) => p.click(`${box} [data-ms="${k}"]`);
+  const books = () => p.$$eval('#monList .mrow em', (L) => [...new Set(L.map((x) => x.textContent))].slice(0, 12));
+  await H.openMon(p, 'list');
+  await p.waitForFunction(() => D4EMon.all().length > 6000);
+  out.all = await count();
+  await p.click('#monSrc [data-ms-open]');
+  await shot('panel');
+  await chip('#monSrc', 'MM3'); out.mm3 = await count();
+  await chip('#monSrc', 'MV'); out.mm3mv = await count(); out.label = await p.textContent('#monSrc .ms-btn');
+  await p.fill('#monLo', '10'); await p.fill('#monHi', '10'); out.lv10 = await books();
+  await shot('two');
+  await p.fill('#monLo', ''); await p.fill('#monHi', '');
+  await chip('#monSrc', '@mine'); out.withMine = await count();
+  await chip('#monSrc', 'MM3'); await chip('#monSrc', '@mine'); out.mv = await count();
+  await p.click('#monSrc [data-ms-clear]'); out.cleared = await count();
+  await p.type('#monSrc [data-ms-find]', '볼트'); out.find = await p.$$eval('#monSrc [data-ms]', (L) => L.map((x) => x.dataset.ms));
+  await p.fill('#monSrc [data-ms-find]', 'Dun170'); await chip('#monSrc', 'Dun170'); out.dun170 = await count();
+  await p.click('#monSrc [data-ms-clear]');
+  for (const q of ['MM3, MV', 'mm3 + mv', 'Scalpel, Human']) { await p.fill('#monQ', q); out['q ' + q] = await count(); }
+  await p.fill('#monQ', '');
+  out.over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await p.click('[data-mview="enc"]');
+  await p.click('#encNew');
+  await p.fill('#encLo', ''); await p.fill('#encHi', '');
+  const n = () => p.textContent('#encPickN');
+  out.enc = await n();
+  await p.click('#encSrc [data-ms-open]'); await chip('#encSrc', 'MM3'); await chip('#encSrc', 'MV'); out.encTwo = await n();
+  await p.fill('#encQ', 'MM3, MV'); out.encTyped = await n();
+  await p.fill('#encQ', '');
+  await p.locator('#encSrc').locator('.ms-btn').scrollIntoViewIfNeeded(); await shot('enc');
+  out.encOver = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  console.log(JSON.stringify(out), 'errors', JSON.stringify(t.errors));
+  await t.close();
+})().catch((e) => { console.error(e); process.exit(1); });

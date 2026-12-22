@@ -42,7 +42,7 @@
     sel = null,
     editing = null,
     loaded = false,
-    F = { q: '', role: '', lo: '', hi: '', src: '', kind: '' },
+    F = { q: '', role: '', lo: '', hi: '', kind: '' },
     orig = {},
     koCache = {};
   /* 자료집(영어 원문)은 번역해서 보여 주고, 「원문」 탭을 누른 것만 그대로 보여 준다 */
@@ -581,17 +581,19 @@
   }
 
   /* ---------- 화면 ---------- */
+  var srcPick = D4EMonSrc.create(all, renderList);
   function filtered() {
-    var q = F.q.trim().toLowerCase();
+    var q = F.q.trim().toLowerCase(),
+      inBooks = srcPick.typed(q);
     return all()
       .filter(function (m) {
-        if (F.src === 'mine' && m._pack) return false;
-        if (F.src === 'pack' && !m._pack) return false;
+        if (!srcPick.pass(m)) return false;
         if (F.role && m.role !== F.role && !(F.role === 'Minion' && m.tier === 'Minion')) return false;
         if (F.lo && +m.lv < +F.lo) return false;
         if (F.hi && +m.lv > +F.hi) return false;
         if (F.kind === 'mon' && m.trap) return false;
         if (F.kind === 'trap' && !m.trap) return false;
+        if (inBooks) return inBooks(m);
         if (
           q &&
           (m.n + ' ' + (m.type || '') + ' ' + (m.src || '') + ' ' + (isEn(m) ? nameKo(m).n + ' ' + nameKo(m).type : '')).toLowerCase().indexOf(q) < 0
@@ -638,7 +640,7 @@
               (m.tier && m.tier !== 'Standard' ? TIER_KO[m.tier] + ' ' : '') +
               (m.role === 'Minion' || m.ttype === 'Terrain' ? '' : ROLE_KO[m.role] || m.role || '') +
               '</span>' +
-              (m._pack ? '<em>' + (m.trap ? '함정' : '자료집') + '</em>' : '') +
+              (m._pack ? '<em title="출처 ' + esc(m.src || '자료집') + '">' + esc(m.src || '자료집') + '</em>' : '') +
               '</div>'
             );
           })
@@ -1581,6 +1583,7 @@
     var root = $('tab-mon');
     if (!root || root._w) return;
     root._w = 1;
+    srcPick.draw($('monSrc'));
     root.addEventListener('input', function (ev) {
       var t = ev.target;
       if (t.id === 'monQ') {
@@ -1617,9 +1620,6 @@
       }
       if (t.id === 'monRole') {
         F.role = t.value;
-        renderList();
-      } else if (t.id === 'monSrc') {
-        F.src = t.value;
         renderList();
       } else if (t.id === 'monKind') {
         F.kind = t.value;

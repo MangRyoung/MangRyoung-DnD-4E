@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="d4e-version" content="202612221333">
+<meta name="d4e-version" content="202612221429">
 <title>4판 캐릭터 제작기</title>
-<link rel="stylesheet" href="css/app.css?v=202612221333">
-<link rel="stylesheet" href="css/arma.css?v=202612221333">
+<link rel="stylesheet" href="css/app.css?v=202612221429">
+<link rel="stylesheet" href="css/arma.css?v=202612221429">
 </head>
 <body>
 <header class="top">
@@ -115,7 +115,7 @@
       <div id="monListWrap">
       <div class="monbar"><input type="text" id="monQ" placeholder="이름 · 종류 검색"><label>레벨 <input type="number" id="monLo" min="1" max="35" placeholder="부터"> ~ <input type="number" id="monHi" min="1" max="35" placeholder="까지"></label>
         <select id="monRole"><option value="">역할 전체</option><option value="Skirmisher">척후</option><option value="Brute">맹수</option><option value="Soldier">병사</option><option value="Lurker">잠복</option><option value="Controller">제어</option><option value="Artillery">포격</option><option value="Minion">졸개</option><option value="Blaster">폭발형(함정)</option><option value="Obstacle">장애형(함정)</option><option value="Warder">수비형(함정)</option></select>
-        <select id="monSrc"><option value="">전체</option><option value="mine">만든 것</option><option value="pack">자료집</option></select>
+        <div id="monSrc" class="monsrc"></div>
         <select id="monKind"><option value="">몬스터 · 함정</option><option value="mon">몬스터만</option><option value="trap">함정 · 위험 · 지형만</option></select>
         <span class="sp"></span><button id="monNew">+ 새 몬스터</button><button id="monPick" class="ghost" title="몬스터 목록 파일(JSON)을 이 브라우저에만 불러와요. 사이트나 공유 DB에는 올라가지 않아요">자료집 불러오기</button><button id="monPackDel" class="ghost" title="이 브라우저에 불러온 자료집 지우기">자료집 지우기</button><button id="monTokIn" class="ghost" title="맵툴 토큰(.rptok)이나 맵(.rpmap) 파일을 읽어 「만든 것」 몬스터로 넣어요. 목록에 파일을 끌어다 놓아도 돼요">토큰 불러오기</button><input type="file" id="monFile" accept=".json,.gz,application/json,application/gzip" hidden><input type="file" id="monTokFile" accept=".rptok,.rpmap" multiple hidden></div>
       <div class="mongrid"><div><p id="monCount" class="hint"></p><div id="monList" class="monlist"></div></div><div id="monView" class="monview"></div></div>
@@ -195,40 +195,41 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="js/util.js?v=202612221333"></script>
-<script src="js/config.js?v=202612221333"></script>
-<script src="js/ko.js?v=202612221333"></script>
-<script src="js/presets.js?v=202612221333"></script>
-<script src="js/engine.js?v=202612221333"></script>
-<script src="js/data.js?v=202612221333"></script>
-<script src="js/share.js?v=202612221333"></script>
-<script src="js/house.js?v=202612221333"></script>
-<script src="js/arma_card.js?v=202612221333"></script>
-<script src="js/arma.js?v=202612221333"></script>
-<script src="js/arma_pack.js?v=202612221333"></script>
-<script src="js/arma_quick.js?v=202612221333"></script>
-<script src="js/arma_send.js?v=202612221333"></script>
-<script src="js/arma_db.js?v=202612221333"></script>
-<script src="js/fx_ko.js?v=202612221333"></script>
-<script src="js/fx4e.js?v=202612221333"></script>
-<script src="js/statdb.js?v=202612221333"></script>
-<script src="js/marks.js?v=202612221333"></script>
-<script src="js/app.js?v=202612221333"></script>
-<script src="js/mon_tpl.js?v=202612221333"></script>
-<script src="js/mon_ko_w.js?v=202612221333"></script><script src="js/mon_ko.js?v=202612221333"></script>
-<script src="js/mon_in.js?v=202612221333"></script>
-<script src="js/imgcrop.js?v=202612221333"></script>
-<script src="js/mon_pw.js?v=202612221333"></script>
-<script src="js/mon_fx.js?v=202612221333"></script>
-<script src="js/mon_mt.js?v=202612221333"></script>
-<script src="js/mon.js?v=202612221333"></script>
-<script src="js/dex.js?v=202612221333"></script>
-<script src="js/enc_memo.js?v=202612221333"></script>
-<script src="js/enc_fold.js?v=202612221333"></script>
-<script src="js/enc.js?v=202612221333"></script>
-<script src="js/mt_tpl.js?v=202612221333"></script>
-<script src="js/mt.js?v=202612221333"></script>
-<script src="js/presence.js?v=202612221333"></script>
-<script src="js/verbar.js?v=202612221333"></script>
+<script src="js/util.js?v=202612221429"></script>
+<script src="js/config.js?v=202612221429"></script>
+<script src="js/ko.js?v=202612221429"></script>
+<script src="js/presets.js?v=202612221429"></script>
+<script src="js/engine.js?v=202612221429"></script>
+<script src="js/data.js?v=202612221429"></script>
+<script src="js/share.js?v=202612221429"></script>
+<script src="js/house.js?v=202612221429"></script>
+<script src="js/arma_card.js?v=202612221429"></script>
+<script src="js/arma.js?v=202612221429"></script>
+<script src="js/arma_pack.js?v=202612221429"></script>
+<script src="js/arma_quick.js?v=202612221429"></script>
+<script src="js/arma_send.js?v=202612221429"></script>
+<script src="js/arma_db.js?v=202612221429"></script>
+<script src="js/fx_ko.js?v=202612221429"></script>
+<script src="js/fx4e.js?v=202612221429"></script>
+<script src="js/statdb.js?v=202612221429"></script>
+<script src="js/marks.js?v=202612221429"></script>
+<script src="js/app.js?v=202612221429"></script>
+<script src="js/mon_tpl.js?v=202612221429"></script>
+<script src="js/mon_ko_w.js?v=202612221429"></script><script src="js/mon_ko.js?v=202612221429"></script>
+<script src="js/mon_in.js?v=202612221429"></script>
+<script src="js/imgcrop.js?v=202612221429"></script>
+<script src="js/mon_pw.js?v=202612221429"></script>
+<script src="js/mon_fx.js?v=202612221429"></script>
+<script src="js/mon_mt.js?v=202612221429"></script>
+<script src="js/mon_src.js?v=202612221429"></script>
+<script src="js/mon.js?v=202612221429"></script>
+<script src="js/dex.js?v=202612221429"></script>
+<script src="js/enc_memo.js?v=202612221429"></script>
+<script src="js/enc_fold.js?v=202612221429"></script>
+<script src="js/enc.js?v=202612221429"></script>
+<script src="js/mt_tpl.js?v=202612221429"></script>
+<script src="js/mt.js?v=202612221429"></script>
+<script src="js/presence.js?v=202612221429"></script>
+<script src="js/verbar.js?v=202612221429"></script>
 </body>
 </html>

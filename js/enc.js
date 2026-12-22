@@ -26,7 +26,6 @@
     pickLo = '',
     pickHi = '',
     pickRole = '',
-    pickSrc = '',
     pickAuto = true,
     wide = false,
     monEdit = false,
@@ -920,17 +919,7 @@
         })
         .join('') +
       '</select>' +
-      '<select id="encSrc">' +
-      [
-        ['', '전체'],
-        ['mine', '만든 것'],
-        ['pack', '자료집']
-      ]
-        .map(function (o) {
-          return '<option value="' + o[0] + '"' + (pickSrc === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-        })
-        .join('') +
-      '</select></div><div id="encPick" class="encpick"></div><p class="hint encpickhint">누르면 빈칸에 올라가고, 판 위로 끌어다 놓으면 그 칸에 올라가요.</p></div><div id="encRoster" class="encroster"></div>' +
+      '<div id="encSrc" class="monsrc"></div></div><div id="encPick" class="encpick"></div><p class="hint encpickhint">누르면 빈칸에 올라가고, 판 위로 끌어다 놓으면 그 칸에 올라가요.</p></div><div id="encRoster" class="encroster"></div>' +
       '</div>' +
       '<div class="encmain">' +
       zoomBarHtml() +
@@ -942,6 +931,7 @@
     if (gr) gr.classList.toggle('wide', wide);
     drawXp();
     drawTpl();
+    srcPick.draw($('encSrc'));
     drawPick();
     drawRoster();
     drawBoard();
@@ -976,17 +966,20 @@
       '마리</b></span>' +
       xpExtra(b);
   }
+  var srcPick = D4EMonSrc.create(function () {
+    return M().all();
+  }, drawPick);
   function drawPick() {
     var box = $('encPick');
     if (!box) return;
-    var q = pickQ.trim().toLowerCase(),
+    var inBooks = srcPick.typed(pickQ),
+      q = inBooks ? '' : pickQ.trim().toLowerCase(),
       all = M().all(),
       L = [],
       MAXP = 150;
     for (var i = 0; i < all.length; i++) {
       var m = all[i];
-      if (pickSrc === 'mine' && m._pack) continue;
-      if (pickSrc === 'pack' && !m._pack) continue;
+      if (!srcPick.pass(m) || (inBooks && !inBooks(m))) continue;
       if (!q) {
         if (pickLo && +m.lv < +pickLo) continue;
         if (pickHi && +m.lv > +pickHi) continue;
@@ -2056,9 +2049,6 @@
       } else if (t.getAttribute && t.getAttribute('data-tsf')) {
         var tf = t.getAttribute('data-tsf').split(':');
         tplSet(+tf[0], +tf[1], t.value);
-      } else if (t.id === 'encSrc') {
-        pickSrc = t.value;
-        drawPick();
       }
     });
     /* 맵 그림을 판 위로 끌어다 놓기 */

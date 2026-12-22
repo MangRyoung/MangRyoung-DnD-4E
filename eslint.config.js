@@ -3,7 +3,7 @@
  * 파일끼리 주고받는 D4E… 와 브라우저 이름은 여기 적는다. 새 파일을 만들면 그 이름도 더한다 */
 const names = (s) => Object.fromEntries(s.split(' ').map((n) => [n, 'readonly']));
 const OURS = names(
-  'D4EShare D4EHouse D4EUtil D4EFx D4EApp D4EEnc D4EMonPw D4E_MONKO D4EMon D4EData D4EMonFx D4EDex D4EMt D4EPresence D4EMarks D4EStat D4EEncMemo D4EMonMt D4ECrop D4ENotes D4EArma D4EArmaDb D4EArmaCard D4EArmaPack D4EArmaQuick D4EArmaSend D4EFxKo'
+  'D4EShare D4EHouse D4EUtil D4EFx D4EApp D4EEnc D4EMonPw D4E_MONKO D4EMon D4EMonSrc D4EData D4EMonFx D4EDex D4EMt D4EPresence D4EMarks D4EStat D4EEncMemo D4EMonMt D4ECrop D4ENotes D4EArma D4EArmaDb D4EArmaCard D4EArmaPack D4EArmaQuick D4EArmaSend D4EFxKo'
 );
 const WEB = names(
   'Blob Buffer ClipboardEvent CompressionStream DOMParser DataTransfer DecompressionStream File FileReader Image ResizeObserver Response TextEncoder URL URLSearchParams __dirname alert atob btoa clearTimeout confirm console crypto document fetch getComputedStyle history indexedDB innerWidth localStorage location module navigator parent process prompt require setInterval setTimeout window'
