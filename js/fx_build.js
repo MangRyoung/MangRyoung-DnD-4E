@@ -37,8 +37,24 @@
       ['save', '내성 굴림 한 번', '내성굴림', 1],
       ['half', '빗나가도 피해 절반', '반감', 0],
       ['etc', '글 효과(지속 끝나면 풀림)', '기타', 1],
-      ['note', '메모(글만 찍기)', '메모', 0]
+      ['note', '메모(글만 찍기)', '메모', 0],
+      /* 12-23 망령 「구문 자동화 추천버튼 제대로 달고」: 조합기가 못 만들던 줄 다섯 — 아군사용 · 피해전환(맵툴로 감) · 얻기 · 무기 · 변형무기(시트에만 쓰는 줄) */
+      ['ally', '이 파워를 아군에게도 쓰기', '아군사용', 0],
+      ['trade', '피해 전환(원기 써서 임시 HP)', '피해전환', 0],
+      ['grant', '요소 얻기(시트에만)', '얻기', 0],
+      ['gear', '주 무기 바꾸기 묻기(시트에만)', '무기', 0],
+      ['morph', '변형무기(시트에만)', '변형무기', 0]
     ],
+    /* 글 칸의 안내: 동작마다 무엇을 적는지 */
+    TEXT_HINT = {
+      grant: '얻을 요소 이름이나 id (파워 · 숙련 · 재주)',
+      gear: '무기 이름(영어 원문)이나 id — 띄어쓰기는 _ 로',
+      morph: '클래스(비우면 Fighter)',
+      give: '상태 이름',
+      etc: '효과 글',
+      note: '찍을 글'
+    },
+    ALLY_ACTS = ['간략', '이동', '자유', '표준'],
     HEAL = [
       ['', '적은 양만큼'],
       ['서지', '원기 1 소모 + 양'],
@@ -120,7 +136,13 @@
       ) +
       part('mv', sel('mvK', F.moves, '이동 종류') + '<input type="number" data-fb="mvN" value="1" min="1" aria-label="칸 수">칸') +
       part('save', '<input type="number" data-fb="saveN" value="0" aria-label="내성 굴림 보정">보정') +
-      part('etc note give', '<input type="text" data-fb="text" placeholder="글 · 상태 이름" aria-label="글">') +
+      part('etc note give grant gear morph', '<input type="text" data-fb="text" placeholder="글 · 상태 이름" aria-label="글">') +
+      part(
+        'ally',
+        sel('allyA', ALLY_ACTS, '아군에게 쓸 때의 행동') +
+          '<input type="text" data-fb="allyR" value="5칸" placeholder="5칸 · 인접" aria-label="거리">'
+      ) +
+      part('trade', sel('tradeTo', ['대상'], '누구의 피해를', ['', '내가 받는 피해'])) +
       '<span class="fxb-p fxb-tail">' +
       sel('to', ['대상', '자신'], '누구에게', ['', '누구에게: 기본']) +
       sel('dur', F.durs, '지속', ['', '지속: 기본']) +
@@ -176,6 +198,21 @@
         },
         note: function () {
           return v('text');
+        },
+        ally: function () {
+          return v('allyA') + ' ' + (v('allyR') || '인접');
+        },
+        trade: function () {
+          return v('tradeTo');
+        },
+        grant: function () {
+          return v('text');
+        },
+        gear: function () {
+          return v('text').replace(/\s+/g, '_');
+        },
+        morph: function () {
+          return v('text');
         }
       }[act[0]],
       when = v('when');
@@ -188,6 +225,7 @@
       out = root.querySelector('.fxb-out'),
       bad = res.errs[0] || (!res.ops.length ? { msg: '고를 것이 남았어요' } : null);
     root.setAttribute('data-act', root.querySelector('[data-fb="act"]').value);
+    root.querySelector('[data-fb="text"]').placeholder = TEXT_HINT[root.getAttribute('data-act')] || '';
     out.textContent = line + (bad ? '  ← ' + bad.msg : '');
     out.classList.toggle('bad', !!bad);
     root.querySelector('[data-fxb-add]').disabled = !!bad;

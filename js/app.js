@@ -4404,6 +4404,7 @@
         '" placeholder="예) 효과: 상태 마크">' +
         esc(allHave) +
         '</textarea>' +
+        fxOpener('*', 'pw') +
         (allPr.errs.length
           ? '<div class="fx-err">' +
             allPr.errs
