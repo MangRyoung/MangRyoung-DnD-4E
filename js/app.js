@@ -11257,6 +11257,12 @@
         return summary(b.ch, b.r);
       },
       mtDataOf: mtDataOf,
+      /* 맵툴 토큰의 기능 이름(sk4e 의 이름) — 조우 기믹 편집 창의 판정 단추 */
+      mtSkillNames: function () {
+        return Object.keys(MT_SKILL).map(function (k) {
+          return MT_SKILL[k][0];
+        });
+      },
       onePage: function () {
         if (db && cur && res) openOnePage(cur, res, ME.name);
       },
