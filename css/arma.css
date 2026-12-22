@@ -79,7 +79,7 @@
   .ar-basic{grid-template-columns:minmax(0,1fr)}.ar-ed-img{flex-direction:row;align-items:flex-end}
 }
 /* 12-19 자동화 추천(js/arma.js suggestAuto) */
-.ar-ed select.pase-tpl{width:auto;max-width:100%;margin-top:4px;font-size:12.5px;color:var(--a-sub)}
+.ar-ed select.pase-tpl{flex:none;width:auto;max-width:100%;margin-top:4px;font-size:12.5px;color:var(--a-sub)}
 .ar-sug{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;padding:8px 10px;border:1px dashed var(--a-acc);border-radius:9px;background:color-mix(in srgb,var(--a-acc) 6%,var(--a-card));font-size:12.5px}
 .ar-sug[hidden]{display:none}.ar-sug b{color:var(--a-acc);margin-right:4px}.ar-sug code{background:var(--a-soft);color:var(--a-ink);padding:1px 7px;border-radius:5px;font-size:12px}.ar-sug .ar-add{margin:0 0 0 auto}
 /* 12-23 파워의 공격 칸: 굴림 없음이면 고르는 칸만, 고정 · 사용자는 쓰는 칸만 */
@@ -87,3 +87,14 @@
 .ar-atk label{display:inline-flex;align-items:center;gap:5px;margin:0}.ar-atk .ar-atk-t{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 10px}
 .ar-ed .ar-atk .ar-atk-t input[type=text]{flex:1 1 90px;width:110px;min-width:0}.ar-atk small{flex:1 1 100%;font-size:12px}
 .ar-atk[data-mode=""] :is(.u,.r,small),.ar-atk[data-mode="fix"] :is(.u,.us),.ar-atk[data-mode="user"] .f{display:none}
+
+/* 12-23: 공격 칸의 여럿 고르는 단추(능력 · 피해 속성) · 구문 조합기(js/fx_build.js) */
+.ar-chips,.fxb-p{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.ar-chips>i{font-style:normal;margin-right:2px}
+.ar-ed :is(.ar-chips,.fxb-p) label{display:inline-flex;align-items:center;gap:3px;margin:0;padding:2px 8px;border:1px solid var(--a-line);border-radius:999px;font-size:12.5px;cursor:pointer;background:var(--a-card)}
+.ar-ed :is(.ar-chips,.fxb-p) label:has(:checked){border-color:var(--a-acc);color:var(--a-acc);font-weight:600}.ar-ed :is(.ar-chips,.fxb-p) label input{width:auto;margin:0}
+.fxb{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:6px;padding:8px 10px;border:1px dashed var(--a-line);border-radius:9px;font-size:13px;color:var(--a-sub)}.fxb>b{color:var(--a-ink)}
+.ar-ed .fxb select{width:auto;max-width:100%}.ar-ed .fxb input[type=number]{width:64px}.ar-ed .fxb input[type=text]{width:150px;flex:1 1 120px}
+.fxb button[data-fxb-tok]{border:1px solid var(--a-line);background:var(--a-card);color:var(--a-ink);border-radius:999px;padding:2px 8px;font:inherit;font-size:12px;cursor:pointer}
+.fxb .fxb-p[data-for]{display:none}.fxb[data-act="st"] .fxb-p[data-for~="st"],.fxb[data-act="og"] .fxb-p[data-for~="og"],.fxb[data-act="mod"] .fxb-p[data-for~="mod"],.fxb[data-act="thp"] .fxb-p[data-for~="thp"],.fxb[data-act="heal"] .fxb-p[data-for~="heal"],.fxb[data-act="mv"] .fxb-p[data-for~="mv"],.fxb[data-act="save"] .fxb-p[data-for~="save"],.fxb[data-act="etc"] .fxb-p[data-for~="etc"],.fxb[data-act="note"] .fxb-p[data-for~="note"]{display:inline-flex}
+.fxb .fxb-out{flex:1 1 100%;background:var(--a-soft);color:var(--a-ink);padding:4px 8px;border-radius:6px;font-size:12.5px;white-space:pre-wrap}.fxb .fxb-out.bad{color:var(--a-sub)}
+.fxb .ar-add{margin:0}.fxb .ar-add:disabled{opacity:.45;cursor:default}

@@ -6,7 +6,8 @@ const PW = 'Power (Encounter): Standard Action. ';
 const house = {
   ID_HOUSE_ARMA_F: arma('ID_HOUSE_ARMA_F', '센트리건', PW + '포탑이 쏩니다.\n공격: 고정 +12 vs AC · 거리 원거리 10 · 피해 2d6+4 화염 · 빗나가면 절반', [], { pw: '상태 감속 대상 내성', pas: '' }),
   ID_HOUSE_ARMA_U: arma('ID_HOUSE_ARMA_U', '빌린 칼날', PW + '\n공격: 사용자 +1 vs 반사 · 거리 근접 1 · 피해 2W+3+능력', [HIT]),
-  ID_HOUSE_ARMA_B: arma('ID_HOUSE_ARMA_B', '가방 총', PW + '\n공격: 사용자 무기 근력 vs AC · 피해 5\nPower (Daily): Minor Action. 회복합니다.', [HIT], { pw: '명중: 상태 멍함 대상 내성\n회복 5 자신', pas: '' }),
+  ID_HOUSE_ARMA_B: arma('ID_HOUSE_ARMA_B', '가방 총', PW + '\n공격: 사용자 무기 민첩/근력 vs AC · 피해 5\nPower (Daily): Minor Action. 회복합니다.', [HIT], { pw: '명중: 상태 멍함 대상 내성\n회복 5 자신', pas: '' }),
+  ID_HOUSE_ARMA_G: arma('ID_HOUSE_ARMA_G', '화염 포탑', PW + '불을 뿜습니다.\n공격: 고정 +8 vs 반사 · 피해 1d10 화염 · 버프 적용'),
   ID_HOUSE_ARMA_O: arma('ID_HOUSE_ARMA_O', '옛 신발', 'Power (Encounter): Minor Action. 3칸 순보합니다.')
 };
 (async () => {
@@ -17,7 +18,7 @@ const house = {
   const base = p.url();
   await p.waitForFunction(() => D4EApp.db && D4EApp.db(), null, { timeout: 60000 });
   const sword = await p.evaluate(() => Object.values(D4EApp.db().byId).find((e) => e.t === 'Weapon' && e.n === 'Longsword').id);
-  const eq = { main: sword, arma: ['ID_HOUSE_ARMA_F', 'ID_HOUSE_ARMA_U'], armaBag: ['ID_HOUSE_ARMA_B', 'ID_HOUSE_ARMA_O'] };
+  const eq = { main: sword, arma: ['ID_HOUSE_ARMA_F', 'ID_HOUSE_ARMA_U'], armaBag: ['ID_HOUSE_ARMA_B', 'ID_HOUSE_ARMA_G', 'ID_HOUSE_ARMA_O'] };
   const doc = { name: '공격 시험', level: 6, owner: '시험', ownerHash: '', team: '', priv: false, choices: {}, abilities: { Strength: 18, Constitution: 14, Dexterity: 14, Intelligence: 10, Wisdom: 12, Charisma: 10 }, sum: {}, set: 'set_bidan', eq, equip: [sword].concat(eq.arma) };
   await p.context().addInitScript((d) => {
     window.__FAKE_DB = window.__FAKE_DB || d;
@@ -44,7 +45,7 @@ const house = {
   const vis = async () => out.vis.push(await p.$$eval(row + '.ar-atk [data-k]', (x) => x.filter((e) => e.offsetParent).map((e) => e.dataset.k).join()));
   await vis();
   await p.selectOption(row + '[data-k="aMode"]', 'user'); await vis();
-  await p.selectOption(row + '[data-k="aAbil"]', '민첩');
+  await p.check(row + '[data-k="aAb"][value="민첩"]');
   await p.fill(row + '[data-k="aDmg"]', '2W+능력');
   await p.locator(row).scrollIntoViewIfNeeded();
   await p.screenshot({ path: 'shots/' + tag + 'arma_atk_user.png' });
@@ -54,8 +55,42 @@ const house = {
   await p.click('#armaEd [data-ar-save]');
   await p.waitForFunction(() => /못 써요/.test(document.querySelector('#armaEd #arMsg').textContent));
   out.err = await p.textContent('#armaEd #arMsg');
-  await p.fill(row + '[data-k="aDmg"]', '1d8+2 냉기');
+  await p.fill(row + '[data-k="aDmg"]', '1d8+2');
+  await p.check(row + '[data-k="aTy"][value="냉기"]');
+  await p.check(row + '[data-k="aTy"][value="화염"]');
   await p.fill(row + '[data-k="aRng"]', '원거리 10');
+  await p.check(row + '[data-k="aBuf"]');
+  /* 구문 조합기: 단추로 고른 줄이 구문 칸에 들어가는지 */
+  const fb = '#armaEd .fxb[data-fxb="arFxPw"] ', fp = '#armaEd .fxb[data-fxb="arFxPas"] ';
+  await p.locator(fb).scrollIntoViewIfNeeded();
+  await p.selectOption(fb + '[data-fb="when"]', '명중');
+  await p.check(fb + '[data-fb="st"][value="멍함"]');
+  await p.check(fb + '[data-fb="st"][value="감속"]');
+  await p.selectOption(fb + '[data-fb="to"]', '대상');
+  await p.selectOption(fb + '[data-fb="dur"]', '내성');
+  await p.screenshot({ path: 'shots/' + tag + 'arma_fxb.png' });
+  await p.click(fb + '[data-fxb-add]');
+  await p.selectOption(fb + '[data-fb="when"]', '빗나감');
+  await p.selectOption(fb + '[data-fb="act"]', 'half');
+  await p.click(fb + '[data-fxb-add]');
+  await p.selectOption(fb + '[data-fb="when"]', '');
+  await p.selectOption(fb + '[data-fb="act"]', 'heal');
+  out.fxbBad = await p.isDisabled(fb + '[data-fxb-add]');
+  await p.selectOption(fb + '[data-fb="healK"]', '서지');
+  await p.click(fb + '[data-fxb-tok="1d6"]');
+  await p.click(fb + '[data-fxb-tok="레벨"]');
+  await p.selectOption(fb + '[data-fb="to"]', '자신');
+  await p.selectOption(fb + '[data-fb="dur"]', '');
+  await p.click(fb + '[data-fxb-add]');
+  await p.selectOption(fp + '[data-fb="when"]', '상시');
+  await p.selectOption(fp + '[data-fb="act"]', 'mod');
+  await p.selectOption(fp + '[data-fb="modK"]', '피해');
+  await p.fill(fp + '[data-fb="modN"]', '3');
+  await p.selectOption(fp + '[data-fb="cnd"]', '전투우위');
+  await p.click(fp + '[data-fxb-add]');
+  const fxv = await p.evaluate(() => [document.querySelector('#armaEd #arFxPw').value, document.querySelector('#armaEd #arFxPas').value]);
+  out.fxb = [fxv[0].split('\n')[0], fxv[1], fxv[0].split('\n')[1], fxv[0].split('\n')[2]].join('|');
+  out.fxbFit = await p.evaluate(() => [...document.querySelectorAll('#armaEd .fxb *')].filter((e) => e.offsetParent).every((e) => e.getBoundingClientRect().right <= document.querySelector('#armaEd .ar-ed-main').getBoundingClientRect().right + 1));
   await p.locator(row).scrollIntoViewIfNeeded();
   await p.screenshot({ path: 'shots/' + tag + 'arma_atk_fix.png' });
   out.fit = await p.evaluate(() => [...document.querySelectorAll('#armaEd .ar-atk [data-k]')].filter((e) => e.offsetParent).every((e) => e.getBoundingClientRect().right <= document.querySelector('#armaEd .ar-ed-main').getBoundingClientRect().right));
@@ -65,13 +100,15 @@ const house = {
     const e = Object.values(window.__FAKE_DB.dnd4e_house).find((d) => d.el.n === '새 포탑').el;
     return [e.sp['Power'], D4EArma.powerRows(e.sp['Power'])[0].atk.hit];
   });
+  const ty = await p.evaluate(() => { const a = D4EArmaAtk.split('x\n공격: 고정 +5 vs AC · 피해 2d6 화염 냉기').atk; return [D4EArmaAtk.typesKo(a), D4EArmaAtk.toSp(a)['Keywords'], D4EArmaAtk.split('x\n공격: 고정 +5 vs AC · 피해 2d6 불').err]; });
+  out.kw = ty[0] + '|' + ty[1]; out.tyErr = ty[2];
   out.quick = await p.evaluate(() => D4EArmaQuick.read('포 (공격성)\n조우 표준: 쏜다.\n공격: 사용자 도구 지능 +2 vs 의지 · 피해 1d10')[0].sp['Power']);
   out.ok =
     out.pw[0].slice(0, 8).join() === '센트리건,AC,fix,12,2,d6,4,1' &&
-    out.pw.length === 5 && out.pw.find((x) => x[0] === '옛 신발')[1] === '' &&
+    out.pw.length === 6 && out.pw.find((x) => x[0] === '화염 포탑').slice(1, 4).join() === 'Ref,fixb,8' && out.pw.find((x) => x[0] === '옛 신발')[1] === '' &&
     mt.pw.find((x) => x.n === '빌린 칼날').am - mt.pw.find((x) => x.n === '가방 총 (1)').am === 1 &&
-    out.vis.join('|') === 'aMode|aMode,aTool,aAbil,aHit,aVs,aRng,aTgt,aDmg,aHalf|aMode,aHit,aVs,aRng,aTgt,aDmg,aHalf' &&
-    out.saved[1] === 9 && out.fit && /공격: 사용자 도구 지능 \+2 vs 의지/.test(out.quick);
+    out.vis.join('|') === 'aMode|' + 'aMode,aTool,' + 'aAb,'.repeat(6) + 'aHit,aVs,aRng,aTgt,aDmg,' + 'aTy,'.repeat(10) + 'aHalf|aMode,aHit,aVs,aRng,aTgt,aDmg,' + 'aTy,'.repeat(10) + 'aHalf,aBuf' &&
+    out.saved[1] === 9 && /피해 1d8\+2 화염,냉기 · 버프 적용$/.test(out.saved[0]) && out.fxb === '명중: 상태 멍함,감속 대상 내성|상시: 보정 피해+3 전투우위|빗나감: 반감|회복 서지+1d6+레벨 자신' && out.kw === '화염, 냉기|Fire, Cold' && out.fit && out.fxbFit && out.fxbBad && /못 읽었어요/.test(out.tyErr) && /공격: 사용자 도구 지능 \+2 vs 의지/.test(out.quick);
   console.log(JSON.stringify(out, null, 1));
   console.log('errors', t.errors);
   await t.close();

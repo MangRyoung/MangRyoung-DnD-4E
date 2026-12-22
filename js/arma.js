@@ -558,24 +558,36 @@
 
   /* ---------- 자동화 구문 ---------- */
   function autoFields(el) {
-    var a = el.auto || {},
-      s = suggestAuto(el);
+    var a = el.auto || {};
     return (
-      '<details class="ar-grp"' +
-      (a.pw || a.pas || s.pw.length || s.pas.length ? ' open' : '') +
-      '><summary><h4>자동화 구문<small>맵툴 · 노트 전투가 실행해요 — 비워 두면 글만</small></h4></summary>' +
+      '<details class="ar-grp" open><summary><h4>자동화 구문<small>맵툴 · 노트 전투가 실행해요 — 비워 두면 글만</small></h4></summary>' +
       '<div class="ar-sug" id="arSug" hidden></div>' +
       field(
         '자동화 구문 — 파워 단추',
-        area('arFxPw', a.pw, '예) 회복 서지+1d6 자신 · 상태 멍함 대상 내다음턴끝') + tplPicker('arFxPw', [0, 1]),
+        area('arFxPw', a.pw, '예) 회복 서지+1d6 자신 · 상태 멍함 대상 내다음턴끝') + tplPicker('arFxPw', [0, 1]) + fxBuildHtml('arFxPw', 'pw'),
         '파워를 쓸 때 맵툴이 실행해요. 공격 파워면 앞에 아무 말 없는 줄은 명중했을 때 걸려요'
       ) +
       field(
         '자동화 구문 — 패시브',
-        area('arFxPas', a.pas, '예) 상시: 보정 피해+4 대상혈흔 · 발동 단추: 임시HP 레벨 자신') + tplPicker('arFxPas', [0, 1, 2, 3]),
+        area('arFxPas', a.pas, '예) 상시: 보정 피해+4 대상혈흔 · 발동 단추: 임시HP 레벨 자신') +
+          tplPicker('arFxPas', [0, 1, 2, 3]) +
+          fxBuildHtml('arFxPas', 'pas'),
         '「상시:」 는 조건이 맞을 때 굴림에 더해지고, 그냥 적으면 패시브 탭에 발동 단추가 생겨요'
       ) +
       '</details>'
+    );
+  }
+  /* 12-23 망령 「단추로 조합해서 입력할 수 있는 도우미」: 구문 조합기(js/fx_build.js)를 구문 칸 아래에 붙이고, 누름 · 고름을 넘긴다(조합기 것이면 true).
+     12-23 부터 「자동화 구문」 묶음은 늘 펴 둔다 — 접혀 있어 있는 줄 몰랐다 */
+  function fxBuildHtml(id, kind) {
+    return window.D4EFxBuild ? D4EFxBuild.html(id, kind) : '';
+  }
+  function fxBuild(ev, box) {
+    return (
+      !!window.D4EFxBuild &&
+      D4EFxBuild.onEvent(ev, function (id) {
+        return find(box, id);
+      })
     );
   }
   /* 12-21: 「+ 자주 쓰는 줄 넣기」 — 패시브 고치기와 같은 목록(js/fx_ko.js). 고르면 그 줄이 칸 끝에 붙는다 */
@@ -961,7 +973,8 @@
   }
   function onClick(ev, box, el, opts) {
     var t = ev.target;
-    if (t === box || t.hasAttribute('data-ar-x')) closeAsk(box, el, opts);
+    if (fxBuild(ev, box)) preview(box, el);
+    else if (t === box || t.hasAttribute('data-ar-x')) closeAsk(box, el, opts);
     else if (t.hasAttribute('data-ar-del')) t.parentNode.remove();
     else if (t.hasAttribute('data-ar-up')) rowUp(t.parentNode);
     else if (t.hasAttribute('data-ar-add')) addRow(box, t.getAttribute('data-ar-add'), t);
@@ -990,10 +1003,12 @@
     box.onclick = function (ev) {
       onClick(ev, box, el, opts);
     };
-    box.oninput = function () {
+    box.oninput = function (ev) {
+      fxBuild(ev, box);
       preview(box, el);
     };
     box.onchange = function (ev) {
+      if (fxBuild(ev, box)) return;
       if (ev.target.matches('[data-k="aMode"]')) D4EArmaAtk.modeShow(ev.target);
       else if (ev.target.hasAttribute('data-ar-tpl')) tplPick(box, ev.target);
       else return;
@@ -1001,6 +1016,7 @@
     };
     keyWire(box, el, opts);
     wireImg(box, el);
+    if (window.D4EFxBuild) D4EFxBuild.init(box);
     preview(box, el);
     box._start = JSON.stringify(collect(box, el));
   }
