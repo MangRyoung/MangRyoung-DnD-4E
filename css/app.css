@@ -739,7 +739,7 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .encmenu>summary::-webkit-details-marker{display:none}.encmenu>summary.ghost{background:none;color:var(--sub);border:1px solid var(--line);padding:4px 12px;font-weight:700}
 .encmenu[open]>summary{box-shadow:0 0 0 2px var(--acc2)}
 .encmenu-p{position:absolute;right:0;top:calc(100% + 5px);z-index:30;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:230px}
-.encmenu-p button{text-align:left;width:100%;white-space:nowrap}.encmenu-p small{opacity:.7;font-weight:400;margin-left:4px}.encmenu-p button.danger{color:var(--enc);border-color:color-mix(in srgb,var(--enc) 40%,var(--line))}
+.encmenu-p button{text-align:left;width:100%;white-space:nowrap}.encmenu-p small{opacity:.7;font-weight:400;margin-left:4px;pointer-events:none}.encmenu-p button.danger{color:var(--enc);border-color:color-mix(in srgb,var(--enc) 40%,var(--line))}
 .encmenu-f{border-top:1px solid var(--line);padding-top:7px}.encmenu-f .mtfmt{white-space:normal}.encmenu-f select{max-width:100%}
 #encSel{margin-top:10px}#encSel:empty{display:none}
 .enctabs{display:flex;gap:4px;flex-wrap:wrap;position:relative;z-index:1;margin-bottom:-1px}
