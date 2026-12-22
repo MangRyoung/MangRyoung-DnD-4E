@@ -639,9 +639,9 @@
         $('dataExportMsg').textContent = e.message;
       }
     };
-    /* 조우의 일행 배치용(2026-11-24): 팀 시트 목록과, 시트 하나의 맵툴 자료 */
-    var teamPcs = async function () {
-      var tv = localStorage.getItem('d4e_team') || '',
+    /* 조우의 일행 배치용(2026-11-24): 팀 시트 목록(팀을 안 주면 고른 팀)과, 시트 하나의 맵툴 자료 */
+    var teamPcs = async function (team) {
+      var tv = team || localStorage.getItem('d4e_team') || '',
         rows = await D4EShare.list(undefined, '', ['name', 'abilities', 'team', 'tok', 'port']);
       return rows
         .filter(function (r) {
@@ -679,7 +679,8 @@
           st: d.st || [],
           pg: d.pg || {},
           bio: d.bio || {},
-          set: d.set || ''
+          set: d.set || '',
+          team: d.team || ''
         },
         r = E.build(db, ch);
       ch.eq = d.eq || {};

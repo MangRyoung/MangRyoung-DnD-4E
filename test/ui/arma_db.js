@@ -14,7 +14,7 @@ const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르�
     ID_HOUSE_ARMA_T4: arma('ID_HOUSE_ARMA_T4', '다른 세팅 반지', { '부위': '장식품' }, 'set_other')
   };
   await p.context().addInitScript((d) => {
-    window.__FAKE_DB = { dnd4e_char: { c_o: d.doc }, dnd4e_house: d.house };
+    window.__FAKE_DB = { dnd4e_char: { c_o: d.doc }, dnd4e_house: d.house, dnd4e_cfg: { team_a: { name: '가 팀', at: 1 }, team_b: { name: '나 팀', at: 1 } } };
   }, { doc, house });
   const said = [];
   p.on('dialog', (d) => {
@@ -52,6 +52,20 @@ const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르�
   await p.waitForFunction(() => document.querySelectorAll('#adbList .adb-row').length === 5, null, { timeout: 10000 });
   out.afterCopy = await names();
   out.sel = await p.$eval('#adbList .adb-row.on b', (b) => b.textContent);
+  /* 12-22 맵툴 가방에 실을 아르마: 팀별 설정 — 가 팀만 「고른 것만」, 나 팀은 기본(전체) 그대로 · 팀 이름을 바꿔도 설정이 남는다 */
+  await p.selectOption('#adbTeam', 'team_a');
+  await p.selectOption('#adbPack', 'pick');
+  await p.waitForSelector('#adbList [data-adb-pack]');
+  await p.click('#adbList [data-adb-pack="ID_HOUSE_ARMA_T2"]');
+  await p.waitForFunction(() => D4EArmaPack.ruleOf('team_a').ids.length === 1, null, { timeout: 10000 });
+  await p.screenshot({ path: 'shots/' + tag + 'arma_pack.png' });
+  out.pack = await p.evaluate(async () => {
+    await D4EHouse.saveTeam('team_a', { name: '가 팀 새 이름' });
+    const all = D4EHouse.all().map((d) => d.el);
+    return ['team_a', 'team_b', ''].map((t) => D4EArmaPack.filter(t, all).length).concat([(await D4EShare.get('team_a', D4EHouse.CFG)).data]);
+  });
+  await p.selectOption('#adbTeam', 'team_b');
+  out.packB = [await p.inputValue('#adbPack'), await p.$$eval('#adbList [data-adb-pack]', (x) => x.length)];
   /* 고르고 지우기 */
   await p.click('#adbView [data-adb="del"]');
   await p.waitForFunction(() => document.querySelectorAll('#adbList .adb-row').length === 4, null, { timeout: 10000 });

@@ -97,6 +97,12 @@ async function makeDoc(p) {
     by('ID_HOUSE_ARMA_M6').mk && by('ID_HOUSE_ARMA_M6').mk[0].l === '사리풀 영약' &&
     out.im.join() === '/img/arma/mt/arena_01.jpg,,/img/arma/mt/arena_06.jpg';
   out.ok = ok;
+  /* 12-22 「시트 글 복사」(새 캠페인 꼴): base64 를 풀면 토큰 파일과 같은 속성 · 단추가 나온다. 시트 가방이 비어도 DB 의 아르마가 실린다 */
+  out.paste = await p.evaluate(() => {
+    const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(D4EMt.pasteText()), (c) => c.charCodeAt(0))));
+    const e = j.list[0];
+    return [j.v, j.list.length, e.name, JSON.parse(e.props.ar4e).list.length, JSON.parse(e.props.pw4e).length, e.macros.filter((m) => m.label === '시트 불러오기').length, e.macros.length];
+  });
   /* 맵툴 확인용 토큰 파일 — 내보내기 창에서 받는다 */
   if (process.env.ARMA_RPTOK) {
     await p.click('#chMt');

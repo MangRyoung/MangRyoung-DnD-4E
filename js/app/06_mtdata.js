@@ -453,6 +453,7 @@
     P.tr4e = JSON.stringify(trAll);
     return {
       name: ch.name || '이름 없음',
+      team: ch.team || '',
       port: ch.port || '',
       tok: ch.tok || '',
       face: ch.face || '',

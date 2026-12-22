@@ -633,9 +633,23 @@
   /* 12-19 망령 「맵툴에 적용 되는지도 체크하고 맵툴 기능도」: 토큰의 ar4e — 맵툴(Lib:4E ar_do)이 끼고 뺄 때 읽는 규칙 · 수치.
      {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, im 맵툴 그림 주소, pk 고르는 것, pi 고른 번호, on}], bag 가방 것의 파워 · 보정}
      파워 · 패시브 단추 번호는 mt.js newPack 이 붙인다 */
+  /* 12-22 망령 「가방은 제작기에 추가해 둔 것으로 연동」: 맵툴 토큰의 가방에는 시트 가방(eq.armaBag)에 더해, 이 세팅의 아르마 DB 에서 팀(캠페인)별 설정(js/arma_pack.js — 기본은 전체)이 고른 것을 싣는다
+     — 제작기에 아르마를 추가하고 토큰을 다시 뽑으면(또는 「시트 불러오기」) 맵툴 아르마 창에서 바로 끼울 수 있다. 시트 가방 것이 앞에 온다 */
+  function armaMtBag(ch) {
+    var worn = (ch.eq || {}).arma || [],
+      bag = armaBag(ch),
+      have = bag.map(function (e) {
+        return e.id;
+      });
+    return bag.concat(
+      D4EArmaPack.filter(ch.team, armaAll()).filter(function (e) {
+        return worn.indexOf(e.id) < 0 && have.indexOf(e.id) < 0;
+      })
+    );
+  }
   function armaMtOf(ch) {
     var worn = armaWorn(ch),
-      bag = armaBag(ch);
+      bag = armaMtBag(ch);
     if (!worn.length && !bag.length) return undefined;
     var list = worn
       .map(function (e) {

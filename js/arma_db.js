@@ -191,6 +191,7 @@
       '" data-adb-id="' +
       esc(d.id) +
       '">' +
+      (gm() ? D4EArmaPack.boxHtml(d.id) : '') +
       pic(e, 'adb-ic') +
       '<div class="adb-rt"><b>' +
       esc(e.n) +
@@ -231,6 +232,7 @@
     var L = shown();
     $('adbCount').textContent =
       L.length + '개' + (L.length !== rows().length ? ' (전체 ' + rows().length + ')' : '') + (gm() ? ' · 두 번 누르면 고치기' : '');
+    $('adbPackBar').innerHTML = gm() ? D4EArmaPack.barHtml() : '';
     $('adbParts').innerHTML = partsHtml();
     $('adbList').innerHTML = L.length
       ? L.map(rowHtml).join('')
@@ -305,12 +307,27 @@
     render();
   }
 
+  /* 맵툴 가방 설정을 저장하고 다시 그린다 */
+  function packSave(job) {
+    job.then(renderList, function (err) {
+      alert('저장하지 못했어요: ' + err.message);
+      renderList();
+    });
+  }
+  function packShown(on) {
+    var ids = shown().map(function (d) {
+      return d.id;
+    });
+    packSave(D4EArmaPack.toggle(ids, on));
+  }
+
   /* ---------- 누르기 ---------- */
   function act(k) {
     var d = byId(V.sel),
       set = V.set && V.set !== '_common' ? V.set : '';
     if (k === 'new') D4EArma.edit(null, set, { common: V.set === '_common', saved: afterSave });
     else if (k === 'seed') D4EArma.importSeed(set || undefined);
+    else if (k === 'packAll' || k === 'packNone') packShown(k === 'packAll');
     else if (k === 'export') exportFile();
     else if (k === 'import') $('adbFile').click();
     else if (d && k === 'edit') editOf(d, false);
@@ -346,6 +363,7 @@
       var b = ev.target.closest('[data-adb]'),
         pt = ev.target.closest('[data-adb-part]'),
         r = ev.target.closest('[data-adb-id]');
+      if (ev.target.closest('[data-adb-pack]')) return;
       if (b) act(b.getAttribute('data-adb'));
       else if (pt) {
         V.part = pt.getAttribute('data-adb-part');
@@ -367,7 +385,12 @@
       if (k) {
         V[k] = t.value;
         renderList();
-      } else if (t.id === 'adbFile' && t.files[0]) {
+      } else if (t.id === 'adbTeam') {
+        D4EArmaPack.setTeam(t.value);
+        renderList();
+      } else if (t.id === 'adbPack') packSave(D4EArmaPack.setMode(t.value));
+      else if (t.hasAttribute('data-adb-pack')) packSave(D4EArmaPack.toggle([t.getAttribute('data-adb-pack')], t.checked));
+      else if (t.id === 'adbFile' && t.files[0]) {
         importFile(t.files[0]).catch(function (err) {
           alert('넣지 못했어요: ' + err.message);
         });

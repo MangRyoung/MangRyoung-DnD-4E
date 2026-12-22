@@ -384,6 +384,16 @@
           tip: b[4]
         });
       });
+    /* 12-22 망령 「PC들 쪽에도 매크로 넣어서 적용하기 쉽게」: 제작기 「시트 글 복사」 글을 이 토큰에 덮어쓰는 단추 (Lib:4E sheet_load) */
+    macros.push({
+      label: '시트 불러오기',
+      group: '0. 행동판',
+      color: 'white',
+      font: 'black',
+      sort: '',
+      command: '[h, macro("sheet_load@Lib:4E"): currentToken()]',
+      tip: '제작기 「맵툴로 내보내기 → 시트 글 복사」 로 복사한 글을 붙여 넣으면 수치 · 파워 · 아르마 · 단추가 새 시트대로 바뀌어요 (HP · 쓴 파워는 그대로)'
+    });
     macros.push({
       label: '전투 현황판',
       group: '0. 행동판',
@@ -841,9 +851,35 @@
     downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), (d.name || 'token') + '.rptok');
     return d;
   }
-  /* 붙여 넣기용 글: 맵툴의 decode() 로 풀 수 있게 주소 인코딩 */
+  /* 12-22 망령 「시트 불러오기를 캠페인 파일에도 · PC 토큰에도」 「UI와 구조 기능을 개선」: 새 캠페인 꼴의 붙여 넣기 글.
+     시트마다 토큰 속성과 단추 목록(newPack)을 통째로 담고, 여러 장이면 팀 전원이 한 번에 바뀐다. base64(UTF-8).
+     Lib:4E sheet_load 가 풀어 토큰에 덮어쓴다(그림은 안 실림 — 그림을 바꿨으면 토큰 파일로) */
+  function newPasteText(ds) {
+    var list = ds.map(function (d) {
+        var pack = newPack(d);
+        return { name: d.name, props: pack.props, macros: pack.macros };
+      }),
+      bytes = new TextEncoder().encode(JSON.stringify({ v: 2, list: list })),
+      bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  /* 팀에 올라온 시트 전부의 글. mtDataOf 가 룰 데이터를 시트의 세팅으로 바꿔 가며 읽으므로 한 장씩 차례로 */
+  async function teamPasteText(team) {
+    var pcs = await A().teamPcs(team),
+      ds = [];
+    for (var i = 0; i < pcs.length; i++) ds.push(await A().mtDataOf(pcs[i].id));
+    return {
+      text: newPasteText(ds),
+      names: ds.map(function (d) {
+        return d.name;
+      })
+    };
+  }
+  /* 붙여 넣기용 글: 맵툴의 decode() 로 풀 수 있게 주소 인코딩 (예전 꼴) */
   function pasteText() {
     var d = A().mtData();
+    if (fmt() === 'new') return newPasteText([d]);
     return encodeURIComponent(
       JSON.stringify({
         v: 1,
@@ -871,6 +907,7 @@
   }
 
   /* 캠페인에 한 번 넣어 두는 매크로 (캠페인 매크로나 GM 매크로로) */
+  var LOADER_NEW = '[h, macro("sheet_load@Lib:4E"): ""]';
   var LOADER = [
     '[h: assert(listCount(getSelected()) == 1, "토큰을 하나만 고르고 눌러 주세요.", 0)]',
     '[h: switchToken(getSelected())]',
@@ -1060,7 +1097,13 @@
         ? ' <button data-mt="keeper" class="ghost" title="맵툴 1.18 은 컷신 그림을 토큰 파일에서 읽지 않아요. 이 토큰을 GM 층(아무 맵)에 한 번 놓아 두면 캠페인 파일에 같이 저장돼요">컷신 보관 토큰 받기</button>'
         : '') +
       '</div>' +
-      '<div><b>나) 있는 토큰에 덮어쓰기</b><p class="hint">캠페인에 「시트 불러오기」 매크로를 한 번 넣어 두고, 토큰을 고른 뒤 그 매크로에 글을 붙여 넣어요. 수치와 능력 버튼만 바뀌어요.</p><button data-mt="copy">시트 글 복사</button> <button data-mt="loader">불러오기 매크로 복사</button></div></div>' +
+      '<div><b>나) 있는 토큰에 덮어쓰기</b><p class="hint">' +
+      (fmt() === 'new'
+        ? '「시트 글 복사」를 누르고, 맵툴에서 토큰 단추나 캠페인 패널의 「시트 불러오기」 창에 붙여 넣어요. 바뀌는 것을 먼저 보여 주고, 적용한 뒤에도 되돌릴 수 있어요. 「팀 전원 글 복사」는 팀에 올라온 시트 모두를 한 번에 바꿔요. 단추가 없는 옛 캠페인이면 「불러오기 매크로 복사」로 한 번 넣어 두세요.'
+        : '캠페인에 「시트 불러오기」 매크로를 한 번 넣어 두고, 토큰을 고른 뒤 그 매크로에 글을 붙여 넣어요. 수치와 능력 버튼만 바뀌어요.') +
+      '</p><button data-mt="copy">시트 글 복사</button> ' +
+      (fmt() === 'new' && d.team ? '<button data-mt="copyteam">팀 전원 글 복사</button> ' : '') +
+      '<button data-mt="loader">불러오기 매크로 복사</button></div></div>' +
       '<details><summary>수치 미리 보기</summary><div class="mtprev">' +
       Object.keys(d.props)
         .map(function (k) {
@@ -1149,10 +1192,22 @@
             msg('만들지 못했어요: ' + er.message);
           }
         );
-      } else if ((k === 'copy' || k === 'loader') && fmt() === 'new')
-        msg('「Test : 망령 뉴 캠페인」 꼴은 토큰 파일로만 내보낼 수 있어요. (있는 토큰에 덮어쓰기는 기존 캠페인 꼴에서만)');
-      else if (k === 'copy') copy(pasteText(), '시트 글을 복사했어요. 맵툴에서 토큰을 고르고 「시트 불러오기」에 붙여 넣으세요.');
-      else if (k === 'loader') copy(LOADER, '매크로를 복사했어요. 캠페인 매크로 창에서 새 매크로를 만들고 붙여 넣으세요(이름은 「시트 불러오기」).');
+      } else if (k === 'copy') copy(pasteText(), '시트 글을 복사했어요. 맵툴에서 토큰을 고르고 「시트 불러오기」에 붙여 넣으세요.');
+      else if (k === 'copyteam') {
+        msg('팀 시트를 읽는 중…');
+        teamPasteText(d.team).then(
+          function (r) {
+            copy(r.text, r.names.length + '명(' + r.names.join(' · ') + ')의 글을 복사했어요. 토큰이 있는 맵에서 「시트 불러오기」에 붙여 넣으세요.');
+          },
+          function (er) {
+            msg('팀 시트를 읽지 못했어요: ' + er.message);
+          }
+        );
+      } else if (k === 'loader')
+        copy(
+          fmt() === 'new' ? LOADER_NEW : LOADER,
+          '매크로를 복사했어요. 캠페인 매크로 창에서 새 매크로를 만들고 붙여 넣으세요(이름은 「시트 불러오기」).'
+        );
     };
   }
   window.D4EMt = {
@@ -1172,6 +1227,7 @@
     skillMacro: skillMacro,
     tokenXml: tokenXml,
     pasteText: pasteText,
+    teamPasteText: teamPasteText,
     loader: LOADER
   };
   document.addEventListener('DOMContentLoaded', function () {

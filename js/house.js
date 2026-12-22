@@ -163,6 +163,15 @@
     return Object.keys(docs).length;
   }
 
+  /* 팀 문서에 칸을 더하거나 고친다 — 다른 칸(이름 · armaPack …)은 DB 의 지금 값을 지킨다. 새 팀이면 만든다 */
+  async function saveTeam(id, patch) {
+    var row = await window.D4EShare.get(id, CFG),
+      data = Object.assign({}, (row && row.data) || teams[id] || {}, patch, { at: Date.now() });
+    await window.D4EShare.put(id, data, CFG);
+    teams[id] = data;
+    return data;
+  }
+
   /* ---------- 목록 ---------- */
   function renderList() {
     var box = $('hList'),
@@ -1114,6 +1123,7 @@
     teams: function () {
       return teams;
     },
+    saveTeam: saveTeam,
     glossary: function () {
       return glossary;
     },

@@ -23,8 +23,7 @@
     if (!name || !name.trim()) return;
     id = id || 'team_' + Date.now().toString(36);
     try {
-      await D4EShare.put(id, { name: name.trim(), at: Date.now() }, D4EHouse.CFG);
-      T[id] = { name: name.trim() };
+      await D4EHouse.saveTeam(id, { name: name.trim() });
       teamView = id;
       localStorage.setItem('d4e_team', id);
       renderTeam();
