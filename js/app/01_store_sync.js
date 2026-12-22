@@ -448,6 +448,9 @@
     });
     return n;
   }
+  /* 12-22 망령 「목표는 무료로 운용하기 · 기능적 하자가 심각해지면 안 돼」(Supabase 전송량): 저절로 저장할 때마다 합칠 것을 보려고 DB 의 시트를 그림째(한 장 80 ~ 290KB) 다시 받고 있었다.
+     합치기(mergeRemote)가 읽는 칸만 받는다(6 ~ 9KB). 그림을 되받아야 하는 시트(_img)만 통째로 */
+  var PUSH_LITE = ['at', 'fx', 'hbx'];
   async function pushCur() {
     if (!db || !res || !cur || syncing || !canAuto(cur) || !D4EShare.ready()) return;
     var ch = cur,
@@ -456,7 +459,7 @@
     try {
       syncNote('저장 중…');
       try {
-        var rr = await D4EShare.get(ch.id);
+        var rr = await D4EShare.get(ch.id, undefined, ch._img ? undefined : PUSH_LITE);
         restoreImg(ch, rr && rr.data);
         mg = mergeRemote(ch, rr && rr.data);
       } catch (e0) {}
