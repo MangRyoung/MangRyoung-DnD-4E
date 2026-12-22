@@ -218,7 +218,7 @@
       grow('반지', ['ring1']) +
       grow('반지', ['ring2']) +
       grow('문신', ['tattoo']) +
-      grow('아르마', ['arma']);
+      grow(D4EArmaKind.term('아르마'), ['arma']);
     var gear = (r.worn || [])
         .filter(function (e) {
           return !used[e.id];

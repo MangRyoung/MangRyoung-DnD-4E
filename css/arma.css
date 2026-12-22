@@ -99,3 +99,4 @@
 .fxb .fxb-out{flex:1 1 100%;background:var(--a-soft);color:var(--a-ink);padding:4px 8px;border-radius:6px;font-size:12.5px;white-space:pre-wrap}.fxb .fxb-out.bad{color:var(--a-sub)}
 .fxb .ar-add{margin:0}.fxb .ar-add:disabled{opacity:.45;cursor:default}
 .fxb.fxb{flex:1 1 100%}.fxb.fxb select,.fxb.fxb input{font-size:13px;padding:3px 6px;border-radius:8px}.fxb-open{border:1px dashed var(--line,#d9d2c3);background:none;color:var(--acc,#8a2b22);border-radius:8px;padding:3px 10px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.ak-name{display:block;margin:4px 0 10px;font-size:13px}.ak-name input{width:130px;margin:0 6px}

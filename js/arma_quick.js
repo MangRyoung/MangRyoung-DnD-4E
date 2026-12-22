@@ -211,11 +211,13 @@
   }
   function shell(set) {
     return (
-      '<div class="mtin aq"><button class="mtx" data-aq="x" aria-label="닫기">×</button><h3>아르마 여러 개 등록</h3>' +
+      D4EArmaKind.term('<div class="mtin aq"><button class="mtx" data-aq="x" aria-label="닫기">×</button><h3>아르마 여러 개 등록</h3>') +
       '<p class="hint">빈 줄로 나눠 적거나, 표에서 「이름 · 부위 · 효과」 칸을 복사해 붙여 넣어요. 첫 줄이 이름이고 괄호에 부위를 적어요.</p>' +
       '<div class="aq-cols"><div><textarea data-aq-x placeholder="' +
       esc(EXAMPLE) +
-      '" aria-label="아르마 글"></textarea><p class="aq-row"><button class="mini ghost" data-aq="ex">예시 넣기</button><label class="hint">넣을 세팅 <select data-aq-set>' +
+      D4EArmaKind.term(
+        '" aria-label="아르마 글"></textarea><p class="aq-row"><button class="mini ghost" data-aq="ex">예시 넣기</button><label class="hint">넣을 세팅 <select data-aq-set>'
+      ) +
       setOpts(set) +
       '</select></label></p></div><div class="aq-pv" data-aq-pv></div></div>' +
       '<p class="aq-row aq-foot"><button data-aq="save" disabled>등록</button><span class="hint" data-aq-msg></span></p></div>'

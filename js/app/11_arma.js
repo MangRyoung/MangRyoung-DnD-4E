@@ -47,7 +47,7 @@
       got = armaMax(ch) - base - add,
       a = ['기본 ' + base + (base > 4 ? ' (11레벨부터)' : '')];
     if (add) a.push('더함 ' + (add > 0 ? '+' : '') + add);
-    if (got) a.push('아르마 ' + (got > 0 ? '+' : '') + got);
+    if (got) a.push(D4EArmaKind.term('아르마 ') + (got > 0 ? '+' : '') + got);
     return a.join(' · ');
   }
   function armaChosen(ch, e) {
@@ -75,7 +75,7 @@
   var ARMA_OPS = {
     on: function (ch, q, x) {
       var e = db.byId[x.id],
-        why = e ? D4EArma.blocks(e, armaWorn(ch), ch.level, armaAdd(ch)) : ['없는 아르마예요'];
+        why = e ? D4EArma.blocks(e, armaWorn(ch), ch.level, armaAdd(ch)) : [D4EArmaKind.term('없는 아르마예요')];
       if (why.length) return '못 껴요 — ' + why.join(' · ');
       q.arma = (q.arma || []).concat([x.id]);
       armaBagSet(q, x.id, false);
@@ -101,7 +101,7 @@
       armaBagSet(q, x.id, false);
     },
     bag: function (ch, q, x) {
-      if (!db.byId[x.id]) return '없는 아르마예요';
+      if (!db.byId[x.id]) return D4EArmaKind.term('없는 아르마예요');
       armaBagSet(q, x.id, true);
     },
     drop: function (ch, q, x) {
@@ -245,7 +245,7 @@
       used = D4EArma.usedOf(worn),
       bad = D4EArma.problems(worn, cur.level, armaAdd(cur));
     return (
-      '<div class="ar-h"><b>아르마</b>' +
+      D4EArmaKind.term('<div class="ar-h"><b>아르마</b>') +
       armaPips(used, max) +
       '<span class="ar-n' +
       (used > max ? ' bad' : '') +
@@ -258,7 +258,7 @@
       '<span class="hint">' +
       esc(armaMaxNote(cur)) +
       ' · 같은 부위는 하나만</span></div><div class="ar-list">' +
-      (worn.length ? worn.map(armaCardHtml).join('') : '<p class="hint">아직 낀 아르마가 없어요. 아래에서 눌러 끼워요.</p>') +
+      (worn.length ? worn.map(armaCardHtml).join('') : D4EArmaKind.term('<p class="hint">아직 낀 아르마가 없어요. 아래에서 눌러 끼워요.</p>')) +
       '</div>' +
       (bad.length ? '<p class="hint bad">' + bad.map(esc).join('<br>') + '</p>' : '') +
       armaBagHtml() +
@@ -313,9 +313,9 @@
     var rest = armaRest();
     if (!rest.length) return '';
     return (
-      '<div class="ar-shelf"><div class="ar-shelf-h"><small class="hint">끼지 않은 아르마 ' +
+      D4EArmaKind.term('<div class="ar-shelf"><div class="ar-shelf-h"><small class="hint">끼지 않은 아르마 ') +
       rest.length +
-      '개 — 누르면 껴요</small><input type="search" data-arma-q placeholder="이름 · 효과 찾기" aria-label="아르마 찾기" value="' +
+      D4EArmaKind.term('개 — 누르면 껴요</small><input type="search" data-arma-q placeholder="이름 · 효과 찾기" aria-label="아르마 찾기" value="') +
       esc(armaView.q) +
       '"><button class="mini ghost' +
       (armaView.list ? ' on' : '') +
@@ -333,7 +333,7 @@
       }),
       item = armaView.list ? armaRowHtml : armaChipHtml,
       full = D4EArma.usedOf(armaWorn(cur)) >= armaMax(cur);
-    if (!hit.length) return armaFilterHtml(found) + '<p class="hint">조건에 맞는 아르마가 없어요.</p>';
+    if (!hit.length) return armaFilterHtml(found) + D4EArmaKind.term('<p class="hint">조건에 맞는 아르마가 없어요.</p>');
     var groups = D4EArma.kindsOf(hit).map(function (k) {
       var es = hit.filter(function (e) {
         return D4EArma.kindOf(e) === k;
@@ -379,7 +379,7 @@
     var bag = armaBag(cur);
     if (!bag.length) return '';
     return (
-      '<div class="ar-bag"><small class="hint">가방 — 빼 둔 아르마 · 맵툴 토큰에도 실려 세션 중에 끼고 뺄 수 있어요</small><span>' +
+      D4EArmaKind.term('<div class="ar-bag"><small class="hint">가방 — 빼 둔 아르마 · 맵툴 토큰에도 실려 세션 중에 끼고 뺄 수 있어요</small><span>') +
       bag
         .map(function (e) {
           return (
@@ -447,10 +447,14 @@
   function armaActsHtml() {
     if (!isGM('house')) return '';
     return (
-      '<div class="ar-acts"><small class="hint">GM</small><button class="mini ghost" data-arma="new">+ 새 아르마</button>' +
-      '<button class="mini ghost" data-arma="db" title="데이터 탭의 아르마 DB — 한곳에서 보고 고치고 지워요">아르마 DB 열기</button>' +
+      D4EArmaKind.term('<div class="ar-acts"><small class="hint">GM</small><button class="mini ghost" data-arma="new">+ 새 아르마</button>') +
+      D4EArmaKind.term(
+        '<button class="mini ghost" data-arma="db" title="데이터 탭의 아르마 DB — 한곳에서 보고 고치고 지워요">아르마 DB 열기</button>'
+      ) +
       (armaSeedLeft()
-        ? '<button class="mini ghost" data-arma="seed" title="맵툴 캠페인의 아르마 카드 23장을 이 세팅에 넣어요">대투기장 카드 들여오기</button>'
+        ? D4EArmaKind.term(
+            '<button class="mini ghost" data-arma="seed" title="맵툴 캠페인의 아르마 카드 23장을 이 세팅에 넣어요">대투기장 카드 들여오기</button>'
+          )
         : '') +
       '</div>'
     );
@@ -630,7 +634,7 @@
       tiles = worn.map(function (e) {
         return (
           '<div class="gtile arma"><div class="gt-h"><span class="gt-slot">' +
-          esc(D4EArma.partOf(e) || '아르마') +
+          esc(D4EArma.partOf(e) || D4EArmaKind.term('아르마')) +
           '</span></div><div class="gt-n" data-el="' +
           esc(e.id) +
           '">' +
@@ -655,7 +659,7 @@
       (worn.length ? '' : ' empty') +
       '"' +
       (armaCan(ch) ? ' data-gslot="아르마" title="눌러서 끼기 · 빼기"' : '') +
-      '><div class="gm-l"><b>아르마</b><i>' +
+      D4EArmaKind.term('><div class="gm-l"><b>아르마</b><i>') +
       D4EArma.usedOf(worn) +
       '/' +
       max +
@@ -680,7 +684,7 @@
     if (id === 'kinds') return D4EArmaKind.open(noteKindsMade);
     var el = id === 'new' ? null : D4EHouse.elOf(id) || db.byId[id];
     if (id !== 'new' && !el) {
-      status('그 아르마를 찾지 못했어요');
+      status(D4EArmaKind.term('그 아르마를 찾지 못했어요'));
       return;
     }
     D4EArma.edit(el, set);

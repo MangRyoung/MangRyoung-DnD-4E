@@ -165,6 +165,7 @@
     });
     if (!sets[viewSet]) viewSet = setIds()[0];
     if (db) apply(db, appliedSet);
+    if (window.D4EArmaKind) window.D4EArmaKind.paint(document);
     return Object.keys(docs).length;
   }
 

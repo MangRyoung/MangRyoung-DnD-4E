@@ -18,9 +18,11 @@
   }
   function html(teamName, body) {
     return (
-      '<div class="mtin" style="max-width:560px"><button class="mtx" data-as="x" aria-label="닫기">×</button><h3>아르마를 맵툴로 보내기</h3><p class="hint">「' +
+      D4EArmaKind.term(
+        '<div class="mtin" style="max-width:560px"><button class="mtx" data-as="x" aria-label="닫기">×</button><h3>아르마를 맵툴로 보내기</h3><p class="hint">「'
+      ) +
       esc(teamName) +
-      '」 팀 토큰의 아르마 가방만 새로 맞춰요. 낀 아르마 · HP · 쓴 파워는 그대로예요.</p>' +
+      D4EArmaKind.term('」 팀 토큰의 아르마 가방만 새로 맞춰요. 낀 아르마 · HP · 쓴 파워는 그대로예요.</p>') +
       body +
       '</div>'
     );
@@ -29,7 +31,7 @@
     return (
       '<p><b>' +
       esc(r.names.join(' · ')) +
-      '</b><br><span class="hint">아르마 ' +
+      D4EArmaKind.term('</b><br><span class="hint">아르마 ') +
       r.count +
       '개씩 실려요</span></p><button data-as="copy">글 복사</button> <span class="hint" data-as-msg></span>' +
       '<ol class="as-steps"><li>「글 복사」를 눌러요.</li><li>맵툴에서 PC 토큰이 있는 맵을 열고, 캠페인 창의 「시트 불러오기」를 눌러요.</li><li>붙여 넣으면(Ctrl+V) 새로 생기는 것과 바뀌는 것이 보여요. 「적용」을 누르면 끝이에요.</li></ol>'

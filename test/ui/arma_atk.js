@@ -123,13 +123,25 @@ house.ID_HOUSE_ARMA_U.el.sp['Property'] = '날이 푸르게 빛납니다.';
   });
   const ty = await p.evaluate(() => { const a = D4EArmaAtk.split('x\n공격: 고정 +5 vs AC · 피해 2d6 화염 냉기').atk; return [D4EArmaAtk.typesKo(a), D4EArmaAtk.toSp(a)['Keywords'], D4EArmaAtk.split('x\n공격: 고정 +5 vs AC · 피해 2d6 불').err]; });
   out.kw = ty[0] + '|' + ty[1]; out.tyErr = ty[2];
+  /* 부르는 이름 바꾸기: 조사까지 맞는지 · 박힌 글(탭 이름)과 그려지는 글(시트 칸)이 바뀌는지 */
+  out.term = await p.evaluate(async () => {
+    await D4EHouse.saveCfg('arma_kinds', { name: '유물', list: D4EArmaKind.list() });
+    D4EArmaKind.paint(document);
+    const a = [D4EArmaKind.term('아르마를 아르마가 아르마는 아르마로 새 아르마'), document.querySelector('[data-dsub="arma"]').textContent];
+    D4EArma.edit(null, 'set_bidan');
+    a.push(document.querySelector('#armaEd h3, #armaEd .ar-ed-h, #armaEd header').textContent.trim().slice(0, 4));
+    await D4EHouse.saveCfg('arma_kinds', { name: '', list: D4EArmaKind.list() });
+    D4EArmaKind.paint(document);
+    a.push(document.querySelector('[data-dsub="arma"]').textContent);
+    return a.join('|');
+  });
   out.quick = await p.evaluate(() => D4EArmaQuick.read('포 (공격성)\n조우 표준: 쏜다.\n공격: 사용자 도구 지능 +2 vs 의지 · 피해 1d10')[0].sp['Power']);
   out.ok =
     out.pw[0].slice(0, 8).join() === '센트리건,AC,fix,12,2,d6,4,1' &&
     out.pw.length === 7 && out.pw.find((x) => x[0] === '화염 포탑').slice(1, 4).join() === 'Ref,fixb,8' && out.pw.find((x) => x[0] === '옛 신발')[1] === '' &&
     mt.pw.find((x) => x.n === '빌린 칼날').am - mt.pw.find((x) => x.n === '가방 총 (1)').am === 1 &&
     out.vis.join('|') === 'aMode|' + 'aMode,aTool,' + 'aAb,'.repeat(6) + 'aHit,aVs,aRng,aTgt,aDmg,' + 'aTy,'.repeat(10) + 'aHalf|aMode,aHit,aVs,aRng,aTgt,aDmg,' + 'aTy,'.repeat(10) + 'aHalf,aBuf' &&
-    out.saved[1] === 9 && /피해 1d8\+2 화염,냉기 · 버프 적용$/.test(out.saved[0]) && out.fxb === '명중: 상태 멍함,감속 대상 내성|상시: 보정 피해+3 전투우위|빗나감: 반감|회복 서지+1d6+레벨 자신' && out.kw === '화염, 냉기|Fire, Cold' && out.pas === '상시: 수치 AC+1 방패\n상시: 보정 명중+2 걸림:격노|열림 1' && out.fit && out.fxbFit && out.fxbBad && /못 읽었어요/.test(out.tyErr) && /공격: 사용자 도구 지능 \+2 vs 의지/.test(out.quick);
+    out.saved[1] === 9 && /피해 1d8\+2 화염,냉기 · 버프 적용$/.test(out.saved[0]) && out.fxb === '명중: 상태 멍함,감속 대상 내성|상시: 보정 피해+3 전투우위|빗나감: 반감|회복 서지+1d6+레벨 자신' && out.kw === '화염, 냉기|Fire, Cold' && out.pas === '상시: 수치 AC+1 방패\n상시: 보정 명중+2 걸림:격노|열림 1' && out.term === '유물을 유물이 유물은 유물로 새 유물|유물 DB|새 유물|아르마 DB' && out.fit && out.fxbFit && out.fxbBad && /못 읽었어요/.test(out.tyErr) && /공격: 사용자 도구 지능 \+2 vs 의지/.test(out.quick);
   console.log(JSON.stringify(out, null, 1));
   console.log('errors', t.errors);
   await t.close();

@@ -4,7 +4,7 @@
 (function () {
   var esc = D4EUtil.esc;
   var MODES = [
-    ['all', '세팅의 아르마 전체'],
+    ['all', D4EArmaKind.term('세팅의 아르마 전체')],
     ['pick', '고른 것만'],
     ['none', '시트 가방에 있는 것만']
   ];
@@ -54,7 +54,7 @@
         return [k, T[k].name];
       });
     return (
-      '<b>맵툴 가방에 실을 아르마</b><select id="adbTeam" title="팀(캠페인)마다 따로 정해요">' +
+      D4EArmaKind.term('<b>맵툴 가방에 실을 아르마</b><select id="adbTeam" title="팀(캠페인)마다 따로 정해요">') +
       options(names, id) +
       '</select><select id="adbPack">' +
       options(MODES, r.m) +
@@ -64,7 +64,7 @@
           r.ids.length +
           '개 고름 — 목록의 네모를 눌러 골라요</span>'
         : '<span class="hint">시트에서 낀 것 · 가방 것은 늘 실려요</span>') +
-      '<button class="mini" data-adb="send" title="이 팀 토큰의 아르마 가방만 새로 맞추는 글을 만들어요">맵툴로 보내기</button>'
+      D4EArmaKind.term('<button class="mini" data-adb="send" title="이 팀 토큰의 아르마 가방만 새로 맞추는 글을 만들어요">맵툴로 보내기</button>')
     );
   }
   /* 목록 줄의 고르기 네모 — 「고른 것만」 일 때만 */
