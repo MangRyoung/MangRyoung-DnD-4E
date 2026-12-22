@@ -2318,14 +2318,18 @@
   }
   /* 12-14 망령 「보스 같은 적만 골라 오른쪽 오버레이에」: 조우 판에서 체크한 토큰은 속성 ov4e = 1 (Lib:4E pov_card 가 읽음) */
   function monTokenXml(m, img, hash, o) {
-    var T = window.D4E_MONT,
-      U = window.D4EMt,
-      xe = U.xe,
-      d = monTokenData(m);
+    var d = monTokenData(m);
     if (o && o.ov) {
       d.props.ov4e = '1';
       if (o.ovsz) d.props.ov4esz = o.ovsz;
     }
+    return packTokenXml(d, img, hash, o);
+  }
+  /* 틀에 속성 · 단추 · 그림 · 자리를 채운 토큰 xml. d = {name, label, props, macros, fresh} (몬스터는 monTokenData, 조우 기믹 메모 토큰은 enc_gim.js) */
+  function packTokenXml(d, img, hash, o) {
+    var T = window.D4E_MONT,
+      U = window.D4EMt,
+      xe = U.xe;
     var props =
       '<propertyMapCI>\n<store>\n' +
       Object.keys(d.props)
@@ -2688,6 +2692,7 @@
       return fill(m, false);
     },
     tokenPart: monTokenPart,
+    packTokenXml: packTokenXml,
     tplVersion: function () {
       return (window.D4E_MONT || {}).version || '';
     },
