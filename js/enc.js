@@ -665,6 +665,13 @@
     if (b) b.classList.add('need');
   }
 
+  /* 기믹 편집 창이 고친 메모 글을 받아 메모 칸을 다시 그린다 */
+  function setNote(note) {
+    enc.note = note;
+    touch();
+    document.querySelector('.encmemo').outerHTML = D4EEncMemo.html(enc.note, enc.id || 'new');
+  }
+
   /* ---------- 읽기 · 쓰기 ---------- */
   async function loadTpl() {
     try {
@@ -1311,7 +1318,7 @@
         pcFail.push(pc.n + ': ' + pe.message);
       }
     }
-    (await D4EEncGim.parts(enc.note, { x: ox - c, y: oy, cell: c, z: 900 })).forEach(function (gp) {
+    (await D4EEncGim.parts(enc.note, { x: ox - c, y: oy, cell: c, z: 900, lv: +enc.plv || 1 })).forEach(function (gp) {
       addAsset(gp.hash, gp.bytes, gp.name, 'png');
       parts.push(gp);
     });
@@ -1600,6 +1607,7 @@
       }
       if (!t.closest('#encWrap')) return;
       if (!enc && FOLD.handle(t)) return;
+      if (enc && D4EEncGimEd.open(t, enc, setNote)) return;
       if (enc && D4EEncMemo.handle(t, enc)) return;
       var tdel = t.closest('[data-tsdel]');
       if (tdel) {

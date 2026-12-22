@@ -2,16 +2,58 @@
  * 조우 메모의 [기믹 …] · [공개 기믹 …] 항목(enc_memo.js 가 읽음)을 맵툴 맵의 토큰 둘에 단추로 싣는다:
  *   「조우 기믹」      토큰 층 · 모두가 주인 — PL 도 누르는 단추. 맵툴의 「공개로 바꾸기」 가 단추를 옮겨 올 자리라 공개 메모가 없어도 놓는다
  *   「조우 기믹 (GM)」 GM 층 · 속성 gk_hid = 1 — GM 만 보는 단추
- * 단추 글은 Lib:4E 의 gk_show 한 줄 호출(자료 {t, s, c, ck} 를 base64 로)이다. 이 꼴을 바꾸면 Lib:4E 의 gk_show · gk_put 도 같이 본다. */
+ * 단추 글은 Lib:4E 의 gk_show 한 줄 호출(자료 {t, s, c, ck, pw 발동} 를 base64 로)이다. 이 꼴을 바꾸면 Lib:4E 의 gk_show · gk_put 도 같이 본다. */
 (function () {
   'use strict';
   var GROUP = '1-9. Special',
     PUBLIC = '조우 기믹',
     HIDDEN = '조우 기믹 (GM)';
 
-  function memoButton(g) {
+  var VS_MT = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will' };
+  /* 12-23 망령 「이 기믹은 자동화 추천 … 훨씬 쓰기 편하게」: 공격 줄 · 자동화 구문이 있는 기믹은 「발동」 자료를 같이 싣는다.
+   * Lib:4E 의 gk_fire 가 atk_core 에 그대로 넘기는 꼴(pw_use 가 만드는 것과 같은 칸) — 고정 명중이라 쓰는 토큰의 수치는 안 붙는다.
+   * 주사위 없는 피해(「피해 5」)는 맵툴이 주사위가 있어야 굴리므로 1d1 + (N - 1) 로. lv = 구문의 식(레벨)에 넣을 일행 레벨 */
+  function firePower(g, lv) {
+    var a = g.atk,
+      d = a && a.dmg ? D4EArmaAtk.parseDmg(a.dmg) : null,
+      ops = D4EFx.compile(D4EFx.parse(g.fx.join('\n'), !!a).ops, { str: 0, con: 0, dex: 0, int: 0, wis: 0, cha: 0, lv: lv });
+    if (!a && !ops.length) return null;
+    var flat = d ? d.flat || 0 : 0,
+      dice = !d ? '' : d.n ? d.n + 'd' + d.die : '1d1',
+      plus = d && !d.n ? flat - 1 : flat;
+    return {
+      n: g.t,
+      k: a ? D4EArmaAtk.typesKo(a) : '',
+      kw: a ? D4EArmaAtk.typesKo(a) : '',
+      u: 0,
+      act: '',
+      rng: a ? a.rng || '' : '',
+      tgt: a ? a.tgt || '한 개체' : '',
+      eff: a ? '' : g.s,
+      hit: a && d ? '피해 ' + a.dmg : '',
+      miss: a && a.half ? '피해 절반' : '',
+      vs: a ? VS_MT[a.vs] : '',
+      ab: a ? a.hit : 0,
+      ah: 'fix',
+      dx: dice + (dice && plus ? (plus > 0 ? '+' : '') + plus : ''),
+      dm: 0,
+      crit: '0',
+      half: a && a.half ? 1 : 0,
+      dty: a ? D4EArmaAtk.typesKo(a) : '',
+      mob: 1,
+      fx: ops,
+      ft: ops.some(function (x) {
+        return x.to === 't';
+      })
+        ? 1
+        : 0
+    };
+  }
+
+  function memoButton(g, lv) {
     var U = window.D4EMt,
-      pay = U.packText({ t: g.t, s: g.s, c: 'stone', ck: g.ck });
+      pw = firePower(g, lv),
+      pay = U.packText(Object.assign({ t: g.t, s: g.s, c: 'stone', ck: g.ck }, pw ? { pw: pw } : {}));
     return {
       label: g.t,
       group: GROUP,
@@ -64,7 +106,15 @@
       hash = U.md5(img.bytes),
       id = U.guid(),
       name = pub ? PUBLIC : HIDDEN,
-      d = { name: name, label: '', props: pub ? {} : { gk_hid: '1' }, macros: list.map(memoButton), fresh: true };
+      d = {
+        name: name,
+        label: '',
+        props: pub ? {} : { gk_hid: '1' },
+        macros: list.map(function (g) {
+          return memoButton(g, o.lv);
+        }),
+        fresh: true
+      };
     return {
       id: id,
       hash: hash,
@@ -74,7 +124,7 @@
     };
   }
 
-  /* 조우 메모 → 맵에 놓을 토큰 조각들. 기믹이 없으면 빈 목록. o = {x, y 공개 토큰 자리(GM 것은 그 한 칸 아래), cell, z} */
+  /* 조우 메모 → 맵에 놓을 토큰 조각들. 기믹이 없으면 빈 목록. o = {x, y 공개 토큰 자리(GM 것은 그 한 칸 아래), cell, z, lv 일행 레벨} */
   async function parts(note, o) {
     var all = D4EEncMemo.gimmicks(note);
     if (!all.length) return [];
@@ -83,7 +133,7 @@
         return g.pub === pub;
       });
     };
-    return [await memoPart(pick(true), true, o), await memoPart(pick(false), false, { x: o.x, y: o.y + o.cell, z: o.z + 1 })];
+    return [await memoPart(pick(true), true, o), await memoPart(pick(false), false, { x: o.x, y: o.y + o.cell, z: o.z + 1, lv: o.lv })];
   }
 
   window.D4EEncGim = { parts: parts };

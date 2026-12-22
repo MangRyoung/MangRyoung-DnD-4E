@@ -8,21 +8,22 @@
   'use strict';
   var esc = D4EUtil.esc;
 
-  /* 글 → [{h 제목, t 첫 줄, sub [[이름, 글]]}] */
+  /* 글 → [{h 제목, t 첫 줄, sub [[이름, 글]], a 첫 줄 번호, b 끝 줄 번호(다음 줄)}] */
   function parse(note) {
     var out = [];
     String(note || '')
       .split('\n')
-      .forEach(function (raw) {
+      .forEach(function (raw, at) {
         var line = raw.trim(),
           last = out[out.length - 1],
           head = /^\[([^\]]{1,40})\]\s*(.*)$/.exec(line);
         if (!line) return;
-        if (head) out.push({ h: head[1], t: head[2], sub: [] });
+        if (head) out.push({ h: head[1], t: head[2], sub: [], a: at, b: at + 1 });
         else if (last && /^\s/.test(raw)) {
           var kv = /^([^:.。]{1,24}):\s*(.+)$/.exec(line);
           last.sub.push(kv ? [kv[1], kv[2]] : ['', line]);
-        } else out.push({ h: '', t: line, sub: [] });
+          last.b = at + 1;
+        } else out.push({ h: '', t: line, sub: [], a: at, b: at + 1 });
       });
     return out;
   }
@@ -160,6 +161,9 @@
    *   [기믹 · 무너지는 다리] 글        → GM 만 보는 메모 단추(맵툴에서 「공개로 바꾸기」 를 누르면 PL 단추로 옮겨 간다)
    *   [공개 기믹 · 뜨거운 증기] 글     → 처음부터 PL 도 누르는 메모 단추
    *     판정: 곡예 15, 운동 DC 17      → 카드에 「굴리기」(기능 이름은 맵툴 토큰의 기능 이름 그대로)
+   *     공격: 고정 +12 vs 반사 · 거리 근거리 폭발 1 · 피해 2d10+5 화염 · 빗나가면 절반   → 카드에 「발동」(아르마 파워와 같은 줄 — js/arma_atk.js)
+   *     자동화: 명중: 상태 넘어짐 대상 내성                                              → 발동할 때 같이 걸리는 자동화 구문(js/fx4e.js), 여러 줄
+   * 12-23 망령 「자동화 추천, 버튼 조합, ui 다듬고 해서 훨씬 쓰기 편하게」: 이 꼴을 손으로 안 적어도 되게 js/enc_gim_ed.js 의 편집 창이 읽고 쓴다.
    * 맵툴 맵을 받을 때 enc_gim.js 가 이 꼴을 토큰 둘(「조우 기믹」 · 「조우 기믹 (GM)」)의 단추로 만든다 */
   var GIM_HEAD = /^(공개\s*)?기믹\s*(?:[·:\-]\s*)?(.*)$/,
     GIM_CHECK = /^\s*(.+?)\s*(?:DC\s*)?(\d+)\s*$/i;
@@ -173,23 +177,79 @@
       })
       .filter(Boolean);
   }
-  /* 항목 하나 → {t 이름, s 글(딸린 줄은 줄바꿈), ck 판정, pub 공개} 또는 기믹이 아니면 null */
+  /* 딸린 줄 이름 → 그 줄을 기믹 자료에 담는 법. 표에 없는 이름은 메모 글의 다음 줄이 된다 */
+  var GIM_ROWS = {
+    '판정': function (g, text) {
+      g.ck = g.ck.concat(checksOf(text));
+    },
+    '공격': function (g, text) {
+      g.atk = D4EArmaAtk.split('공격: ' + text).atk || g.atk;
+    },
+    '자동화': function (g, text) {
+      g.fx.push(text);
+    }
+  };
+  /* 항목 하나 → {t 이름, s 글(딸린 줄은 줄바꿈), ck 판정, atk 공격, fx 구문 줄들, pub 공개} 또는 기믹이 아니면 null */
   function gimmickOf(x) {
     var head = GIM_HEAD.exec(String(x.h || '').trim());
     if (!head) return null;
-    var lines = x.t ? [x.t] : [],
-      ck = [];
+    var g = { t: (head[2] || '').trim() || '기믹', s: '', ck: [], atk: null, fx: [], pub: !!head[1] },
+      lines = x.t ? [x.t] : [];
     x.sub.forEach(function (row) {
-      if (row[0] === '판정') ck = ck.concat(checksOf(row[1]));
+      if (GIM_ROWS[row[0]]) GIM_ROWS[row[0]](g, row[1]);
       else lines.push((row[0] ? row[0] + ': ' : '') + row[1]);
     });
-    return { t: (head[2] || '').trim() || '기믹', s: lines.join('\n'), ck: ck, pub: !!head[1] };
+    g.s = lines.join('\n');
+    return g;
   }
   function gimmicks(note) {
     return parse(note).map(gimmickOf).filter(Boolean);
   }
-  /* 읽는 화면 카드 머리의 꼬리표: 맵툴에서 누가 보는 단추가 되는지 · 굴릴 판정 */
+  /* 기믹 자료 → 메모 글 덩이(gimmickOf 의 거꾸로) */
+  function gimmickText(g) {
+    var body = String(g.s || '')
+        .split('\n')
+        .map(function (l) {
+          return l.trim();
+        })
+        .filter(Boolean),
+      rows = body.slice(1);
+    if (g.ck.length)
+      rows.push(
+        '판정: ' +
+          g.ck
+            .map(function (c) {
+              return c[0] + ' ' + c[1];
+            })
+            .join(', ')
+      );
+    if (g.atk) rows.push(D4EArmaAtk.line(g.atk));
+    g.fx.forEach(function (l) {
+      rows.push('자동화: ' + l);
+    });
+    return ['[' + (g.pub ? '공개 ' : '') + '기믹 · ' + g.t + '] ' + (body[0] || '')]
+      .concat(
+        rows.map(function (r) {
+          return ' ' + r;
+        })
+      )
+      .join('\n')
+      .trim();
+  }
+  /* i 번째 기믹(0 부터)을 g 로 바꾼 메모 글. g 가 없으면 지우고, i 가 기믹 수 이상이면 끝에 더한다 */
+  function setGimmick(note, i, g) {
+    var lines = String(note || '').split('\n'),
+      at = parse(note).filter(gimmickOf)[i],
+      block = g ? gimmickText(g).split('\n') : [];
+    if (at) [].splice.apply(lines, [at.a, at.b - at.a].concat(block));
+    else lines = lines.concat(block);
+    return lines.join('\n').replace(/^\n+/, '');
+  }
+  /* 읽는 화면 카드 머리의 꼬리표: 맵툴에서 누가 보는 단추가 되는지 · 굴릴 판정 · 발동 */
   function gimmickTags(g) {
+    var chip = function (text) {
+      return '<span class="mm-ck">' + esc(text) + '</span>';
+    };
     return (
       '<span class="mm-mt' +
       (g.pub ? ' pub' : '') +
@@ -200,26 +260,41 @@
       '</span>' +
       g.ck
         .map(function (c) {
-          return '<span class="mm-ck">' + esc(c[0]) + ' DC ' + c[1] + '</span>';
+          return chip(c[0] + ' DC ' + c[1]);
         })
-        .join('')
+        .join('') +
+      (g.atk
+        ? chip(
+            D4EArmaAtk.line(g.atk)
+              .replace(/^공격: 고정\s*/, '발동 ')
+              .split(' · ')[0]
+          )
+        : '') +
+      (g.fx.length ? chip('자동화 ' + g.fx.length + '줄') : '')
     );
   }
 
-  function itemHtml(x) {
+  function itemHtml(x, gi) {
     var g = gimmickOf(x),
       cls = !x.h ? 'lead' : g ? 'gim' : '';
     return (
       '<div class="mm ' +
       cls +
       '">' +
-      (x.h ? '<b>' + esc(x.h) + (g ? gimmickTags(g) : '') + '</b>' : '') +
+      (x.h
+        ? '<b>' +
+          esc(x.h) +
+          (g
+            ? gimmickTags(g) + '<button class="mini ghost mm-ed" data-gim="' + gi + '" title="단추로 고쳐요(판정 · 발동 · 자동화)">고치기</button>'
+            : '') +
+          '</b>'
+        : '') +
       (x.t ? '<p>' + esc(x.t) + '</p>' : '') +
       (x.sub.length
         ? '<ul>' +
           x.sub
             .filter(function (s) {
-              return !(g && s[0] === '판정');
+              return !(g && GIM_ROWS[s[0]]);
             })
             .map(function (s) {
               return '<li>' + (s[0] ? '<em>' + esc(s[0]) + '</em> ' : '') + esc(s[1]) + '</li>';
@@ -231,11 +306,14 @@
     );
   }
   function viewHtml(note) {
+    var gi = 0;
     return parse(note)
       .filter(function (x) {
         return x.h !== '눈금';
       })
-      .map(itemHtml)
+      .map(function (x) {
+        return itemHtml(x, gimmickOf(x) ? gi++ : -1);
+      })
       .join('');
   }
   function html(note, id) {
@@ -243,15 +321,15 @@
     return (
       '<div class="encmemo' +
       (has ? ' read' : '') +
-      '"><div class="encmemo-h"><b>조우 메모</b><button class="mini ghost" data-memo>' +
-      (has ? '고치기' : '읽는 화면') +
-      '</button></div><div class="encmemo-g">' +
+      '"><div class="encmemo-h"><b>조우 메모</b><span class="encmemo-b"><button class="mini" data-gim="-1" title="기믹을 단추로 만들어요: 판정 · 발동(공격 · 피해) · 자동화 구문. 맵툴 맵에 메모 단추로 나가요">+ 기믹</button><button class="mini ghost" data-memo>' +
+      (has ? '글로 고치기' : '읽는 화면') +
+      '</button></span></div><div class="encmemo-g">' +
       gaugesHtml(note, id) +
       '</div><div class="encmemo-v">' +
       viewHtml(note) +
       '</div><textarea id="encNote" rows="3" placeholder="전술 · 지형 효과 · 증원 시점 같은 것 (GM만 봐요). 줄 머리에 [기믹] 처럼 제목을 적으면 읽는 화면에서 카드로 나뉘고, [눈금] 졸음 0/6 (2 명중 -2; 6 잠든다) 처럼 적으면 눌러서 세는 칸이 생겨요">' +
       esc(note || '') +
-      '</textarea><small class="encmemo-tip">[기믹 · 이름] 은 맵툴 맵에 GM 만 보는 메모 단추로, [공개 기믹 · 이름] 은 PL 도 누르는 단추로 나가요. 그 아래 줄을 한 칸 들여 「판정: 곡예 15, 운동 17」 이라고 적으면 카드에 굴리기가 붙어요.</small></div>'
+      '</textarea><small class="encmemo-tip">기믹은 위의 「+ 기믹」 으로 만들면 편해요. 글로 적을 때는 [기믹 · 이름] 이 GM 만 보는 메모 단추, [공개 기믹 · 이름] 이 PL 도 누르는 단추예요. 그 아래 줄을 한 칸 들여 「판정: 곡예 15」 · 「공격: 고정 +12 vs 반사 · 피해 2d10+5 화염」 · 「자동화: 명중: 상태 넘어짐 대상 내성」 을 적어요.</small></div>'
     );
   }
   /* 「고치기」 ↔ 「읽는 화면」. 글 칸은 글 길이만큼 펴 준다 */
@@ -259,7 +337,7 @@
     var box = btn.closest('.encmemo'),
       ta = box.querySelector('textarea'),
       read = box.classList.toggle('read');
-    btn.textContent = read ? '고치기' : '읽는 화면';
+    btn.textContent = read ? '글로 고치기' : '읽는 화면';
     if (read) {
       box.querySelector('.encmemo-v').innerHTML = viewHtml(ta.value);
       box.querySelector('.encmemo-g').innerHTML = gaugesHtml(ta.value, id);
@@ -284,5 +362,5 @@
     return true;
   }
 
-  window.D4EEncMemo = { html: html, handle: handle, gimmicks: gimmicks };
+  window.D4EEncMemo = { html: html, handle: handle, gimmicks: gimmicks, setGimmick: setGimmick };
 })();

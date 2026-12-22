@@ -229,7 +229,8 @@
     );
   }
   /* 파워 한 줄 아래의 공격 칸. data-mode 에 따라 쓰는 칸만 보인다(css/arma.css) */
-  function rowHtml(a) {
+  /* fixOnly = 고정 명중만 고르게(조우 기믹 편집 창 js/enc_gim_ed.js — 낀 사람이 없는 함정 · 위험 요소) */
+  function rowHtml(a, fixOnly) {
     a = a || { mode: '', hit: 0, vs: 'AC' };
     var d = a.dmg ? parseDmg(a.dmg) : null,
       tyNames = types().map(function (t) {
@@ -239,7 +240,14 @@
       '<div class="ar-atk" data-mode="' +
       a.mode +
       '"><b>공격</b>' +
-      sel('aMode', MODES, a.mode, '명중 굴림') +
+      sel(
+        'aMode',
+        MODES.filter(function (m) {
+          return !fixOnly || m[0] !== 'user';
+        }),
+        a.mode,
+        '명중 굴림'
+      ) +
       '<label class="u">' +
       sel('aTool', TOOLS, a.tool, '무엇으로') +
       '</label>' +

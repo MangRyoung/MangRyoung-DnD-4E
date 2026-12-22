@@ -815,6 +815,32 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .encmemo .mm-mt.pub{color:var(--acc);border-color:var(--acc)}
 .encmemo-tip{display:block;margin-top:6px;color:var(--sub);font-size:12.5px;line-height:1.5}
 .encmemo.read .encmemo-tip{display:none}
+.encmemo-b{display:inline-flex;gap:6px;align-items:center}
+.encmemo .mm.gim>b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0}.encmemo .mm-ed{margin-left:auto;font-weight:400}
+.gim-box{max-width:760px}
+.gim-ed{--a-card:var(--card);--a-ink:var(--ink);--a-sub:var(--sub);--a-line:var(--line);--a-acc:var(--acc);--a-soft:var(--acc2);display:flex;flex-direction:column;gap:12px;font-size:14px}
+.gim-bar{display:flex;align-items:center;gap:8px;position:sticky;top:-28px;z-index:2;background:var(--card);padding:8px 0;border-bottom:1px solid var(--line)}
+.gim-bar>b{font-size:16px}.gim-bar .sp{flex:1}
+.gim-row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.gim-ed :is(input[type=text],input[type=number],select,textarea){padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;box-sizing:border-box}
+.gim-ed textarea{width:100%;resize:vertical;line-height:1.5}
+.gim-name{flex:1 1 220px;display:flex;align-items:center;gap:8px;white-space:nowrap}.gim-name input{flex:1;min-width:0}
+.gim-lv input{width:64px}
+.gim-f{display:flex;flex-direction:column;gap:4px;color:var(--sub)}
+.gim-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.gim-seg label{padding:4px 14px;cursor:pointer;margin:0}.gim-seg input{position:absolute;opacity:0;pointer-events:none}
+.gim-seg label:has(input:checked){background:var(--acc);color:#fff}.gim-seg label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:-2px}
+.gim-sec{border:1px solid var(--line);border-radius:10px;padding:8px 12px 12px;margin:0;min-width:0;display:flex;flex-direction:column;gap:8px}
+.gim-sec>legend{font-weight:700;padding:0 6px}.gim-sec>legend small{font-weight:400;color:var(--sub);margin-left:4px}
+.gim-sks,.gim-cks,.gim-recs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gim-sk,.gim-rec{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:3px 11px;font:inherit;font-size:13px;cursor:pointer}
+.gim-sk.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.gim-rec{border-style:dashed;color:var(--acc)}.gim-rec[hidden]{display:none}
+.gim-ckrow{display:inline-flex;align-items:center;gap:6px;background:var(--acc2);border-radius:8px;padding:3px 8px;margin:0}.gim-ckrow input{width:62px}
+.gim-ed .ar-atk :is(small,label.f){display:none}.gim-ed .ar-atk input[type=number]{width:70px}.gim-ed .ar-atk-t input[type=text]{width:130px}
+.gim-err{color:var(--enc);min-height:1em}
+.gim-raw summary{cursor:pointer;color:var(--sub);font-size:13px}.gim-raw pre{margin:6px 0 0;padding:8px 10px;background:var(--acc2);border-radius:8px;white-space:pre-wrap;font-size:12.5px}
+@media (max-width:640px){.gim-bar{top:0}.gim-sk,.gim-rec{padding:5px 12px}}
 .encmemo .mm ul{margin:4px 0 0;padding-left:16px}
 .encmemo .mm li{margin:2px 0}
 .encmemo .mm em{font-style:normal;font-weight:700}
