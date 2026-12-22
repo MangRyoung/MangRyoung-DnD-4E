@@ -137,12 +137,13 @@
     var x = rows.splice(i, 1)[0];
     rows.splice(i + d, 0, x);
   }
-  /* 저장해도 되는지: 빈 이름 · 같은 이름 */
+  /* 저장해도 되는지: 빈 이름 · 같은 이름 · 맵툴 매크로가 걸리는 글자 */
   function wrong() {
     var seen = {};
     for (var i = 0; i < rows.length; i++) {
       var n = rows[i].n.trim();
       if (!n) return '이름이 빈 분류가 있어요.';
+      if (/["'<>&,\[\]{}\\]/.test(n)) return '이름에 따옴표 · 쉼표 · 괄호([ ] { } < >)는 못 써요.';
       if (seen[n]) return '「' + n + '」가 둘이에요.';
       seen[n] = 1;
     }
