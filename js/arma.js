@@ -16,6 +16,26 @@
   };
   /* 12-19 망령 「아르마」: 영웅 티어 4개 · 정점 티어 5개, 보통 1개 = 슬롯 1. 「부위」가 같은 것끼리는 같이 못 낀다. 장비 조건이 붙은 것도 있다 */
   var PARTS = ['주 방어구', '보조 방어구', '공격성', '기동', '장식품'];
+  /* 12-22 망령 「분류별로 필터링도 있어야」: 부위는 스물셋 중 열넷이 「없음」이라 하는 일로 다시 나눈다 — [이름, 색].
+     GM 이 「분류」 칸에 고르면 그대로, 비워 두면 KIND_RULES 가 부위 · 이름 · 효과 글을 읽어 위에서부터 처음 맞는 것(아무것도 아니면 보조) */
+  var KINDS = [
+    ['공격', '#a3323b'],
+    ['방어', '#5f6f86'],
+    ['기동', '#2f74a8'],
+    ['비약', '#3f7a4a'],
+    ['보조', '#80529a']
+  ];
+  /* [분류, 부위 · 이름에서 찾는 말, 효과 글에서 찾는 말] */
+  var KIND_RULES = [
+    ['비약', /비약|영약|증강제|촉매제|연무제|물약/, /'비약' 분류/],
+    ['공격', /공격성/, null],
+    ['방어', /방어구/, null],
+    ['기동', /기동/, null],
+    ['보조', /장식품/, null],
+    ['방어', null, /(AC|체질|반사|의지|방어)[^.]{0,14}[+＋]\d|저항 \d|임시 HP|최대 HP/],
+    ['공격', null, /명중(했을|한 뒤|에)|피해에|명중\/피해/],
+    ['기동', null, /순보|이동력/]
+  ];
   /* [룰 수치 이름, 화면 이름, 맵툴 열쇠] — 맵툴 열쇠는 Lib:4E ar_do 가 토큰 속성으로 바꾼다(AC → MaxAC, hit → ar_hit …) */
   var STATS = [
     ['AC', 'AC', 'AC'],
@@ -53,6 +73,37 @@
   function partOf(e) {
     var p = String((e.sp || {})['부위'] || '').trim();
     return p === '없음' ? '' : p;
+  }
+  function kindOf(e) {
+    var sp = e.sp || {},
+      name = partOf(e) + ' ' + (e.n || ''),
+      text = [statsKo(e), sp['Property'], sp['Power'], sp['Special']].filter(Boolean).join(' '),
+      own = String(sp['분류'] || '').trim();
+    if (own) return own;
+    var hit = KIND_RULES.filter(function (k) {
+      return (k[1] && k[1].test(name)) || (k[2] && k[2].test(text));
+    })[0];
+    return hit ? hit[0] : '보조';
+  }
+  /* 분류 이름들: 표에 있는 것 + GM 이 직접 적은 것(list 에 있는 만큼) */
+  function kindsOf(list) {
+    var names = KINDS.map(function (k) {
+      return k[0];
+    });
+    list.forEach(function (e) {
+      if (names.indexOf(kindOf(e)) < 0) names.push(kindOf(e));
+    });
+    return names;
+  }
+  function kindColor(name) {
+    var k = KINDS.filter(function (x) {
+      return x[0] === name;
+    })[0];
+    return k ? k[1] : '#8a7650';
+  }
+  /* 파워 단추가 되는 것 — 세션 중에 눌러 쓰는 아르마 */
+  function hasPower(e) {
+    return !!String((e.sp || {})['Power'] || '').trim();
   }
   function costOf(e) {
     var s = String((e.sp || {})['슬롯'] || '').trim();
@@ -200,6 +251,12 @@
       })
       .join('\n');
   }
+  /* 「간략」 → 'Minor Action' */
+  function actOf(ko) {
+    return ACTS.filter(function (x) {
+      return x[1] === ko;
+    })[0][0];
+  }
   /* 한 줄 보기: 「Power (Encounter): Minor Action. 3칸 순보」 → 「조우 · 간략 — 3칸 순보」 */
   function powerKo(text) {
     return powersKo(text)
@@ -316,24 +373,32 @@
   }
   /* 부위 단추: 누르면 글 칸에 들어간다(부위는 하나, 같이 못 끼는 부위 · 둘까지는 여럿). 글 칸에 직접 적어도 된다 */
   function partTags(id, v, multi, ph) {
+    var list = PARTS.map(function (p) {
+      return [p, D4EArmaCard.colorOf({ sp: { '부위': p } })];
+    });
+    return tagBtns(list, id, v, multi, ph);
+  }
+  /* list = [[이름, 색]] — 부위 · 분류가 같이 쓴다 */
+  function tagBtns(list, id, v, multi, ph) {
     return (
       '<div class="ar-tgs">' +
-      PARTS.map(function (p) {
-        var c = D4EArmaCard.colorOf({ sp: { '부위': p } });
-        return (
-          '<button type="button" class="ar-tg" data-ar-tg="' +
-          id +
-          '"' +
-          (multi ? ' data-multi' : '') +
-          ' data-v="' +
-          esc(p) +
-          '" style="--tg:' +
-          c +
-          '">' +
-          esc(p) +
-          '</button>'
-        );
-      }).join('') +
+      list
+        .map(function (x) {
+          return (
+            '<button type="button" class="ar-tg" data-ar-tg="' +
+            id +
+            '"' +
+            (multi ? ' data-multi' : '') +
+            ' data-v="' +
+            esc(x[0]) +
+            '" style="--tg:' +
+            x[1] +
+            '">' +
+            esc(x[0]) +
+            '</button>'
+          );
+        })
+        .join('') +
       text(id, v, ph) +
       '</div>'
     );
@@ -686,7 +751,9 @@
       autoFields(el) +
       group('설명', '카드 아래에 맛글로 나와요', area('arFl', el.fl, '맛글')) +
       '</div></div><footer class="ar-ed-foot"><ul id="arChk" class="ar-chk" hidden></ul><button data-ar-save>저장</button>' +
-      (el.id ? '<button class="ghost" data-ar-drop>지우기</button>' : '') +
+      (el.id
+        ? '<button class="ghost" data-ar-drop>지우기</button>'
+        : '<button class="ghost" data-ar-again title="저장하고 빈 칸을 다시 열어요">저장하고 하나 더</button>') +
       '<span id="arMsg"></span></footer></div>'
     );
   }
@@ -699,6 +766,11 @@
         '<div>' +
         field('이름', text('arN', el.n, '예: 세그만타타')) +
         field('부위', partTags('arP', sp['부위'], false, '직접 적기 — 비우면 부위 없음'), '같은 부위끼리는 같이 못 껴요') +
+        field(
+          '분류',
+          tagBtns(KINDS, 'arK', sp['분류'], false, '비우면 저절로: ' + kindOf(el)),
+          '목록을 거를 때 써요 — 비워 두면 효과 글을 읽어 정해요'
+        ) +
         '</div></div><div class="ar-fr">' +
         field('슬롯', num('arS', sp['슬롯'] == null ? '1' : sp['슬롯'], 0)) +
         field('끼면 늘어나는 슬롯', num('arAdd', sp['슬롯 더함'] || ''), '비우면 0') +
@@ -767,6 +839,7 @@
     setSp(sp, '부위', find(box, 'arP').value.trim());
     sp['슬롯'] = String(Math.max(0, +find(box, 'arS').value || 0));
     setSp(sp, '슬롯 더함', +find(box, 'arAdd').value ? String(+find(box, 'arAdd').value) : '');
+    setSp(sp, '분류', find(box, 'arK').value.trim());
     setSp(sp, '착용 불가 부위', find(box, 'arBan').value.trim());
     setSp(sp, '부위 2개', find(box, 'arTwo').value.trim());
     setSp(sp, '장비 조건', find(box, 'arC').value.trim());
@@ -843,17 +916,29 @@
     await D4EHouse.saveEl(out, common, set);
     return out;
   }
-  async function save(box, el, opts) {
+  /* again = 저장하고 이어서 새것 — 부위 · 분류 · 공통은 그대로 둔 빈 칸으로 (12-22 망령 「등록도 GM이 좀 더 편하게」) */
+  async function save(box, el, opts, again) {
     if (!gmOk(opts)) return;
     say(box, '저장하는 중…');
     try {
-      var out = await saveEl(collect(box, el), find(box, 'arAll').checked, opts.set);
-      opts.close();
+      var common = find(box, 'arAll').checked,
+        out = await saveEl(collect(box, el), common, opts.set);
+      if (again) {
+        mount(box, nextBlank(out), Object.assign({}, opts, { common: common }));
+        find(box, 'arN').focus();
+      } else opts.close();
       if (opts.saved) opts.saved(out);
       A().status('아르마 「' + out.n + '」를 저장했어요');
     } catch (err) {
       say(box, '저장하지 못했어요: ' + err.message);
     }
+  }
+  function nextBlank(out) {
+    var el = blank();
+    ['부위', '분류'].forEach(function (k) {
+      setSp(el.sp, k, out.sp[k]);
+    });
+    return el;
   }
   async function drop(box, el, opts) {
     if (!gmOk(opts)) return;
@@ -904,6 +989,7 @@
     else if (t.hasAttribute('data-ar-tg')) tagClick(box, t);
     else if (t.hasAttribute('data-ar-sug')) sugFill(box, el);
     else if (t.hasAttribute('data-ar-save')) save(box, el, opts);
+    else if (t.hasAttribute('data-ar-again')) save(box, el, opts, true);
     else if (t.hasAttribute('data-ar-drop')) drop(box, el, opts);
     else if (t.closest('[data-ar-img]')) find(box, 'arImgF').click();
     else if (t.hasAttribute('data-ar-imgdel')) setImg(box, el, '');
@@ -993,8 +1079,13 @@
 
   window.D4EArma = {
     PARTS: PARTS,
+    STATS: STATS,
     is: is,
     partOf: partOf,
+    kindOf: kindOf,
+    kindsOf: kindsOf,
+    kindColor: kindColor,
+    hasPower: hasPower,
     costOf: costOf,
     slotsFor: slotsFor,
     maxOf: maxOf,
@@ -1007,6 +1098,8 @@
     statList: statList,
     suggestAuto: suggestAuto,
     powersKo: powersKo,
+    powerText: powerText,
+    actOf: actOf,
     mtImgOf: mtImgOf,
     listOf: listOf,
     addOf: addOf,

@@ -677,6 +677,11 @@
         if (sx) openPicker(sx);
         return;
       }
+      var sl = ev.target.closest('[data-arma-slot]');
+      if (sl) {
+        armaDo({ k: 'slots', d: +sl.getAttribute('data-arma-slot') });
+        return;
+      }
       var ga = ev.target.closest('[data-gadd]'),
         gk = ev.target.closest('[data-gkey]'),
         gs = ev.target.closest('[data-gslot]');

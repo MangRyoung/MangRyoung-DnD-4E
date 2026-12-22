@@ -425,7 +425,7 @@
     props.pw4e = JSON.stringify(pw);
     props.pw_used = '[]';
     props.sk4e = JSON.stringify(sk);
-    if (d.arma) Object.assign(props, armaProps(d.arma, props));
+    if (d.arma) Object.assign(props, armaProps(d.arma, props, pw));
     return { props: props, macros: macros };
   }
   /* 12-19 망령 「맵툴에서도 끼고 빼기」: 아르마 파워의 자리(pw4e 번호)와 단추 모양을 그 아르마 줄에 적어 둔다 — Lib:4E ar_do 가 끼면 단추를 만들고 빼면 지운다.
@@ -439,7 +439,7 @@
     if (!/^패시브/.test(m.label)) (it.mk = it.mk || []).push({ i: i, l: m.label, g: m.group, c: m.color, f: m.font, s: m.sort, tip: m.tip });
   }
   /* 토큰 속성: ar4e(아르마 자료 — 줄마다 그 아르마의 상시 보정 pm · tr 도. pm4e/tr4e 에는 낀 것만, 가방 것은 끼면 ar_do 가 넣는다) · ar_hit/ar_dmg(내보낸 뒤 끼고 뺀 명중 · 피해 차이) · arma4e(오버레이 카드의 아르마 이름) */
-  function armaProps(arma, props) {
+  function armaProps(arma, props, pw) {
     var pm = JSON.parse(props.pm4e || '[]').concat(arma.bag.pm),
       tr = JSON.parse(props.tr4e || '[]').concat(arma.bag.tr);
     arma.list.forEach(function (it) {
@@ -448,6 +448,7 @@
       };
       it.pm = pm.filter(mine);
       it.tr = tr.filter(mine);
+      it.h = armaHash(it, pw);
     });
     return {
       ar4e: JSON.stringify({ v: 1, max: arma.max, x: arma.x, list: arma.list }),
@@ -463,6 +464,16 @@
           })
       )
     };
+  }
+  /* 아르마 한 줄의 지문: 끼었는지 · 고른 번호 · 파워 자리 번호를 뺀 내용 — 맵툴이 「바뀐 아르마」를 가려낸다(Lib:4E ar_take) */
+  function armaHash(it, pw) {
+    var o = Object.assign({}, it, { on: 0, pi: 0, mk: (it.mk || []).length }),
+      mine = (it.pw || []).map(function (i) {
+        return Object.assign({}, pw[i], { off: 1 });
+      });
+    delete o.h;
+    delete o.pw;
+    return md5(new TextEncoder().encode(JSON.stringify([o, mine]))).slice(0, 12);
   }
   function baseCmd(tok, label, cmd) {
     var re = new RegExp(
@@ -856,25 +867,66 @@
      Lib:4E sheet_load 가 풀어 토큰에 덮어쓴다(그림은 안 실림 — 그림을 바꿨으면 토큰 파일로) */
   function newPasteText(ds) {
     var list = ds.map(function (d) {
-        var pack = newPack(d);
-        return { name: d.name, props: pack.props, macros: pack.macros };
-      }),
-      bytes = new TextEncoder().encode(JSON.stringify({ v: 2, list: list })),
+      var pack = newPack(d);
+      return { name: d.name, props: pack.props, macros: pack.macros };
+    });
+    return packText({ v: 2, list: list });
+  }
+  function packText(o) {
+    var bytes = new TextEncoder().encode(JSON.stringify(o)),
       bin = '';
     for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(bin);
   }
   /* 팀에 올라온 시트 전부의 글. mtDataOf 가 룰 데이터를 시트의 세팅으로 바꿔 가며 읽으므로 한 장씩 차례로 */
-  async function teamPasteText(team) {
+  async function teamData(team) {
     var pcs = await A().teamPcs(team),
       ds = [];
     for (var i = 0; i < pcs.length; i++) ds.push(await A().mtDataOf(pcs[i].id));
+    return ds;
+  }
+  function nameOf(d) {
+    return d.name;
+  }
+  async function teamPasteText(team) {
+    var ds = await teamData(team);
+    return { text: newPasteText(ds), names: ds.map(nameOf) };
+  }
+  /* 12-22 망령 「그걸 맵툴에 반영하는 것도」: 아르마만 — {v: 3, list: [{name, arma 아르마 줄들, pw 그 파워들}]}. 줄의 pw · mk 번호는 이 pw 안의 자리라 Lib:4E ar_take 가 토큰의 번호로 다시 매긴다 */
+  async function armaPasteText(team) {
+    var ds = await teamData(team),
+      list = ds.map(armaOnly);
     return {
-      text: newPasteText(ds),
-      names: ds.map(function (d) {
-        return d.name;
-      })
+      text: packText({ v: 3, list: list }),
+      names: ds.map(nameOf),
+      count: Math.max.apply(
+        null,
+        [0].concat(
+          list.map(function (x) {
+            return x.arma.length;
+          })
+        )
+      )
     };
+  }
+  function armaOnly(d) {
+    if (!d.arma) return { name: d.name, arma: [], pw: [] };
+    var props = newPack(d).props,
+      all = JSON.parse(props.pw4e),
+      pw = [],
+      arma = JSON.parse(props.ar4e).list.map(function (it) {
+        var at = {};
+        it.pw = (it.pw || []).map(function (i) {
+          at[i] = pw.push(Object.assign({}, all[i], { off: 1 })) - 1;
+          return at[i];
+        });
+        it.mk = (it.mk || []).map(function (m) {
+          return Object.assign({}, m, { i: at[m.i] });
+        });
+        it.on = 0;
+        return it;
+      });
+    return { name: d.name, arma: arma, pw: pw };
   }
   /* 붙여 넣기용 글: 맵툴의 decode() 로 풀 수 있게 주소 인코딩 (예전 꼴) */
   function pasteText() {
@@ -1228,6 +1280,7 @@
     tokenXml: tokenXml,
     pasteText: pasteText,
     teamPasteText: teamPasteText,
+    armaPasteText: armaPasteText,
     loader: LOADER
   };
   document.addEventListener('DOMContentLoaded', function () {

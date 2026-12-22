@@ -25,9 +25,13 @@
       return a.n < b.n ? -1 : 1;
     });
   }
-  /* 이 세팅에 아르마가 하나도 없으면 칸을 숨긴다(GM 은 첫 아르마를 만들 수 있게 보인다) */
+  /* 이 세팅에 아르마가 하나도 없으면 칸을 숨긴다(GM 은 첫 아르마를 만들 수 있게 보인다).
+     12-22 망령 「웹툴에서 슬롯 조절은 왜 안되고」: 팀 시트에서도 주인 · GM(ch.can)이면 낀 것이 없어도 보인다 */
   function armaShown(ch) {
-    return armaWorn(ch).length > 0 || (ch === cur && (armaAll().length > 0 || isGM('house')));
+    return armaWorn(ch).length > 0 || (armaCan(ch) && (armaAll().length > 0 || isGM('house')));
+  }
+  function armaCan(ch) {
+    return ch === cur || !!ch.can;
   }
   /* 12-19 망령 「슬롯 갯수 편집」: 캐릭터에 더한 슬롯(eq.armaSlots, 빼면 음수) — 전체는 레벨 기본 + 이것 + 낀 아르마의 「슬롯 더함」 */
   function armaAdd(ch) {
@@ -35,9 +39,6 @@
   }
   function armaMax(ch) {
     return D4EArma.maxOf(ch.level, armaWorn(ch), armaAdd(ch));
-  }
-  function armaSlotsBy(d) {
-    armaDo({ k: 'slots', d: d });
   }
   /* 슬롯 수 옆 설명: 기본 · 더한 것 · 아르마가 늘린 것 */
   function armaMaxNote(ch) {
@@ -274,8 +275,9 @@
       '<button class="mini ghost" data-arma="more" aria-label="슬롯 하나 늘리기">+</button></span>'
     );
   }
-  /* 12-21: 아래 선반을 보는 꼴 — q 찾는 글, list 효과 글이 같이 보이는 목록(끄면 단추만). 목록 꼴은 브라우저가 기억한다 */
-  var armaView = { q: '', list: armaListPref() };
+  /* 12-21: 아래 선반을 보는 꼴 — q 찾는 글, list 효과 글이 같이 보이는 목록(끄면 단추만 · 브라우저가 기억한다).
+     12-22: kind 분류 · pw 누르는 파워가 있는 것만 · can 지금 낄 수 있는 것만 */
+  var armaView = { q: '', kind: '', pw: false, can: false, list: armaListPref() };
   function armaListPref(set) {
     try {
       if (set != null) localStorage.setItem('d4e_arma_list', set ? '1' : '');
@@ -292,12 +294,18 @@
       return worn.indexOf(e) < 0 && bag.indexOf(e) < 0;
     });
   }
+  /* 분류 말고 거르는 것(찾는 글 · 파워 · 낄 수 있는 것) — 분류 단추의 개수도 이것으로 센다 */
   function armaFound(list) {
     var q = lc(armaView.q.trim());
-    if (!q) return list;
     return list.filter(function (e) {
-      return lc([e.n, D4EArma.partOf(e), armaShort(cur, e), D4EArma.statsKo(e)].join(' ')).indexOf(q) >= 0;
+      if (armaView.pw && !D4EArma.hasPower(e)) return false;
+      if (armaView.can && armaBlocked(e)) return false;
+      return !q || lc([e.n, D4EArma.partOf(e), D4EArma.kindOf(e), armaShort(cur, e), D4EArma.statsKo(e)].join(' ')).indexOf(q) >= 0;
     });
+  }
+  function armaBlocked(e) {
+    var st = armaStateOf(cur, e);
+    return st.why.length > 0 && !st.swap;
   }
   /* 12-19 망령 「조작 편의성이랑 ui 개선도 미리미리」: 고르는 창을 거치지 않고 부위별 단추를 한 번 눌러 낀다. 못 끼는 것은 흐리게, 까닭은 단추 위 글로.
      12-21: 찾기 칸 · 「효과 같이 보기」 목록 · 바꿔 끼기(⇄) */
@@ -319,26 +327,51 @@
     );
   }
   function armaShelfBody() {
-    var hit = armaFound(armaRest()),
+    var found = armaFound(armaRest()),
+      hit = found.filter(function (e) {
+        return !armaView.kind || D4EArma.kindOf(e) === armaView.kind;
+      }),
       item = armaView.list ? armaRowHtml : armaChipHtml,
       full = D4EArma.usedOf(armaWorn(cur)) >= armaMax(cur);
-    if (!hit.length) return '<p class="hint">「' + esc(armaView.q) + '」에 맞는 아르마가 없어요.</p>';
-    var groups = D4EArma.PARTS.concat(['']).map(function (p) {
+    if (!hit.length) return armaFilterHtml(found) + '<p class="hint">조건에 맞는 아르마가 없어요.</p>';
+    var groups = D4EArma.kindsOf(hit).map(function (k) {
       var es = hit.filter(function (e) {
-        return D4EArma.partOf(e) === p || (!p && D4EArma.PARTS.indexOf(D4EArma.partOf(e)) < 0);
+        return D4EArma.kindOf(e) === k;
       });
       return es.length
-        ? '<div class="ar-g' +
-            (armaView.list ? ' rows' : '') +
-            '"><small>' +
-            esc(p || '부위 없음') +
-            '</small><span>' +
-            es.map(item).join('') +
-            '</span></div>'
+        ? '<div class="ar-g' + (armaView.list ? ' rows' : '') + '"><small>' + esc(k) + '</small><span>' + es.map(item).join('') + '</span></div>'
         : '';
     });
     return (
-      (full ? '<p class="hint ar-full">슬롯이 가득 찼어요 — 낀 것을 빼면 낄 수 있어요. ⇄ 표시는 누르면 바로 바꿔 껴요.</p>' : '') + groups.join('')
+      armaFilterHtml(found) +
+      (full ? '<p class="hint ar-full">슬롯이 가득 찼어요 — 낀 것을 빼면 낄 수 있어요. ⇄ 표시는 누르면 바로 바꿔 껴요.</p>' : '') +
+      groups.join('')
+    );
+  }
+  /* 12-22 망령 「분류별로 필터링도 있어야」: 분류 단추 줄 + 파워 · 낄 수 있는 것 켜고 끄기. found = 분류로 거르기 전 */
+  function armaFilterHtml(found) {
+    var flag = function (k, label, tip) {
+      return (
+        '<button type="button" class="adb-pt' +
+        (armaView[k] ? ' on' : '') +
+        '" data-arma="' +
+        k +
+        '" aria-pressed="' +
+        armaView[k] +
+        '" title="' +
+        tip +
+        '">' +
+        label +
+        '</button>'
+      );
+    };
+    return (
+      '<div class="adb-parts ar-flt">' +
+      D4EArmaCard.kindBar('data-arma-kind', found, armaView.kind) +
+      '<span class="ar-flt-s"></span>' +
+      flag('pw', '누르는 파워', '세션 중에 단추로 쓰는 파워가 있는 것만') +
+      flag('can', '낄 수 있는 것', '지금 바로 끼거나 바꿔 낄 수 있는 것만') +
+      '</div>'
     );
   }
   /* 가방 줄: 누르면 끼기, × 는 가방에서 꺼내기(가진 것에서 지움) */
@@ -381,6 +414,7 @@
       '">' +
       armaPic(e, 'ar-ico') +
       esc(e.n) +
+      (D4EArma.partOf(e) ? '<small>' + esc(D4EArma.partOf(e)) + '</small>' : '') +
       (st.swap ? '<i aria-hidden="true">⇄</i>' : '') +
       '</button>'
     );
@@ -399,7 +433,7 @@
       esc(e.id) +
       '" title="눌러서 카드 보기">' +
       esc(e.n) +
-      '</b><small>' +
+      (D4EArma.partOf(e) ? '</b> ' + armaPartTag(e) + '<small>' : '</b><small>') +
       esc(text) +
       '</small>' +
       (st.why.length ? '<small class="' + (st.swap ? 'swp' : 'bad') + '">' + esc(armaTip(e, st)) + '</small>' : '') +
@@ -437,10 +471,18 @@
       D4EArma.importSeed(cur.set);
     },
     more: function () {
-      armaSlotsBy(1);
+      armaDo({ k: 'slots', d: 1 });
     },
     less: function () {
-      armaSlotsBy(-1);
+      armaDo({ k: 'slots', d: -1 });
+    },
+    pw: function () {
+      armaView.pw = !armaView.pw;
+      armaShelfRedraw();
+    },
+    can: function () {
+      armaView.can = !armaView.can;
+      armaShelfRedraw();
     },
     view: function () {
       armaView.list = armaListPref(!armaView.list);
@@ -452,13 +494,16 @@
     }
   };
   function armaPanelClick(ev) {
-    var t = ev.target.closest('[data-arma],[data-arma-off],[data-arma-on],[data-arma-bag],[data-arma-bagdel],[data-arma-card]');
+    var t = ev.target.closest('[data-arma],[data-arma-kind],[data-arma-off],[data-arma-on],[data-arma-bag],[data-arma-bagdel],[data-arma-card]');
     if (!t) return;
     var get = function (k) {
       return t.getAttribute('data-arma-' + k);
     };
     if (ARMA_ACTS[t.getAttribute('data-arma')]) ARMA_ACTS[t.getAttribute('data-arma')]();
-    else if (get('on')) armaWear(get('on'));
+    else if (get('kind') != null) {
+      armaView.kind = get('kind');
+      armaShelfRedraw();
+    } else if (get('on')) armaWear(get('on'));
     else if (get('bagdel')) armaBagDrop(get('bagdel'));
     else if (get('bag')) armaDo({ k: 'bag', id: get('bag') });
     else if (get('off')) armaTakeOff(get('off'));
@@ -468,7 +513,13 @@
   function armaPanelInput(ev) {
     if (!ev.target.hasAttribute('data-arma-q')) return;
     armaView.q = ev.target.value;
-    ev.currentTarget.querySelector('.ar-shelf-b').innerHTML = armaShelfBody();
+    armaShelfRedraw();
+  }
+  /* 거르기만 바뀌었을 때: 장비 탭 · 창의 선반만 */
+  function armaShelfRedraw() {
+    document.querySelectorAll('.ar-shelf-b').forEach(function (b) {
+      b.innerHTML = armaShelfBody();
+    });
   }
   /* 장비 탭 · 시트의 창이 같이 쓰는 아르마 칸 */
   function armaPanel() {
@@ -591,18 +642,28 @@
           '</span></div></div>'
         );
       });
+    /* 12-22 망령 「웹툴에서 슬롯 조절은 왜 안되고」: 슬롯 ± 를 창 속이 아니라 시트 줄에도(팀 시트에서도) */
+    var adj =
+      '<div class="gm-s ar-adj" title="' +
+      esc('전체 슬롯 — ' + armaMaxNote(ch)) +
+      '"><small>슬롯</small><button class="mini ghost" data-arma-slot="-1" aria-label="슬롯 하나 줄이기">−</button>' +
+      '<b>' +
+      max +
+      '</b><button class="mini ghost" data-arma-slot="1" aria-label="슬롯 하나 늘리기">+</button></div>';
     return (
       '<div class="gmain arma' +
       (worn.length ? '' : ' empty') +
       '"' +
-      (ch === cur ? ' data-gslot="아르마" title="눌러서 끼기 · 빼기"' : '') +
+      (armaCan(ch) ? ' data-gslot="아르마" title="눌러서 끼기 · 빼기"' : '') +
       '><div class="gm-l"><b>아르마</b><i>' +
       D4EArma.usedOf(worn) +
       '/' +
       max +
       '</i></div><div class="gm-c">' +
-      (worn.length ? tiles.join('') : '<span class="gm-none">비어 있음</span>') +
-      '</div></div>'
+      (worn.length ? tiles.join('') : '<span class="gm-none">비어 있음' + (armaCan(ch) ? ' — 눌러서 끼기' : '') + '</span>') +
+      '</div>' +
+      (armaCan(ch) ? adj : '') +
+      '</div>'
     );
   }
   /* 세션 노트의 아르마 목록(GM)에서 여는 창: id = 'new' 면 새 아르마. 다른 세팅의 아르마도 문서 그대로 연다 */
@@ -614,10 +675,10 @@
     }
     D4EArma.edit(el, set);
   }
-  /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것 — {max, used, add 더한 슬롯, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과, i 그림 주소}]} */
+  /* 요약(세션 노트가 읽는 sum.arma): 슬롯과 낀 것(12-22 부터 낀 것이 없어도 슬롯은 적는다 — 노트의 아르마 칸이 사라지지 않게) — {max, used, add 더한 슬롯, list: [{id, n 이름, p 부위, s 슬롯, t 한 줄 효과, i 그림 주소}]} */
   function armaSum(ch) {
     var worn = armaWorn(ch);
-    if (!worn.length) return undefined;
+    if (!worn.length && !armaAll().length) return undefined;
     return {
       max: armaMax(ch),
       used: D4EArma.usedOf(worn),
@@ -631,7 +692,7 @@
     };
   }
   /* 12-19 망령 「맵툴에 적용 되는지도 체크하고 맵툴 기능도」: 토큰의 ar4e — 맵툴(Lib:4E ar_do)이 끼고 뺄 때 읽는 규칙 · 수치.
-     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, im 맵툴 그림 주소, pk 고르는 것, pi 고른 번호, on}], bag 가방 것의 파워 · 보정}
+     {max 레벨 기본 + 더한 슬롯, x 내보낼 때 이미 들어간 수치 합, list: [{id, n, p 부위, c 분류, s 슬롯, add 늘리는 슬롯, ban, two, lv, t 한 줄, b 수치, im 맵툴 그림 주소, pk 고르는 것, pi 고른 번호, on}], bag 가방 것의 파워 · 보정}
      파워 · 패시브 단추 번호는 mt.js newPack 이 붙인다 */
   /* 12-22 망령 「가방은 제작기에 추가해 둔 것으로 연동」: 맵툴 토큰의 가방에는 시트 가방(eq.armaBag)에 더해, 이 세팅의 아르마 DB 에서 팀(캠페인)별 설정(js/arma_pack.js — 기본은 전체)이 고른 것을 싣는다
      — 제작기에 아르마를 추가하고 토큰을 다시 뽑으면(또는 「시트 불러오기」) 맵툴 아르마 창에서 바로 끼울 수 있다. 시트 가방 것이 앞에 온다 */
@@ -678,6 +739,7 @@
       id: e.id,
       n: e.n,
       p: D4EArma.partOf(e),
+      c: D4EArma.kindOf(e),
       s: D4EArma.costOf(e),
       add: D4EArma.addOf(e),
       ban: D4EArma.listOf(e, '착용 불가 부위'),
@@ -724,7 +786,7 @@
     var worn = armaWorn(ch),
       bag = armaBag(ch),
       card = function (e) {
-        var o = { id: e.id, n: e.n, p: D4EArma.partOf(e), t: armaShort(ch, e), line: D4EArma.line(e) };
+        var o = { id: e.id, n: e.n, p: D4EArma.partOf(e), c: D4EArma.kindOf(e), pw: D4EArma.hasPower(e), t: armaShort(ch, e), line: D4EArma.line(e) };
         if (e.img && !/^data:/.test(e.img)) o.i = e.img;
         return o;
       },
@@ -736,6 +798,9 @@
       used: D4EArma.usedOf(worn),
       max: armaMax(ch),
       note: armaMaxNote(ch),
+      kinds: D4EArma.kindsOf(armaAll()).map(function (k) {
+        return { n: k, c: D4EArma.kindColor(k) };
+      }),
       bad: D4EArma.problems(worn, ch.level, armaAdd(ch)),
       worn: worn.map(function (e) {
         var o = card(e),

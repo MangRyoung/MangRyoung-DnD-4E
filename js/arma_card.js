@@ -16,6 +16,45 @@
   function colorOf(e) {
     return PART_COLOR[D4EArma.partOf(e)] || '#8a7650';
   }
+  /* 12-22 망령 「분류별로 필터링도 있어야」: 거르는 단추 줄 — opts [[값, 이름, 색]], count(값) 개수. 시트의 아르마 창 · 아르마 DB 가 같이 쓴다 */
+  function chipBar(attr, opts, now, count) {
+    return opts
+      .map(function (o) {
+        var n = count(o[0]);
+        return (
+          '<button type="button" class="adb-pt' +
+          (now === o[0] ? ' on' : '') +
+          '" ' +
+          attr +
+          '="' +
+          esc(o[0]) +
+          '"' +
+          (o[2] ? ' style="--pc:' + o[2] + '"' : '') +
+          (n || now === o[0] ? '' : ' disabled') +
+          ' aria-pressed="' +
+          (now === o[0]) +
+          '">' +
+          esc(o[1]) +
+          ' <i>' +
+          n +
+          '</i></button>'
+        );
+      })
+      .join('');
+  }
+  /* 분류 단추 줄. list = 거르기 전의 아르마들 */
+  function kindBar(attr, list, now) {
+    var opts = [['', '전체', '']].concat(
+      D4EArma.kindsOf(list).map(function (k) {
+        return [k, k, D4EArma.kindColor(k)];
+      })
+    );
+    return chipBar(attr, opts, now, function (v) {
+      return list.filter(function (e) {
+        return !v || D4EArma.kindOf(e) === v;
+      }).length;
+    });
+  }
   /* 저장소 그림(img/arma/…)은 제작기 주소로 — 세션 노트 문서에 그려도 보이게 */
   function srcOf(img) {
     return /^(https?|data|blob):/.test(img) ? img : new URL(img, location.href).href;
@@ -26,7 +65,11 @@
   }
   function tagsHtml(e, o) {
     var sp = e.sp || {},
-      t = ['<span class="arc-part">' + esc(D4EArma.partOf(e) || '부위 없음') + '</span>', '<span>슬롯 ' + D4EArma.costOf(e) + '</span>'];
+      t = [
+        '<span class="arc-part">' + esc(D4EArma.partOf(e) || '부위 없음') + '</span>',
+        '<span>분류 ' + esc(D4EArma.kindOf(e)) + '</span>',
+        '<span>슬롯 ' + D4EArma.costOf(e) + '</span>'
+      ];
     if (D4EArma.addOf(e)) t.push('<span class="arc-up">끼면 슬롯 ' + (D4EArma.addOf(e) > 0 ? '+' : '') + D4EArma.addOf(e) + '</span>');
     if (+sp['Level']) t.push('<span>' + esc(sp['Level']) + '레벨부터</span>');
     if (o.set) t.push('<span class="arc-set">' + esc(o.set) + '</span>');
@@ -161,5 +204,5 @@
       '</article>'
     );
   }
-  window.D4EArmaCard = { html: html, colorOf: colorOf, srcOf: srcOf };
+  window.D4EArmaCard = { html: html, colorOf: colorOf, srcOf: srcOf, chipBar: chipBar, kindBar: kindBar };
 })();

@@ -8,7 +8,7 @@
   var A = function () {
     return window.D4EApp;
   };
-  var V = { q: '', set: '', part: '', sort: 'n', sel: null, wear: null, wearAt: 0 };
+  var V = { q: '', set: '', part: '', kind: '', sort: 'n', sel: null, wear: null, wearAt: 0 };
   var SORTS = [
     ['n', '이름 순'],
     ['lv', '레벨 순'],
@@ -30,15 +30,20 @@
   function lvOf(e) {
     return +(e.sp || {})['Level'] || 0;
   }
-  /* anyPart = 부위는 따지지 않고(부위 단추의 개수를 셀 때) */
-  function hit(d, anyPart) {
+  /* skip = 따지지 않을 것('part' · 'kind') — 그 줄 단추의 개수를 셀 때 */
+  function hit(d, skip) {
     var e = d.el,
       p = D4EArma.partOf(e);
     if (V.set && (V.set === '_common' ? d.set : d.set && d.set !== V.set)) return false;
-    if (anyPart !== true && V.part && (V.part === NO_PART ? p : p !== V.part)) return false;
+    if (skip !== 'kind' && V.kind && D4EArma.kindOf(e) !== V.kind) return false;
+    if (skip !== 'part' && V.part && (V.part === NO_PART ? p : p !== V.part)) return false;
     if (!V.q) return true;
     var sp = e.sp || {};
-    return lc([e.n, p, sp['Property'], sp['Power'], sp['Special'], sp['장비 조건'], e.fl, D4EArma.line(e)].join(' ')).indexOf(lc(V.q)) >= 0;
+    return (
+      lc([e.n, p, D4EArma.kindOf(e), sp['Property'], sp['Power'], sp['Special'], sp['장비 조건'], e.fl, D4EArma.line(e)].join(' ')).indexOf(
+        lc(V.q)
+      ) >= 0
+    );
   }
   var SORT_FN = {
     n: function (a, b) {
@@ -53,7 +58,9 @@
   };
   function shown() {
     return rows()
-      .filter(hit)
+      .filter(function (d) {
+        return hit(d);
+      })
       .sort(SORT_FN[V.sort] || SORT_FN.n);
   }
   /* 낀 캐릭터: 팀 시트 목록(가벼운 칸만)의 eq.arma — 1분 안에 다시 읽지 않는다 */
@@ -124,46 +131,40 @@
       '</select><select id="adbSort">' +
       optList(SORTS, V.sort) +
       '</select><span class="sp"></span>' +
-      (g ? '<button data-adb="new">+ 새 아르마</button>' : '') +
+      (g
+        ? '<button data-adb="new">+ 새 아르마</button><button data-adb="quick" title="글이나 표를 붙여 넣어 한 번에 여러 개를 만들어요">여러 개 등록</button>'
+        : '') +
       '<button class="ghost" data-adb="export" title="보이는 아르마를 파일(JSON)로 받아요 — 다른 세팅 · 백업용">파일로 내보내기</button>' +
       (g ? '<button class="ghost" data-adb="import" title="내보낸 파일을 다시 넣어요. 같은 아르마는 덮어써요">파일에서 넣기</button>' : '') +
       (g ? '<button class="ghost" data-adb="seed" title="맵툴 캠페인의 아르마 카드 23장을 보는 세팅에 넣어요">대투기장 카드 들여오기</button>' : '') +
       '<input type="file" id="adbFile" accept=".json,application/json" hidden>'
     );
   }
-  /* 12-21 망령 「ui/작동/조작/추가나 편집 모두 개선」: 부위는 고르는 칸 대신 개수가 보이는 단추 줄 — 세팅 · 찾는 글로 거른 뒤의 개수 */
-  function partsHtml() {
-    var base = rows().filter(function (d) {
-        return hit(d, true);
-      }),
-      count = function (v) {
-        return base.filter(function (d) {
-          var p = D4EArma.partOf(d.el);
-          return !v || (v === NO_PART ? !p : p === v);
+  /* 12-21 망령 「ui/작동/조작/추가나 편집 모두 개선」: 부위는 고르는 칸 대신 개수가 보이는 단추 줄. 12-22: 그 위에 분류(하는 일) 줄 — 줄마다 다른 줄로 거른 뒤의 개수 */
+  function chipsHtml() {
+    var els = function (skip) {
+        return rows()
+          .filter(function (d) {
+            return hit(d, skip);
+          })
+          .map(function (d) {
+            return d.el;
+          });
+      },
+      byPart = els('part'),
+      opts = partOpts().map(function (o) {
+        return o.concat(o[0] && o[0] !== NO_PART ? D4EArmaCard.colorOf({ sp: { '부위': o[0] } }) : '');
+      });
+    return (
+      '<span class="adb-pl">분류</span>' +
+      D4EArmaCard.kindBar('data-adb-kind', els('kind'), V.kind) +
+      '<span class="adb-pl">부위</span>' +
+      D4EArmaCard.chipBar('data-adb-part', opts, V.part, function (v) {
+        return byPart.filter(function (e) {
+          return !v || (v === NO_PART ? !D4EArma.partOf(e) : D4EArma.partOf(e) === v);
         }).length;
-      };
-    return partOpts()
-      .map(function (o) {
-        var n = count(o[0]),
-          c = o[0] && o[0] !== NO_PART ? D4EArmaCard.colorOf({ sp: { '부위': o[0] } }) : '';
-        return (
-          '<button type="button" class="adb-pt' +
-          (V.part === o[0] ? ' on' : '') +
-          '" data-adb-part="' +
-          esc(o[0]) +
-          '"' +
-          (c ? ' style="--pc:' + c + '"' : '') +
-          (n ? '' : ' disabled') +
-          ' aria-pressed="' +
-          (V.part === o[0]) +
-          '">' +
-          esc(o[1]) +
-          ' <i>' +
-          n +
-          '</i></button>'
-        );
       })
-      .join('');
+    );
   }
   /* 세팅이 둘 넘게 섞여 보일 때만 줄에 세팅 이름을 적는다 */
   function mixedSets() {
@@ -178,7 +179,8 @@
       w = wearers(d.id).length,
       cost = D4EArma.costOf(e),
       bits = [
-        D4EArma.partOf(e) || '부위 없음',
+        D4EArma.kindOf(e),
+        D4EArma.partOf(e) !== D4EArma.kindOf(e) ? D4EArma.partOf(e) : '',
         cost !== 1 ? '슬롯 ' + cost : '',
         lvOf(e) ? lvOf(e) + '레벨' : '',
         mixedSets() ? setName(d.set) : ''
@@ -233,7 +235,7 @@
     $('adbCount').textContent =
       L.length + '개' + (L.length !== rows().length ? ' (전체 ' + rows().length + ')' : '') + (gm() ? ' · 두 번 누르면 고치기' : '');
     $('adbPackBar').innerHTML = gm() ? D4EArmaPack.barHtml() : '';
-    $('adbParts').innerHTML = partsHtml();
+    $('adbParts').innerHTML = chipsHtml();
     $('adbList').innerHTML = L.length
       ? L.map(rowHtml).join('')
       : '<p class="hint">' + (rows().length ? '조건에 맞는 아르마가 없어요.' : '아직 아르마가 없어요.') + '</p>';
@@ -262,6 +264,22 @@
   function afterSave(out) {
     V.sel = out ? out.id : null;
     render();
+  }
+  /* 아르마가 가장 많은 세팅 — 세팅을 고르지 않고 「여러 개 등록」을 눌렀을 때 넣을 곳 */
+  function mainSet() {
+    var n = {};
+    rows().forEach(function (d) {
+      if (d.set) n[d.set] = (n[d.set] || 0) + 1;
+    });
+    return Object.keys(n).sort(function (a, b) {
+      return n[b] - n[a];
+    })[0];
+  }
+  function afterQuick(els) {
+    V.sel = els[0].id;
+    V.sort = 'at';
+    render();
+    A().status('아르마 ' + els.length + '개를 등록했어요 — 「맵툴로 보내기」로 토큰 가방에 넣을 수 있어요');
   }
   async function del(d) {
     if (!A().canGM('하우스룰')) return;
@@ -326,6 +344,8 @@
     var d = byId(V.sel),
       set = V.set && V.set !== '_common' ? V.set : '';
     if (k === 'new') D4EArma.edit(null, set, { common: V.set === '_common', saved: afterSave });
+    else if (k === 'quick') D4EArmaQuick.open(set || mainSet(), afterQuick);
+    else if (k === 'send') D4EArmaSend.open(D4EArmaPack.teamNow());
     else if (k === 'seed') D4EArma.importSeed(set || undefined);
     else if (k === 'packAll' || k === 'packNone') packShown(k === 'packAll');
     else if (k === 'export') exportFile();
@@ -362,10 +382,14 @@
     root.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-adb]'),
         pt = ev.target.closest('[data-adb-part]'),
+        kd = ev.target.closest('[data-adb-kind]'),
         r = ev.target.closest('[data-adb-id]');
       if (ev.target.closest('[data-adb-pack]')) return;
       if (b) act(b.getAttribute('data-adb'));
-      else if (pt) {
+      else if (kd) {
+        V.kind = kd.getAttribute('data-adb-kind');
+        renderList();
+      } else if (pt) {
         V.part = pt.getAttribute('data-adb-part');
         renderList();
       } else if (r) {

@@ -113,20 +113,22 @@ async function makeDoc(p) {
     out.rptok = fs.statSync(process.env.ARMA_RPTOK).size;
     await p.click('#mtBox [data-mt="close"]');
   }
+  /* 단추 글에서 이름만(부위 · ⇄ 는 뺀다) */
+  const bagNames = () => p.$$eval('#armaBox .ar-bag .ar-chip', (x) => x.map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()));
   /* 아르마 칸의 가방 줄: × 로 지우기 · 눌러서 끼기 · 빼면 가방으로 */
   await p.click('#sheet .gmain.arma .gm-l');
   await p.waitForSelector('#armaBox .ar-bag');
-  out.bag0 = await p.$$eval('#armaBox .ar-bag .ar-chip', (x) => x.map((e) => e.textContent.trim()));
+  out.bag0 = await bagNames();
   await p.screenshot({ path: 'shots/' + tag + 'arma_bag.png' });
   await p.click('#armaBox [data-arma-bagdel="ID_HOUSE_ARMA_M4"]');
-  out.bag1 = await p.$$eval('#armaBox .ar-bag .ar-chip', (x) => x.map((e) => e.textContent.trim()));
+  out.bag1 = await bagNames();
   out.shelfBack = await p.$$eval('#armaBox .ar-shelf [data-arma-on="ID_HOUSE_ARMA_M4"]', (x) => x.length);
   await p.click('#armaBox .ar-bag [data-arma-on="ID_HOUSE_ARMA_M6"]');
   await p.waitForTimeout(300);
   out.wornAfter = await p.$$eval('#armaBox .ar-card b', (x) => x.map((e) => e.textContent));
   await p.click('#armaBox [data-arma-off="ID_HOUSE_ARMA_M1"]');
   await p.waitForTimeout(300);
-  out.bag2 = await p.$$eval('#armaBox .ar-bag .ar-chip', (x) => x.map((e) => e.textContent.trim()));
+  out.bag2 = await bagNames();
   out.ok2 = out.bag0.length === 3 && out.bag1.length === 2 && out.shelfBack === 1 && out.wornAfter.includes('사리풀 영약') && out.bag2.includes('세그만타타');
   console.log(JSON.stringify(out, null, 1));
   console.log('errors', t.errors);

@@ -448,7 +448,7 @@
           '</div></div>'
         : '') + (pb || '<p class="hint">아직 없어요.</p>')
     );
-    if (ch === cur || (r.worn && r.worn.length))
+    if (ch === cur || (r.worn && r.worn.length) || armaShown(ch))
       h += sec(
         'gear',
         '장비 <span class="hint">' + (r.worn || []).length + (ch === cur ? ' · 줄을 누르면 고르거나 바꿀 수 있어요' : '') + '</span>',

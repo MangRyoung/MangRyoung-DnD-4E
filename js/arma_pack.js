@@ -63,7 +63,8 @@
         ? '<button class="mini ghost" data-adb="packAll">보이는 것 모두 싣기</button><button class="mini ghost" data-adb="packNone">보이는 것 모두 빼기</button><span class="hint">' +
           r.ids.length +
           '개 고름 — 목록의 네모를 눌러 골라요</span>'
-        : '<span class="hint">시트에서 낀 것 · 가방 것은 늘 실려요</span>')
+        : '<span class="hint">시트에서 낀 것 · 가방 것은 늘 실려요</span>') +
+      '<button class="mini" data-adb="send" title="이 팀 토큰의 아르마 가방만 새로 맞추는 글을 만들어요">맵툴로 보내기</button>'
     );
   }
   /* 목록 줄의 고르기 네모 — 「고른 것만」 일 때만 */
@@ -87,5 +88,19 @@
     });
     return save({ m: 'pick', ids: on ? ids.concat(armaIds) : ids });
   }
-  window.D4EArmaPack = { filter: filter, ruleOf: ruleOf, barHtml: barHtml, boxHtml: boxHtml, setTeam: setTeam, setMode: setMode, toggle: toggle };
+  /* 새로 등록한 아르마: 보고 있는 팀이 「고른 것만」이면 거기에 더한다 */
+  async function addNew(armaIds) {
+    if (teamNow() && ruleOf(teamNow()).m === 'pick') await toggle(armaIds, true);
+  }
+  window.D4EArmaPack = {
+    teamNow: teamNow,
+    addNew: addNew,
+    filter: filter,
+    ruleOf: ruleOf,
+    barHtml: barHtml,
+    boxHtml: boxHtml,
+    setTeam: setTeam,
+    setMode: setMode,
+    toggle: toggle
+  };
 })();

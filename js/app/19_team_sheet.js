@@ -169,6 +169,7 @@
       bb = teamBuilt(row),
       ch = bb.ch,
       r = bb.r;
+    ch.can = canEdit;
     var ts = $('teamSheet');
     ts.hidden = false;
     ts.innerHTML =
@@ -184,6 +185,7 @@
     teamCtx = { map: shTr(ch.tr), edit: false };
     teamCalc = { r: r, ch: ch };
     wireSheet(ts, r);
+    teamArmaWire(ts, row);
     ts.scrollIntoView({ behavior: 'smooth' });
     ts.querySelector('[data-ts=close]').onclick = function (ev) {
       ev.stopPropagation();
@@ -203,6 +205,39 @@
         ev.stopPropagation();
         teamFull(row).then(teamEditSheet, teamReadFail);
       };
+  }
+  /* 12-22 망령 「웹툴에서 슬롯 조절은 왜 안되고」: 팀 시트의 아르마 줄 — ± 는 여기서 바로 저장하고(노트와 같은 길 noteArma), 줄을 누르면 만들기 화면에서 끼고 뺀다 */
+  function teamArmaWire(ts, row) {
+    var box = ts.querySelector('.gmain.arma[data-gslot]');
+    if (!box) return;
+    box.onclick = function (ev) {
+      var b = ev.target.closest('[data-arma-slot]');
+      if (!b && ev.target.closest('.gt-n')) return;
+      ev.stopPropagation();
+      if (b) teamArmaSlot(ts, row, box, +b.getAttribute('data-arma-slot'));
+      else
+        teamFull(row).then(function (full) {
+          teamEditSheet(full);
+          armaManage();
+        }, teamReadFail);
+    };
+  }
+  async function teamArmaSlot(ts, row, box, d) {
+    if (box._busy) return;
+    box._busy = true;
+    try {
+      await noteArma(row.id, { k: 'slots', d: d });
+      var now = await D4EShare.get(row.id),
+        ch = teamBuilt(now).ch;
+      ch.can = true;
+      Object.assign(row.data, { eq: now.data.eq, sum: now.data.sum, at: now.data.at });
+      box.outerHTML = armaGearHtml(ch);
+      teamArmaWire(ts, row);
+      toast('슬롯을 바꿔 저장했어요 — 전체 ' + armaMax(ch) + '칸');
+    } catch (err) {
+      box._busy = false;
+      toast(err.message);
+    }
   }
   /* 12-19 망령 「supa 용량 문제도 검토」: 팀 목록은 큰 그림(얼굴 · 스탠딩 · 컷신)과 버전 없이 읽는다 — 시트 보기 · 한 장 요약에는 안 쓰는 것들.
      고쳐서 다시 쓰는 일(시트 고치기 · 내리기 · 팀 옮기기)만 그 한 장을 통째로 받는다 */
