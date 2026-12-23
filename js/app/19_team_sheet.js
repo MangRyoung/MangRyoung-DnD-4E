@@ -158,6 +158,18 @@
         : '만들기 화면으로 가져왔어요. 고치면 저절로 저장돼요'
     );
   }
+  /* 12-23 망령 「디자인 감각 재검토」: 「시트 보기」 머리줄이 사이트 머리줄을 덮지 않게, 사이트 머리줄 높이를 --top-h 로 알려 준다(css/type.css 가 읽는다) */
+  var topWatch = null;
+  function watchTopHeight() {
+    var top = document.querySelector('header.top');
+    if (topWatch || !top || !window.ResizeObserver) return;
+    function tell() {
+      document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px');
+    }
+    tell();
+    topWatch = new ResizeObserver(tell);
+    topWatch.observe(top);
+  }
   /* 팀 시트 보기: 아래 칸(teamSheet)에 온 시트를 펼친다 */
   function teamOpenSheet(row, onClose) {
     if (!db) {
@@ -186,6 +198,7 @@
     teamCalc = { r: r, ch: ch };
     wireSheet(ts, r);
     teamArmaWire(ts, row);
+    watchTopHeight();
     ts.scrollIntoView({ behavior: 'smooth' });
     ts.querySelector('[data-ts=close]').onclick = function (ev) {
       ev.stopPropagation();

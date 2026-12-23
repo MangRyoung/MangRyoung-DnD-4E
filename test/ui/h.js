@@ -39,7 +39,13 @@ async function start(opt) {
   page.on('pageerror', (e) => errors.push(String(e.message)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.route('**/supabase.min.js', (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(__dirname + '/fake_supabase.js', 'utf8') }));
-  await page.route(/^https?:\/\/(?!localhost)/, (r) => (r.request().url().includes('supabase.min.js') ? r.fallback() : r.abort()));
+  /* 바깥 글꼴 css(Pretendard · 명조)는 빈 css 로 답한다 — 막기만 하면 콘솔 오류로 잡힌다 */
+  await page.route(/^https?:\/\/(?!localhost)/, (r) => {
+    const url = r.request().url();
+    if (url.includes('supabase.min.js')) return r.fallback();
+    if (/fonts\.googleapis\.com|pretendard/.test(url)) return r.fulfill({ contentType: 'text/css', body: '' });
+    return r.abort();
+  });
   if (opt.db) await page.addInitScript((db) => { window.__FAKE_DB = db; }, opt.db);
   await page.goto('http://localhost:' + srv.address().port + '/index.html');
   await page.waitForFunction(() => window.D4EApp && window.D4EMon && window.D4EEnc, null, { timeout: 60000 });

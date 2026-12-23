@@ -1,0 +1,27 @@
+/* 12-23 망령 「전체적인 디자인 감각 재검토」 → 글꼴 · 글 위계 한 벌. app.css 뒤에 싣는다.
+ * 본문 = Pretendard(전에는 이름만 적혀 있고 싣지 않아 맑은 고딕으로 나왔다) · 제목 = 명조(룰북 느낌) · 숫자는 폭 고정. */
+:root{--font:"Pretendard Variable","Pretendard","Malgun Gothic",system-ui,sans-serif;--serif:"Noto Serif KR","Nanum Myeongjo","Batang",serif}
+body{font-family:var(--font);font-feature-settings:"tnum"}
+h1,h2,details.sec>summary{font-family:var(--serif);letter-spacing:-.01em}
+h1{font-weight:900}
+h2{font-size:20px;font-weight:700}
+/* 묶음 제목이 본문(15px)보다 작아(14px) 시트가 한 덩어리로 읽혔다 → 제목을 키우고 굵은 줄로 가른다. 묶음 안의 묶음은 한 단 작게 */
+details.sec{margin-top:20px}
+details.sec>summary{font-size:17px;border-bottom:2px solid var(--ink);padding:4px 0 5px}
+/* 제목 옆의 꼬리표 · 도움말 · 단추는 본문 글꼴 그대로 */
+h2>*,details.sec>summary>*:not(.pgh){font-family:var(--font);letter-spacing:0}
+details.sec details.sec{margin-top:14px}
+details.sec details.sec>summary{font-size:15px;border-bottom:1px solid var(--line)}
+/* 긴 설정 글은 한 줄에 100자가 넘지 않게 */
+.bio p{max-width:68ch;font-size:15px;line-height:1.8}
+.bio b{font-size:12px;letter-spacing:.06em}
+/* 팀 시트의 「시트 보기」 머리줄이 사이트 머리줄을 덮던 것: 그 아래에 붙인다(--top-h 는 js/app/19_team_sheet.js 가 잰다) */
+.tsbar{top:var(--top-h,0px)}
+#teamSheet{scroll-margin-top:var(--top-h,0px)}
+@media (max-width:860px){
+  /* 휴대폰은 사이트 머리줄이 서너 줄(220px)이라 화면에 붙여 두지 않는다 */
+  .top{position:static}
+  .tsbar{top:0}
+  #teamSheet{scroll-margin-top:0}
+  details.sec>summary{font-size:16px}
+}
