@@ -128,6 +128,10 @@
         '<textarea data-hx="text" placeholder="내용 (효과를 그대로 적어요)">' +
         esc(x.text) +
         '</textarea>' +
+        '<textarea data-hx="fx" class="hxo-fxin" placeholder="자동화 구문 (없어도 돼요) — 예: 상시: 보정 명중+1 전투우위 · 부여 사슬 연장 모드 자신 조우" spellcheck="false">' +
+        esc((x.id && (cur.fx || {})['p:h:' + x.id]) || '') +
+        '</textarea>' +
+        hxFxTools('main') +
         '<div class="hxo-h">선택지 <span class="hint">여럿 중 하나를 고르는 능력이면 여기에. 선택지마다 자동화 구문을 붙일 수 있어요</span></div><div class="hxo-ed">' +
         (x.opts || [])
           .map(function (o) {

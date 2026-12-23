@@ -15,7 +15,9 @@
     $('sheet').innerHTML = sheetHtml(cur, res);
     wireSheet($('sheet'), res);
     $('featBox').innerHTML = extraHtml(cur, res);
+    $('featBox').onchange = $('featBox').oninput = hxFxEvent;
     $('featBox').onclick = function (ev) {
+      if (hxFxEvent(ev)) return;
       var hx = ev.target.closest(
         '[data-hxadd],[data-hxedit],[data-hxsave],[data-hxdel],[data-hxcancel],[data-hxcat],[data-hxpick],[data-hxoadd],[data-hxodel]'
       );
@@ -165,6 +167,7 @@
           ex.cat = g('cat');
           ex.step = g('step');
           ex.text = f2.querySelector('[data-hx=text]').value.trim();
+          hxSaveFx('p:h:' + ex.id, g('fx'));
           var oldO = (ex.opts || []).map(function (o) {
               return o.id;
             }),
