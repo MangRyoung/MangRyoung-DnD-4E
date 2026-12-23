@@ -108,42 +108,6 @@
         y = HB_ORDER.indexOf(b);
       return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || (a < b ? -1 : 1);
     });
-    var hxForm = function (x) {
-      x = x || { id: '', n: '', cat: '', step: '', text: '' };
-      return (
-        '<div class="hxform" data-hxid="' +
-        esc(x.id) +
-        '"><div class="hx-r"><input type="text" data-hx="n" placeholder="이름" value="' +
-        esc(x.n) +
-        '"><input type="text" data-hx="step" placeholder="단계" value="' +
-        esc(x.step) +
-        '" title="예: 1, 2, 1-2"></div>' +
-        '<div class="hx-r kwbox">' +
-        HB_ORDER.map(function (c) {
-          return '<button type="button" class="opt' + (x.cat === c ? ' on' : '') + '" data-hxcat="' + c + '">' + c + '</button>';
-        }).join('') +
-        '<input type="text" data-hx="cat" placeholder="분류" value="' +
-        esc(x.cat) +
-        '"></div>' +
-        '<textarea data-hx="text" placeholder="내용 (효과를 그대로 적어요)">' +
-        esc(x.text) +
-        '</textarea>' +
-        '<textarea data-hx="fx" class="hxo-fxin" placeholder="자동화 구문 (없어도 돼요) — 예: 상시: 보정 명중+1 전투우위 · 부여 사슬 연장 모드 자신 조우" spellcheck="false">' +
-        esc((x.id && (cur.fx || {})['p:h:' + x.id]) || '') +
-        '</textarea>' +
-        hxFxTools('main') +
-        '<div class="hxo-h">선택지 <span class="hint">여럿 중 하나를 고르는 능력이면 여기에. 선택지마다 자동화 구문을 붙일 수 있어요</span></div><div class="hxo-ed">' +
-        (x.opts || [])
-          .map(function (o) {
-            return hxOptRow(o, (cur.fx || {})['p:h:' + x.id + ':' + o.id] || '');
-          })
-          .join('') +
-        '</div><div class="hx-r"><button type="button" class="mini ghost" data-hxoadd="1">+ 선택지</button></div>' +
-        '<div class="hx-r"><button class="mini" data-hxsave="1">저장</button>' +
-        (x.id ? '<button class="mini ghost" data-hxdel="' + esc(x.id) + '">지우기</button>' : '') +
-        '<button class="mini ghost" data-hxcancel="1">그만두기</button></div></div>'
-      );
-    };
     var hb = order
       .map(function (c) {
         return (
@@ -154,7 +118,7 @@
             })
             .map(function (it) {
               if (mine && it.own && hbEditing === it.id)
-                return hxForm(
+                return hxFormHtml(
                   (ch.hbx || []).filter(function (x) {
                     return x.id === it.id;
                   })[0]
@@ -183,7 +147,7 @@
         );
       })
       .join('');
-    var own = hxPanel(ch, mine, 'data-hxedit', hbEditing, hxForm);
+    var own = hxPanel(ch, mine, 'data-hxedit', hbEditing, hxFormHtml);
     hb = own + hb;
     var hbN = items.length + (ch.hbx || []).length;
     var hasShared = mine && D4EHouse.custom(db).length > 0;
@@ -195,7 +159,7 @@
             (hb || (mine && hbEditing !== 'new' ? '<p class="hint">이 캐릭터만의 능력을 여기에 적어요.</p>' : '')) +
               (mine
                 ? hbEditing === 'new'
-                  ? hxForm()
+                  ? hxFormHtml()
                   : '<div class="hb-bar"><button class="mini" data-hxadd="1">+ 추가</button>' +
                     (hasShared ? '<button class="mini ghost" data-hbadd="1">공용에서 고르기</button>' : '') +
                     '</div>'

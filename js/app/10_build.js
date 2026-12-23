@@ -15,9 +15,9 @@
     $('sheet').innerHTML = sheetHtml(cur, res);
     wireSheet($('sheet'), res);
     $('featBox').innerHTML = extraHtml(cur, res);
-    $('featBox').onchange = $('featBox').oninput = hxFxEvent;
+    $('featBox').onchange = $('featBox').oninput = hxFormEvent;
     $('featBox').onclick = function (ev) {
-      if (hxFxEvent(ev)) return;
+      if (hxFormEvent(ev)) return;
       var hx = ev.target.closest(
         '[data-hxadd],[data-hxedit],[data-hxsave],[data-hxdel],[data-hxcancel],[data-hxcat],[data-hxpick],[data-hxoadd],[data-hxodel]'
       );

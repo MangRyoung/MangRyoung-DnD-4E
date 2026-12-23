@@ -591,7 +591,11 @@ body.noscroll{overflow:hidden}
 .hxo-x{font-size:13.5px;line-height:1.55}
 .hxo-fx{margin-top:6px;padding:4px 7px;border-radius:6px;font:12px/1.5 ui-monospace,Consolas,monospace;background:color-mix(in srgb,#8a5b9f 9%,transparent);color:#6d3f85}
 .hxo-ed{display:flex;flex-direction:column;gap:8px}.hxo-row{border:1px dashed #b9a3c6;border-radius:9px;padding:7px;display:flex;flex-direction:column;gap:5px}
-.hxo-row input[type=text]{width:100%}.hxo-row .hx-r input{flex:1;width:auto}.hxo-row textarea{width:100%;min-height:54px}.hxform>.hxo-fxin{min-height:36px;font:12.5px/1.5 ui-monospace,monospace}.hx-fxt{flex-wrap:wrap;align-items:center}.hxo-row .hxo-fxin{min-height:36px;font:12.5px/1.5 ui-monospace,Consolas,monospace}
+.hxo-row input[type=text]{width:100%}.hxo-row .hx-r input{flex:1;width:auto}.hxo-row textarea{width:100%;min-height:54px}.hxform .hxo-fxin{min-height:44px;font:12.5px/1.5 ui-monospace,Consolas,monospace}.hx-fxt{flex-wrap:wrap;align-items:center}
+.hxf-h{font-weight:700;font-size:15px;color:#6c3483}.hxf-f{display:flex;flex-direction:column;gap:3px;min-width:0}.hxf-lab{font-size:12.5px;font-weight:700;color:var(--ink)}.hxf-lab .hint{font-weight:400}
+.hxf-f input[type=text]{width:100%}.hxf-f .kwbox input[type=text]{width:140px}.hxf-grow{flex:1 1 200px}.hxf-step{flex:0 0 120px}.hxf-fx{border-left:3px solid #8a5b9f55;padding-left:8px}.hxf-fx .pase-ex{margin:2px 0}
+.hxf-bar{margin-top:4px;padding-top:8px;border-top:1px solid #8a5b9f33}.hxf-del{margin-left:auto;color:#b03a2e}
+.hxo-row>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}.hxo-row>summary::-webkit-details-marker{display:none}.hxo-row>summary b{flex:1;min-width:0}.hxo-row>summary b::before{content:'▸ ';color:#8a5b9f}.hxo-row[open]>summary b::before{content:'▾ '}.hxo-act{display:flex;gap:4px;flex:none}.hxo-row .hxo-fxin{min-height:36px;font:12.5px/1.5 ui-monospace,Consolas,monospace}
 .hbt-o{color:#6d3f85!important;font-weight:700;min-height:0!important;margin-top:-3px!important}
 
 /* 상태변화 DB (2026-11-29) */

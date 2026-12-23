@@ -1,33 +1,43 @@
-/* 홈브류(운명) 고치기 칸: 구문 칸의 「추천 넣기」 · 「단추로 조합」 과 항목 자체의 구문 저장. node test/ui/hxfx.js [m] */
+/* 내 홈브류(운명) 고치기 칸: 이름표 · 구문 풀이 · 「추천 넣기」 · 「자주 쓰는 줄」 · 「단추로 조합」 · 선택지 카드(이름 따라 바뀜 · 복사 · 순서) · 저장. node test/ui/hxfx.js [m] */
 const H = require('./h');
 (async () => {
   const mobile = process.argv[2] === 'm';
   const t = await H.start(mobile ? { viewport: { width: 390, height: 844 }, touch: true } : {});
   const p = t.page;
+  const tag = mobile ? 'm_' : 'd_';
   await p.waitForFunction(() => D4EApp.db && D4EApp.db(), null, { timeout: 60000 });
   await p.click('[data-btab="홈브류"]');
   await p.click('[data-hxgo="new"]');
   await p.fill('.hxform [data-hx=n]', '시험 운명');
   await p.fill('.hxform [data-hx=text]', '당신은 AC에 +1 보너스를 받습니다.');
   await p.click('.hxform [data-hxsug="main"]');
-  const out = { 예시: await p.evaluate(() => D4EFx.parse('부여 사슬 연장 모드 자신 조우', false).errs) };
-  out.추천 = await p.inputValue('.hxform [data-hx=fx]');
-  out.알림 = await p.textContent('.hxform [data-hxsugmsg]');
+  const out = { 추천: await p.inputValue('.hxform [data-hx=fx]') };
+  out.풀이 = await p.$$eval('.hxform [data-hxex] li', (a) => a.length);
   await p.click('.hxform [data-hxoadd]');
   await p.fill('.hxo-row [data-ho=n]', '첫째');
-  await p.click('.hxo-row [data-fxb-open]');
+  out.카드이름 = await p.textContent('.hxo-row [data-hxosum]');
+  const tpl = await p.$eval('.hxo-row [data-hxtpl] option:nth-of-type(2), .hxo-row [data-hxtpl] optgroup option', (o) => o.value);
+  await p.selectOption('.hxo-row [data-hxtpl]', tpl);
+  out.자주쓰는줄 = (await p.inputValue('.hxo-row [data-ho=fx]')) === tpl;
+  await p.fill('.hxo-row [data-ho=fx]', '없는구문 1');
+  out.오류풀이 = await p.$$eval('.hxo-row [data-hxex] li.bad', (a) => a.length);
+  await p.fill('.hxo-row [data-ho=fx]', tpl);
+  await p.click('.hxo-row [data-hxodup]');
+  await p.fill('.hxo-row:nth-of-type(2) [data-ho=n]', '둘째');
+  await p.click('.hxo-row:nth-of-type(2) [data-hxomove="-1"]');
+  out.순서 = await p.$$eval('.hxo-row [data-hxosum]', (a) => a.map((b) => b.textContent));
+  await p.click('.hxo-row:nth-of-type(2) [data-fxb-open]');
   out.조합기 = await p.$$eval('.hxo-row .fxb', (a) => a.length);
   await p.evaluate(() => document.querySelector('.hxform').scrollIntoView());
-  await p.screenshot({ path: 'shots/' + (mobile ? 'm_' : 'd_') + 'hxfx.png' });
-  const add = await p.$('.hxo-row .fxb [data-fxb-add]');
-  if (add && (await add.isEnabled())) await add.click();
-  out.조합줄 = await p.inputValue('.hxo-row [data-ho=fx]');
+  await p.screenshot({ path: 'shots/' + tag + 'hxfx.png', fullPage: false });
+  await p.evaluate(() => document.querySelector('.hxo-ed').scrollIntoView());
+  await p.screenshot({ path: 'shots/' + tag + 'hxfx2.png' });
   await p.click('.hxform [data-hxsave]');
   out.저장 = await p.evaluate(() => {
     const c = Object.values(D4EApp.storage.chars())[0];
-    return Object.keys(c.fx || {}).filter((k) => k.indexOf('p:h:') === 0).map((k) => k.split(':').length + '=' + c.fx[k]);
+    return { 선택지: (c.hbx[0].opts || []).map((o) => o.n), 구문: Object.keys(c.fx || {}).filter((k) => k.indexOf('p:h:') === 0).length };
   });
   console.log(JSON.stringify(out), 'errors', t.errors);
   await t.close();
-  if (!out.조합기 || !out.저장.length) process.exit(1);
+  if (!out.조합기 || out.저장.구문 !== 3 || out.순서[0] !== '둘째' || !out.자주쓰는줄 || !out.오류풀이) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });
