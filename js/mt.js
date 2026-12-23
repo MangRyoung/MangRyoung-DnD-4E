@@ -796,17 +796,19 @@
     }
     return { id: id, name: d.name, xml: xml, assets: assets, keeper: keeper };
   }
+  function assetMeta(hash, name) {
+    return (
+      '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' +
+      hash +
+      '</id>\n  </id>\n  <name>' +
+      xe(name) +
+      '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>'
+    );
+  }
   function rptokZip(zip, xml, mainHash, mainBytes, name) {
     zip.file('content.xml', xml);
     zip.file('properties.xml', '<map>\n  <entry>\n    <string>version</string>\n    <string>' + T().version + '</string>\n  </entry>\n</map>');
-    zip.file(
-      'assets/' + mainHash,
-      '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' +
-        mainHash +
-        '</id>\n  </id>\n  <name>' +
-        xe(name) +
-        '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>'
-    );
+    zip.file('assets/' + mainHash, assetMeta(mainHash, name));
     zip.file('assets/' + mainHash + '.png', mainBytes);
     zip.file('thumbnail', mainBytes);
     zip.file('thumbnail_large', mainBytes);
@@ -850,14 +852,7 @@
       /* 스탠딩이 비면 토큰 그림(2026-11-24) */ if (!by) continue;
       var h2 = md5(by);
       extra[kinds[ki]] = h2;
-      zip.file(
-        'assets/' + h2,
-        '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' +
-          h2 +
-          '</id>\n  </id>\n  <name>' +
-          xe(d.name + ' ' + kinds[ki]) +
-          '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>'
-      );
+      zip.file('assets/' + h2, assetMeta(h2, d.name + ' ' + kinds[ki]));
       zip.file('assets/' + h2 + '.png', by);
     }
     if (extra.cut) {
@@ -866,14 +861,7 @@
     }
     zip.file('content.xml', tokenXml(d, img, hash, extra));
     zip.file('properties.xml', '<map>\n  <entry>\n    <string>version</string>\n    <string>' + T().version + '</string>\n  </entry>\n</map>');
-    zip.file(
-      'assets/' + hash,
-      '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' +
-        hash +
-        '</id>\n  </id>\n  <name>' +
-        xe(d.name) +
-        '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>'
-    );
+    zip.file('assets/' + hash, assetMeta(hash, d.name));
     zip.file('assets/' + hash + '.png', img.bytes);
     zip.file('thumbnail', img.bytes);
     zip.file('thumbnail_large', img.bytes);
