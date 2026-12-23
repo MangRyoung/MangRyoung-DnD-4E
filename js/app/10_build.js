@@ -595,7 +595,7 @@
       key: 'img',
       label: '토큰 · 초상 · 스탠딩 · 컷신',
       left: 0,
-      n: (cur.tok ? 1 : 0) + (cur.face ? 1 : 0) + (cur.stand ? 1 : 0) + (cur.cut ? 1 : 0)
+      n: (cur.tok ? 1 : 0) + (cur.face ? 1 : 0) + (cur.stand ? 1 : 0) + (cur.cut ? 1 : 0) + D4EForms.list(cur).length
     });
     if (
       !tabs.some(function (t) {
@@ -714,6 +714,7 @@
         }
       };
       box.appendChild(ibx);
+      box.appendChild(formBox());
     }
     if (buildTab === 'hb') {
       var hbx = document.createElement('div');

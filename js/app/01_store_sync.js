@@ -113,7 +113,7 @@
   /* 저장 공간 (2026-11-30): 브라우저 저장 공간은 mangryoung.github.io 의 모든 도구(제작기 · 웹툴 · 세션 노트 · 4판)가 함께 쓴다(크롬 약 5MB).
    * 가득 차면 ① 공유 DB 에 이미 있는 그림(남의 시트, 다 맞춘 내 시트의 포트 · 토큰 · 스탠딩 · 컷신)을 빼고 저장 → 다음에 열 때 DB 에서 다시 채움(_img)
    * ② 그래도 안 되면 무엇이 얼마나 쓰는지 보여 주고, 다시 받으면 되는 캐시만 비울 수 있게 한다. */
-  var IMGK = ['port', 'tok', 'face', 'stand', 'cut'];
+  var IMGK = ['port', 'tok', 'face', 'stand', 'cut'].concat(D4EForms.KEYS);
   function trySet(k, v) {
     try {
       localStorage.setItem(k, v);
@@ -344,39 +344,42 @@
     upTimer = setTimeout(pushCur, 2500);
   }
   function docOf(ch, r) {
-    return {
-      name: ch.name,
-      owner: ME.name,
-      ownerHash: ME.hash,
-      team: ch.team || '',
-      set: ch.set || '',
-      port: ch.port || '',
-      tok: ch.tok || '',
-      face: ch.face || '',
-      stand: ch.stand || '',
-      cut: ch.cut || '',
-      hidePw: ch.hidePw || [],
-      fx: ch.fx || {},
-      level: ch.level,
-      abilities: ch.abilities,
-      choices: ch.choices,
-      eq: ch.eq || {},
-      equip: ch.equip || [],
-      grants: ch.grants || [],
-      tr: ch.tr || {},
-      ed: ch.ed || {},
-      hb: ch.hb || [],
-      hbx: ch.hbx || [],
-      st: ch.st || [],
-      pg: ch.pg || {},
-      bio: ch.bio || {},
-      vers: ch.vers || [],
-      abMode: ch.abMode || '',
-      setInit: ch.setInit || '',
-      sum: summary(ch, r),
-      priv: !ch.pub,
-      at: Date.now()
-    };
+    return D4EForms.copy(
+      {
+        name: ch.name,
+        owner: ME.name,
+        ownerHash: ME.hash,
+        team: ch.team || '',
+        set: ch.set || '',
+        port: ch.port || '',
+        tok: ch.tok || '',
+        face: ch.face || '',
+        stand: ch.stand || '',
+        cut: ch.cut || '',
+        hidePw: ch.hidePw || [],
+        fx: ch.fx || {},
+        level: ch.level,
+        abilities: ch.abilities,
+        choices: ch.choices,
+        eq: ch.eq || {},
+        equip: ch.equip || [],
+        grants: ch.grants || [],
+        tr: ch.tr || {},
+        ed: ch.ed || {},
+        hb: ch.hb || [],
+        hbx: ch.hbx || [],
+        st: ch.st || [],
+        pg: ch.pg || {},
+        bio: ch.bio || {},
+        vers: ch.vers || [],
+        abMode: ch.abMode || '',
+        setInit: ch.setInit || '',
+        sum: summary(ch, r),
+        priv: !ch.pub,
+        at: Date.now()
+      },
+      ch
+    );
   }
   function applyDoc(n, d) {
     n.name = d.name || '';
@@ -386,6 +389,7 @@
     n.face = d.face || '';
     n.stand = d.stand || '';
     n.cut = d.cut || '';
+    D4EForms.copy(n, d);
     n.hidePw = (d.hidePw || []).slice();
     n.abilities = Object.assign({}, d.abilities || {});
     n.choices = JSON.parse(JSON.stringify(d.choices || {}));

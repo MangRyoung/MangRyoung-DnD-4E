@@ -1314,6 +1314,7 @@
         });
         parts.push(pp);
         if (pp.keeper) parts.push(pp.keeper);
+        if (pp.formKeeper) parts.push(pp.formKeeper);
       } catch (pe) {
         pcFail.push(pc.n + ': ' + pe.message);
       }

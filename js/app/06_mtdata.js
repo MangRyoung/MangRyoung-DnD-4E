@@ -466,6 +466,8 @@
       face: ch.face || '',
       stand: ch.stand || '',
       cut: ch.cut || '',
+      forms: D4EForms.list(ch),
+      formBase: D4EForms.base(ch),
       props: P,
       skills: skills,
       powers: powers,

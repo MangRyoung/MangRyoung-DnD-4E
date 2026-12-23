@@ -679,7 +679,8 @@
   function keeperName(name) {
     return '컷인 보관 · ' + name;
   }
-  function keeperXml(name, hash, img, o) {
+  /* k = { name: 토큰 이름, hash: 토큰 그림, face · stand: 초상 · 스탠딩 자리에 실을 그림(없어도 됨), note: 메모 } */
+  function keeperXml(k, img, o) {
     var t = T(),
       base = t.token.replace(
         /<entry>\s*<int>\d+<\/int>\s*<net\.rptools\.maptool\.model\.MacroButtonProperties>[\s\S]*?<\/net\.rptools\.maptool\.model\.MacroButtonProperties>\s*<\/entry>\s*/g,
@@ -690,9 +691,15 @@
       base
         .replace('@@ID@@', guid())
         .replace('@@EXP@@', guid())
-        .replace('@@IMG@@', hash)
+        .replace('@@IMG@@', k.hash)
+        .replace(
+          '</imageAssetMap>',
+          '</imageAssetMap>' +
+            (k.face ? '\n<portraitImage>\n<id>' + k.face + '</id>\n</portraitImage>' : '') +
+            (k.stand ? '\n<charsheetImage>\n<id>' + k.stand + '</id>\n</charsheetImage>' : '')
+        )
         .replace('@@NAME@@', function () {
-          return xe(keeperName(name));
+          return xe(k.name);
         })
         .replace(
           /<width>\d+<\/width>\s*<height>\d+<\/height>\s*<isoWidth>\d+<\/isoWidth>\s*<isoHeight>\d+<\/isoHeight>/,
@@ -701,16 +708,7 @@
         .replace('<tokenType>PC</tokenType>', '<tokenType>NPC</tokenType>')
         .replace('<layer>TOKEN</layer>', '<layer>GM</layer>')
         .replace('<hasSight>true</hasSight>', '<hasSight>false</hasSight>')
-        .replace(
-          '<notes></notes>',
-          '<notes>' +
-            xe(
-              '「' +
-                name +
-                '」 의 컷신 그림을 캠페인 파일에 같이 저장하려고 둔 토큰이에요(제작기가 만듦). 지워도 되지만, 그러면 GM 컴퓨터를 바꿀 때 컷신이 사라질 수 있어요.'
-            ) +
-            '</notes>'
-        )
+        .replace('<notes></notes>', '<notes>' + xe(k.note) + '</notes>')
         .replace('@@PROPS@@', '<propertyMapCI>\n<store/>\n</propertyMapCI>')
         .replace('@@MACROS@@', '')
         .replace(/<x>-?\d+<\/x>(\s*)<y>-?\d+<\/y>(\s*)<z>-?\d+<\/z>(\s*)<lastX>-?\d+<\/lastX>(\s*)<lastY>-?\d+<\/lastY>/, function (m, a, b, c2, d2) {
@@ -748,7 +746,18 @@
       im.onload = function () {
         var w = im.width || 512,
           h = im.height || 512,
-          xml = keeperXml(d.name, extra.cut, { w: w, h: h }, o).replace(/^<\?xml[^>]*\?>\s*/, '');
+          xml = keeperXml(
+            {
+              name: keeperName(d.name),
+              hash: extra.cut,
+              note:
+                '「' +
+                d.name +
+                '」 의 컷신 그림을 캠페인 파일에 같이 저장하려고 둔 토큰이에요(제작기가 만듦). 지워도 되지만, 그러면 GM 컴퓨터를 바꿀 때 컷신이 사라질 수 있어요.'
+            },
+            { w: w, h: h },
+            o
+          ).replace(/^<\?xml[^>]*\?>\s*/, '');
         ok({
           id: (/<baGUID>([^<]+)<\/baGUID>/.exec(xml) || [])[1],
           name: keeperName(d.name),
@@ -761,6 +770,60 @@
       };
       im.src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
     });
+  }
+  /* 12-23 망령 「폼 설정을 꼭 맵에 끌어다 놔야 해? 시트에서 넣어두고 첨부 못 시켜?」: 시트의 폼 그림(d.forms)을 토큰에 실어 보낸다.
+   * PC 토큰에는 속성 forms4e(이름 · 그림 주소 · 조건)만 적고, 그림은 컷신처럼 보관 토큰 「폼 보관 · 이름」 의 토큰 · 초상 · 스탠딩 세 자리에 싣는다.
+   * Lib:4E form_list 가 그 토큰이 맵에 있을 때 그림을 캠페인 표 「코코챗 표정」 으로 옮겨 담는다 */
+  function formKeeperName(name) {
+    return '폼 보관 · ' + name;
+  }
+  async function formAssets(d) {
+    var out = [];
+    for (var i = 0; i < (d.forms || []).length; i++) {
+      var by = await pngOf(d.forms[i].img);
+      if (by) out.push({ n: d.forms[i].n, w: d.forms[i].w, hash: md5(by), bytes: by, name: d.name + ' ' + d.forms[i].n });
+    }
+    return out;
+  }
+  /* 폼이 있으면 d.props 에 forms4e 를 적은 새 d 를, 없으면 d 그대로 */
+  function withFormProp(d, tokHash, fa) {
+    if (!fa.length) return d;
+    var list = [{ n: d.formBase || '기본', img: 'asset://' + tokHash, base: 1 }].concat(
+      fa.map(function (f) {
+        return { n: f.n, img: 'asset://' + f.hash, w: f.w || '' };
+      })
+    );
+    return Object.assign({}, d, { props: Object.assign({}, d.props, { forms4e: JSON.stringify(list) }) });
+  }
+  function imageSize(bytes) {
+    return new Promise(function (ok) {
+      var im = new Image();
+      im.onload = function () {
+        ok({ w: im.width || 512, h: im.height || 512 });
+      };
+      im.onerror = function () {
+        ok({ w: 512, h: 512 });
+      };
+      im.src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+    });
+  }
+  async function formKeeperPart(d, fa, o) {
+    if (!fa.length) return null;
+    var xml = keeperXml(
+      {
+        name: formKeeperName(d.name),
+        hash: fa[0].hash,
+        face: fa[1] && fa[1].hash,
+        stand: fa[2] && fa[2].hash,
+        note:
+          '「' +
+          d.name +
+          '」 의 폼 그림을 맵툴로 나르는 토큰이에요(제작기가 만듦). 맵에서 「폼 바꾸기」 나 「폼 설정」 을 한 번 누르면 그림이 캠페인에 담기고, 그 뒤에는 지워도 돼요.'
+      },
+      await imageSize(fa[0].bytes),
+      o
+    ).replace(/^<\?xml[^>]*\?>\s*/, '');
+    return { id: (/<baGUID>([^<]+)<\/baGUID>/.exec(xml) || [])[1], name: formKeeperName(d.name), xml: xml, assets: fa };
   }
   /* 조우 맵 파일에 넣을 PC 토큰 한 장: { id, name, xml, assets:[{hash,bytes,name}], keeper } */
   async function pcPart(d, o) {
@@ -781,6 +844,9 @@
       d.props = Object.assign({}, d.props);
       d.props.cut_img = 'asset://' + extra.cut;
     }
+    var fa = await formAssets(d);
+    d = withFormProp(d, hash, fa);
+    assets = assets.concat(fa);
     var xml = tokenXml(d, img, hash, extra).replace(/^<\?xml[^>]*\?>\s*/, ''),
       id = (/<baGUID>([^<]+)<\/baGUID>/.exec(xml) || [])[1];
     xml = xml.replace(
@@ -794,7 +860,8 @@
       })[0];
       keeper = await keeperPart(d, extra, cb.bytes, { x: o.x, y: o.y, z: o.z + 1000 });
     }
-    return { id: id, name: d.name, xml: xml, assets: assets, keeper: keeper };
+    var formKeeper = await formKeeperPart(d, fa, { x: o.x, y: o.y, z: o.z + 1001 });
+    return { id: id, name: d.name, xml: xml, assets: assets, keeper: keeper, formKeeper: formKeeper };
   }
   function assetMeta(hash, name) {
     return (
@@ -839,6 +906,22 @@
     downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), part.name + '.rptok');
     return part.name;
   }
+  /* 폼 보관 토큰(.rptok) — 시트에 폼 그림이 있을 때만. 없으면 null */
+  async function saveFormKeeper() {
+    var d = A().mtData();
+    await loadZip();
+    var fa = await formAssets(d),
+      part = await formKeeperPart(d, fa, null);
+    if (!part) return null;
+    var zip = new window.JSZip();
+    rptokZip(zip, '<?xml version="1.0" encoding="UTF-8"?>\n' + part.xml, fa[0].hash, fa[0].bytes, part.name);
+    fa.slice(1).forEach(function (f) {
+      zip.file('assets/' + f.hash, assetMeta(f.hash, f.name));
+      zip.file('assets/' + f.hash + '.png', f.bytes);
+    });
+    downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), part.name + '.rptok');
+    return part.name;
+  }
   async function saveToken() {
     var d = A().mtData();
     await loadZip();
@@ -859,6 +942,7 @@
       d.props = Object.assign({}, d.props);
       d.props.cut_img = 'asset://' + extra.cut;
     }
+    d = withFormProp(d, hash, await formAssets(d));
     zip.file('content.xml', tokenXml(d, img, hash, extra));
     zip.file('properties.xml', '<map>\n  <entry>\n    <string>version</string>\n    <string>' + T().version + '</string>\n  </entry>\n</map>');
     zip.file('assets/' + hash, assetMeta(hash, d.name));
@@ -1150,6 +1234,9 @@
       '<div class="mtrow"><div><b>가) 토큰 파일</b><p class="hint">.rptok 을 받아 맵 위로 끌어다 놓으면 돼요. ' +
       (fmt() === 'new' ? '파워 자료(pw4e)와 Lib:4E 를 부르는 단추가 들어 있어요.' : '「PC 기본」 토큰의 매크로가 그대로 들어 있어요.') +
       '</p><button data-mt="tok">토큰 파일 받기</button>' +
+      ((d.forms || []).length
+        ? ' <button data-mt="formkeeper" class="ghost" title="폼 그림은 토큰 파일에 같이 못 실어요. 이 토큰을 PC 토큰과 같은 맵에 놓고 「폼 바꾸기」 를 한 번 누르면 그림이 캠페인에 담겨요">폼 보관 토큰 받기</button>'
+        : '') +
       (d.cut
         ? ' <button data-mt="keeper" class="ghost" title="맵툴 1.18 은 컷신 그림을 토큰 파일에서 읽지 않아요. 이 토큰을 GM 층(아무 맵)에 한 번 놓아 두면 캠페인 파일에 같이 저장돼요">컷신 보관 토큰 받기</button>'
         : '') +
@@ -1230,6 +1317,20 @@
             msg(
               '토큰 파일을 받았어요. 맵툴 맵 위로 끌어다 놓아 보세요.' +
                 (d.cut ? ' 컷신이 토큰 · 초상 · 스탠딩과 다른 그림이면 「컷신 보관 토큰」 도 받아 GM 층에 놓아 두세요.' : '')
+            );
+          },
+          function (er) {
+            msg('만들지 못했어요: ' + er.message);
+          }
+        );
+      } else if (k === 'formkeeper') {
+        msg('만드는 중…');
+        saveFormKeeper().then(
+          function (nm) {
+            msg(
+              nm
+                ? '「' + nm + '」 토큰을 받았어요. PC 토큰과 같은 맵에 놓고 「폼 바꾸기」 를 한 번 누르면 그림이 캠페인에 담겨요.'
+                : '시트에 넣어 둔 폼 그림이 없어요.'
             );
           },
           function (er) {

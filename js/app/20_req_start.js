@@ -500,10 +500,11 @@
       img.src = url;
     };
     /* 토큰 그림: 자르지 않고 통째로, 긴 쪽 512 까지 줄여 보관(2026-11-24: 전에는 정사각형 256 으로 잘랐음). 화면에서는 동그랗게 보이고 맵툴 토큰으로 나간다. */
-    /* 스탠딩 · 컷신: 맵툴 토큰 안에 같이 넣는 그림. 자르지 않고 긴 쪽 1024 까지(2026-11-24). kind = 'face' | 'stand' | 'cut'. 초상(face)은 512 */
+    /* 스탠딩 · 컷신: 맵툴 토큰 안에 같이 넣는 그림. 자르지 않고 긴 쪽 1024 까지(2026-11-24). kind = 'face' | 'stand' | 'cut' | 폼 그림(form1~3). 초상(face) · 폼은 512 */
+    var IMG_KINDS = ['face', 'stand', 'cut'].concat(D4EForms.KEYS);
     window.D4EImg = {
       set: function (kind, f, cb) {
-        if (!cur || (kind !== 'face' && kind !== 'stand' && kind !== 'cut')) return;
+        if (!cur || IMG_KINDS.indexOf(kind) < 0) return;
         if (!f || !/^image\//.test(f.type)) {
           alert('그림 파일을 골라 주세요.');
           return;
@@ -511,7 +512,7 @@
         var img = new Image(),
           url = URL.createObjectURL(f);
         img.onload = function () {
-          var k = Math.min(1, (kind === 'face' ? 512 : 1024) / Math.max(img.width, img.height)),
+          var k = Math.min(1, (kind === 'stand' || kind === 'cut' ? 1024 : 512) / Math.max(img.width, img.height)),
             c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(img.width * k));
           c.height = Math.max(1, Math.round(img.height * k));
@@ -684,6 +685,7 @@
         },
         r = E.build(db, ch);
       ch.eq = d.eq || {};
+      D4EForms.copy(ch, d);
       var out = mtData(ch, r);
       if (cur && cur.set !== d.set) D4EHouse.apply(db, cur.set || '');
       if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal((cur || {}).st);

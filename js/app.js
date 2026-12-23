@@ -369,7 +369,7 @@
   /* 저장 공간 (2026-11-30): 브라우저 저장 공간은 mangryoung.github.io 의 모든 도구(제작기 · 웹툴 · 세션 노트 · 4판)가 함께 쓴다(크롬 약 5MB).
    * 가득 차면 ① 공유 DB 에 이미 있는 그림(남의 시트, 다 맞춘 내 시트의 포트 · 토큰 · 스탠딩 · 컷신)을 빼고 저장 → 다음에 열 때 DB 에서 다시 채움(_img)
    * ② 그래도 안 되면 무엇이 얼마나 쓰는지 보여 주고, 다시 받으면 되는 캐시만 비울 수 있게 한다. */
-  var IMGK = ['port', 'tok', 'face', 'stand', 'cut'];
+  var IMGK = ['port', 'tok', 'face', 'stand', 'cut'].concat(D4EForms.KEYS);
   function trySet(k, v) {
     try {
       localStorage.setItem(k, v);
@@ -600,39 +600,42 @@
     upTimer = setTimeout(pushCur, 2500);
   }
   function docOf(ch, r) {
-    return {
-      name: ch.name,
-      owner: ME.name,
-      ownerHash: ME.hash,
-      team: ch.team || '',
-      set: ch.set || '',
-      port: ch.port || '',
-      tok: ch.tok || '',
-      face: ch.face || '',
-      stand: ch.stand || '',
-      cut: ch.cut || '',
-      hidePw: ch.hidePw || [],
-      fx: ch.fx || {},
-      level: ch.level,
-      abilities: ch.abilities,
-      choices: ch.choices,
-      eq: ch.eq || {},
-      equip: ch.equip || [],
-      grants: ch.grants || [],
-      tr: ch.tr || {},
-      ed: ch.ed || {},
-      hb: ch.hb || [],
-      hbx: ch.hbx || [],
-      st: ch.st || [],
-      pg: ch.pg || {},
-      bio: ch.bio || {},
-      vers: ch.vers || [],
-      abMode: ch.abMode || '',
-      setInit: ch.setInit || '',
-      sum: summary(ch, r),
-      priv: !ch.pub,
-      at: Date.now()
-    };
+    return D4EForms.copy(
+      {
+        name: ch.name,
+        owner: ME.name,
+        ownerHash: ME.hash,
+        team: ch.team || '',
+        set: ch.set || '',
+        port: ch.port || '',
+        tok: ch.tok || '',
+        face: ch.face || '',
+        stand: ch.stand || '',
+        cut: ch.cut || '',
+        hidePw: ch.hidePw || [],
+        fx: ch.fx || {},
+        level: ch.level,
+        abilities: ch.abilities,
+        choices: ch.choices,
+        eq: ch.eq || {},
+        equip: ch.equip || [],
+        grants: ch.grants || [],
+        tr: ch.tr || {},
+        ed: ch.ed || {},
+        hb: ch.hb || [],
+        hbx: ch.hbx || [],
+        st: ch.st || [],
+        pg: ch.pg || {},
+        bio: ch.bio || {},
+        vers: ch.vers || [],
+        abMode: ch.abMode || '',
+        setInit: ch.setInit || '',
+        sum: summary(ch, r),
+        priv: !ch.pub,
+        at: Date.now()
+      },
+      ch
+    );
   }
   function applyDoc(n, d) {
     n.name = d.name || '';
@@ -642,6 +645,7 @@
     n.face = d.face || '';
     n.stand = d.stand || '';
     n.cut = d.cut || '';
+    D4EForms.copy(n, d);
     n.hidePw = (d.hidePw || []).slice();
     n.abilities = Object.assign({}, d.abilities || {});
     n.choices = JSON.parse(JSON.stringify(d.choices || {}));
@@ -3106,6 +3110,8 @@
       face: ch.face || '',
       stand: ch.stand || '',
       cut: ch.cut || '',
+      forms: D4EForms.list(ch),
+      formBase: D4EForms.base(ch),
       props: P,
       skills: skills,
       powers: powers,
@@ -5504,7 +5510,7 @@
       key: 'img',
       label: '토큰 · 초상 · 스탠딩 · 컷신',
       left: 0,
-      n: (cur.tok ? 1 : 0) + (cur.face ? 1 : 0) + (cur.stand ? 1 : 0) + (cur.cut ? 1 : 0)
+      n: (cur.tok ? 1 : 0) + (cur.face ? 1 : 0) + (cur.stand ? 1 : 0) + (cur.cut ? 1 : 0) + D4EForms.list(cur).length
     });
     if (
       !tabs.some(function (t) {
@@ -5623,6 +5629,7 @@
         }
       };
       box.appendChild(ibx);
+      box.appendChild(formBox());
     }
     if (buildTab === 'hb') {
       var hbx = document.createElement('div');
@@ -5894,6 +5901,97 @@
     renderEquip();
   }
 
+  /* ── 조각 10_forms.js — 「토큰 · 초상 · 스탠딩 · 컷신」 탭 아래의 폼(모습 바꾸기) 칸 ── */
+  /* 12-23 망령 「시트에서 넣어두고 첨부 못 시켜?」 · 「특정 컨디션을 조건으로 바꾸는 기능」: 폼 그림 셋 + 이름 + 저절로 바뀔 조건. 자료 모양은 js/forms.js */
+  function formSlotHtml(k, i, m) {
+    var v = cur[k] || '',
+      w = m.w[i] || '',
+      isFx = w.indexOf('fx:') === 0;
+    return (
+      '<div style="flex:1 1 200px;max-width:300px;padding:12px;border:1px solid #8884;border-radius:12px"><b>폼 ' +
+      (i + 1) +
+      '</b>' +
+      '<div data-formpick="' +
+      k +
+      '" title="눌러서 고르기" style="margin:8px 0;height:180px;display:flex;align-items:center;justify-content:center;border:1px dashed #8886;border-radius:10px;cursor:pointer;background:repeating-conic-gradient(#8882 0% 25%, transparent 0% 50%) 50% / 16px 16px">' +
+      (v
+        ? '<img src="' + esc(v) + '" alt="" style="max-width:100%;max-height:100%;object-fit:contain">'
+        : '<span class="hint">눌러서 그림 고르기</span>') +
+      '</div>' +
+      '<input data-formname="' +
+      i +
+      '" placeholder="폼 이름 (예: 간략 모드)" value="' +
+      esc(m.n[i] || '') +
+      '" style="width:100%;margin-bottom:6px">' +
+      '<label class="hint" style="display:block">저절로 바뀌는 조건</label>' +
+      '<select data-formwhen="' +
+      i +
+      '" style="width:100%">' +
+      D4EForms.WHEN.map(function (o) {
+        var on = o[0] === 'fx:' ? isFx : o[0] === w;
+        return '<option value="' + o[0] + '"' + (on ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') +
+      '</select>' +
+      (isFx
+        ? '<input data-formfx="' +
+          i +
+          '" placeholder="효과 이름에 든 글 (예: 격분)" value="' +
+          esc(w.slice(3)) +
+          '" style="width:100%;margin-top:6px">'
+        : '') +
+      (v ? '<div style="margin-top:8px"><button class="mini ghost" data-formdel="' + k + '">그림 지우기</button></div>' : '') +
+      '</div>'
+    );
+  }
+  function formPut(field, i, v) {
+    var m = D4EForms.meta(cur);
+    if (field === 'base') m.base = v;
+    else m[field][i] = v;
+    cur.forms = m;
+    saveChars();
+  }
+  function formBox() {
+    var el = document.createElement('div'),
+      m = D4EForms.meta(cur);
+    el.className = 'hbpick';
+    el.innerHTML =
+      '<div class="hbcat">폼 (모습 바꾸기) <span class="hint">' +
+      D4EForms.list(cur).length +
+      '</span></div>' +
+      '<p class="hint">모습이 여럿인 캐릭터의 토큰 그림을 넣어 두는 칸이에요. 맵툴에서 「폼 바꾸기」 단추를 누를 때마다 토큰 그림이 차례로 바뀌고, 조건을 골라 두면 그 상태가 되었을 때 저절로 바뀌어요(위 칸부터 먼저 따져요). 토큰 파일을 받을 때 「폼 보관 토큰」도 같이 받아 맵에 놓아 주세요.</p>' +
+      '<label class="hint">위의 토큰 그림(평소 모습)의 이름 <input data-formbase placeholder="기본 (예: 연장 모드)" value="' +
+      esc(m.base) +
+      '" style="width:220px;margin-left:6px"></label>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:10px">' +
+      D4EForms.KEYS.map(function (k, i) {
+        return formSlotHtml(k, i, m);
+      }).join('') +
+      '</div>';
+    el.onclick = function (ev) {
+      var dl = ev.target.closest('[data-formdel]'),
+        pk = ev.target.closest('[data-formpick]');
+      if (dl) return window.D4EImg.del(dl.getAttribute('data-formdel'), saveChars);
+      if (!pk) return;
+      var f = document.createElement('input');
+      f.type = 'file';
+      f.accept = 'image/*';
+      f.onchange = function () {
+        window.D4EImg.set(pk.getAttribute('data-formpick'), f.files[0], saveChars);
+      };
+      f.click();
+    };
+    el.onchange = function (ev) {
+      var t = ev.target;
+      if (t.hasAttribute('data-formbase')) formPut('base', 0, t.value);
+      else if (t.hasAttribute('data-formname')) formPut('n', +t.getAttribute('data-formname'), t.value);
+      else if (t.hasAttribute('data-formfx')) formPut('w', +t.getAttribute('data-formfx'), 'fx:' + t.value.trim());
+      else if (t.hasAttribute('data-formwhen')) {
+        formPut('w', +t.getAttribute('data-formwhen'), t.value);
+        renderSelects();
+      }
+    };
+    return el;
+  }
   /* ── 조각 11_arma.js — 아르마 칸(장비 탭 · 시트 · 요약) ── */
   /* 12-19 망령 「무기/갑옷/목걸이랑 별개의 아르마 시스템」: 낀 아르마는 ch.eq.arma(id 목록), 낄 때 고른 효과 번호는 ch.eq.armaPick[id].
      낀 것은 syncEquip 이 ch.equip 에 넣어 수치 · 패시브 · 아이템 파워가 저절로 붙고 떨어진다. 착용 규칙은 js/arma.js(D4EArma), 만들고 고치는 것은 GM 만 */
@@ -11093,10 +11191,11 @@
       img.src = url;
     };
     /* 토큰 그림: 자르지 않고 통째로, 긴 쪽 512 까지 줄여 보관(2026-11-24: 전에는 정사각형 256 으로 잘랐음). 화면에서는 동그랗게 보이고 맵툴 토큰으로 나간다. */
-    /* 스탠딩 · 컷신: 맵툴 토큰 안에 같이 넣는 그림. 자르지 않고 긴 쪽 1024 까지(2026-11-24). kind = 'face' | 'stand' | 'cut'. 초상(face)은 512 */
+    /* 스탠딩 · 컷신: 맵툴 토큰 안에 같이 넣는 그림. 자르지 않고 긴 쪽 1024 까지(2026-11-24). kind = 'face' | 'stand' | 'cut' | 폼 그림(form1~3). 초상(face) · 폼은 512 */
+    var IMG_KINDS = ['face', 'stand', 'cut'].concat(D4EForms.KEYS);
     window.D4EImg = {
       set: function (kind, f, cb) {
-        if (!cur || (kind !== 'face' && kind !== 'stand' && kind !== 'cut')) return;
+        if (!cur || IMG_KINDS.indexOf(kind) < 0) return;
         if (!f || !/^image\//.test(f.type)) {
           alert('그림 파일을 골라 주세요.');
           return;
@@ -11104,7 +11203,7 @@
         var img = new Image(),
           url = URL.createObjectURL(f);
         img.onload = function () {
-          var k = Math.min(1, (kind === 'face' ? 512 : 1024) / Math.max(img.width, img.height)),
+          var k = Math.min(1, (kind === 'stand' || kind === 'cut' ? 1024 : 512) / Math.max(img.width, img.height)),
             c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(img.width * k));
           c.height = Math.max(1, Math.round(img.height * k));
@@ -11277,6 +11376,7 @@
         },
         r = E.build(db, ch);
       ch.eq = d.eq || {};
+      D4EForms.copy(ch, d);
       var out = mtData(ch, r);
       if (cur && cur.set !== d.set) D4EHouse.apply(db, cur.set || '');
       if (window.D4EFx && D4EFx.usePersonal) D4EFx.usePersonal((cur || {}).st);
