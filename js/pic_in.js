@@ -10,7 +10,7 @@
   'use strict';
   var U = window.D4EUtil,
     esc = U.esc;
-  var CUTTER_JS = '/oremas/js/cutter.js?v=202612250500st';
+  var CUTTER_JS = '/oremas/js/cutter.js?v=202612250530st';
   var INBOX_JS = '/oremas/js/inbox.js?v=202611281300ib';
   /* 업로더 「한 번에 저장」 이 붙이는 이름 꼬리 → 칸 열쇠 */
   var TAILS = [
@@ -62,9 +62,10 @@
     return new File([pic.blob], pic.title + '.' + type.split('/')[1], { type: type });
   }
 
+  /* 12-25 망령 「스탠디도 넣어둔거지? 프레임」: ✂ 토큰 자르기처럼 스탠디 모양으로 시작 — 토큰은 보이는 스탠디 프레임 그대로 온다 */
   async function cutSet(src) {
     var c = await cutter();
-    var got = await c.open({ label: '토큰 · 초상 · 스탠딩', src: src || '', set: true });
+    var got = await c.open({ label: '토큰 · 초상 · 스탠딩', src: src || '', set: true, shape: 'stand' });
     return got
       .map(function (f) {
         return { key: guess(f.name), file: f };
