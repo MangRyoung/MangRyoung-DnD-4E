@@ -941,3 +941,8 @@ body.embed .mform>.mbar{top:0}
 .picin-card b{display:block;overflow-wrap:anywhere;font-size:13px}
 .picin-card>div{min-width:0}
 .picin-to{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.picin-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.picin-bar .hint{flex:1 1 320px;margin:0}
+.picin-card img[draggable=true]{cursor:grab}
+.picin-to select.mini{max-width:96px}
+.picin-x{margin-left:auto}
+.picin-over{outline:3px solid #9a6a2f;outline-offset:-3px;background:#9a6a2f22!important}

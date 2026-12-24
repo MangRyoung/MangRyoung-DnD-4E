@@ -701,9 +701,12 @@
           f.click();
         }
       };
+      var fbx = formBox();
+      picWireDrops(ibx);
+      picWireDrops(fbx);
       box.appendChild(picInBox());
       box.appendChild(ibx);
-      box.appendChild(formBox());
+      box.appendChild(fbx);
     }
     if (buildTab === 'hb') {
       var hbx = document.createElement('div');
