@@ -71,5 +71,5 @@
     picInJump = true;
     buildTab = 'img';
     $('selects').closest('details').open = true; /* 좁은 화면에서는 「고르기」가 접혀 있다 */
-    if (res) renderSelects();
+    tab('edit'); /* 주소 인자로 온 일은 첫 화면을 스스로 편다(20_req_start) */
   }

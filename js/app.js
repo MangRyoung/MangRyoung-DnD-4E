@@ -6031,7 +6031,7 @@
     picInJump = true;
     buildTab = 'img';
     $('selects').closest('details').open = true; /* 좁은 화면에서는 「고르기」가 접혀 있다 */
-    if (res) renderSelects();
+    tab('edit'); /* 주소 인자로 온 일은 첫 화면을 스스로 편다(20_req_start) */
   }
   /* ── 조각 11_arma.js — 아르마 칸(장비 탭 · 시트 · 요약) ── */
   /* 12-19 망령 「무기/갑옷/목걸이랑 별개의 아르마 시스템」: 낀 아르마는 ch.eq.arma(id 목록), 낄 때 고른 효과 번호는 ch.eq.armaPick[id].
