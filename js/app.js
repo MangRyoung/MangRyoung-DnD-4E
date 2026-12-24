@@ -6142,7 +6142,7 @@
   }
   /* 12-25 망령 「탭 만들어서 그냥 포트 따고 bgm 올리고 할 수 있는 곳도 있어야 할거 아냐」: 「업로더」 탭.
    * 웹툴 저장소의 업로더 장(포트레이트 따기 · BGM · 파일 올리기 · 받은 것)을 그대로 띄운다 — 세션 노트의 업로더 탭과 같은 장. 처음 열 때 한 번만 부른다 */
-  var UP_PAGE = '/oremas/cutter/index.html?tool=d4e&v=202612250800up';
+  var UP_PAGE = '/oremas/cutter/index.html?tool=d4e&v=202612250810up';
   function openUpTab() {
     if (!$('upFrame').getAttribute('src')) $('upFrame').src = UP_PAGE;
   }
