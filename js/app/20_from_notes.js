@@ -5,6 +5,7 @@
        ?sheet=<시트 id>                 그 시트 보기 · &edit=1 이면 바로 고치기
        ?newch=1&team=&set=&name=        그 팀의 새 시트
        ?enc=<조우 id>                   조우 판 · ?newenc=1&fold=&name=&plv=&pn= 새 조우
+       ?inbox=1                        받은 그림 넣기(웹툴 보내기 창의 「4판 제작기」 단추 · 12-25) — 내 캐릭터의 그림 탭을 편다
        ?mon=<몬스터 id>[&edit=1]        몬스터 · ?newmon=1 새 몬스터
        ?arma=<아르마 id>|new|quick|kinds[&set=] 아르마 고치기 · 새 아르마 · 여러 개 등록 · 분류 고치기(GM, 12-19 · 12-22) — 저장하면 kind dnd4e_house
      저장하면 js/share.js 가 노트에 알리고({d4e:'saved'|'deleted', kind, id}), 닫기 전에 노트가 D4ENotes 로 안 저장한 것을 묻는다.
@@ -26,6 +27,7 @@
         if (embed) hideTabs();
         openNoteArma(q.get('arma'), q.get('set') || '');
       };
+    if (q.get('inbox')) return openPicIn;
     if (q.get('mon') || q.get('newmon') || (embed && (q.get('enc') || q.get('newenc'))))
       return function () {
         openGmTool(q, edit);

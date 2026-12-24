@@ -541,7 +541,7 @@
         return cur ? cur[kind] || '' : '';
       }
     };
-    var setTok = function (f) {
+    var setTok = function (f, cb) {
       if (!f || !/^image\//.test(f.type)) {
         alert('그림 파일을 놓아 주세요.');
         return;
@@ -560,6 +560,7 @@
         cur.tok = out;
         $('tokFile').value = '';
         rebuild();
+        if (cb) cb(out);
       };
       img.onerror = function () {
         URL.revokeObjectURL(url);

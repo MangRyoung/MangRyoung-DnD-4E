@@ -18,8 +18,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 function serve() {
   return new Promise((ok) => {
     const srv = http.createServer((req, res) => {
-      const file = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+      const url = decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html');
+      /* 같은 사이트의 웹툴 것(/oremas/ — 자르기 창 · 받은 그림 보관함)은 옆 폴더의 웹툴 저장소에서. 없으면 빈 파일로 답한다(받은 그림 없음) */
+      const side = url.startsWith('/oremas/');
+      const file = side ? path.join(ROOT, '..', url) : path.join(ROOT, url);
       fs.readFile(file, (err, buf) => {
+        if (err && side) { res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'text/plain' }); res.end(''); return; }
         if (err) { res.writeHead(404); res.end(); return; }
         res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
         res.end(buf);

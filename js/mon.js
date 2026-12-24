@@ -675,6 +675,7 @@
       if (xb && editing)
         xb.innerHTML =
           '<p class="hint">이 조우에 올린 사본만 바뀌어요. 같은 몬스터 토큰은 함께 바뀌고, 「몬스터 목록」의 원본은 그대로예요.</p>' + form(editing);
+      if (xb && editing) monPicIn(xb);
       return;
     }
     var box = $('monView');
@@ -682,6 +683,7 @@
     box.parentNode.classList.toggle('editing', !!editing);
     if (editing) {
       box.innerHTML = form(editing);
+      monPicIn(box);
       return;
     }
     var m = sel && byId(sel);
@@ -1224,7 +1226,7 @@
       (m.img ? '' : ' none') +
       '" id="monImgBox" data-mact="img" title="눌러서 그림 고르기 · 파일을 여기로 끌어다 놓아도 돼요">' +
       (m.img ? '<img src="' + esc(m.img) + '" alt="">' : '<span>그림</span>') +
-      '</div><div><button class="mini" data-mact="img">그림 넣기</button> <button class="mini ghost" data-mact="imgurl" title="그림 주소(https://…)를 적어 넣어요">주소로 넣기</button> ' +
+      '</div><div><button class="mini" data-mact="img">그림 넣기</button> <button class="mini ghost" data-mact="imgurl" title="그림 주소(https://…)를 적어 넣어요">주소로 넣기</button> <button class="mini ghost" data-mact="imgcut" title="포트레이트 따기를 열어 얼굴 쪽으로 자르거나 배경을 지워요">✂ 자르기</button> ' +
       (m.img ? '<button class="mini ghost" data-mact="imgdel">빼기</button>' : '') +
       '<p class="hint">파일을 끌어다 놓거나, 복사한 그림을 <b>Ctrl+V</b> 로 붙여 넣어도 돼요. 넣을 때 토큰으로 쓸 곳을 맞출 수 있어요.</p><input type="file" id="monImgFile" accept="image/*" hidden></div></div>';
     var basic =
@@ -1564,6 +1566,35 @@
         return inEnc ? D4EEnc.giveImg(u) : giveImg(u);
       }).catch(imgFail);
     });
+  }
+  /* 12-25 망령 「4판 제작기, 세션 노트에 업로더에 있는 기능들 이식하자」: 몬스터 그림도 포트레이트 따기(배경 지우기 · 얼굴 쪽으로)와 「받은 그림」 으로.
+   * 따기 창에서 이미 맞춘 그림이라 자를 곳을 다시 묻지 않는다(auto) */
+  function putCutImg(file) {
+    readForm();
+    return readImg(file, true).then(giveImg);
+  }
+  function cutMonImg() {
+    D4EPicIn.cutter()
+      .then(function (c) {
+        return c.open({ label: '몬스터 그림', src: editing.img || '', shape: 'square' });
+      })
+      .then(function (got) {
+        if (got.length && editing) return putCutImg(got[0]);
+      })
+      .catch(imgFail);
+  }
+  function monPicIn(box) {
+    var host = box.querySelector('.mf-img');
+    if (!host) return;
+    host.parentNode.insertBefore(
+      D4EPicIn.strip({
+        slots: [['img', '이 몬스터에']],
+        put: function (key, file) {
+          return putCutImg(file);
+        }
+      }),
+      host.nextSibling
+    );
   }
   function setImg(file) {
     if (!editing) return;
@@ -1983,6 +2014,8 @@
           readForm();
           urlImg(iu.trim()).then(giveImg, imgFail);
         }
+      } else if (a === 'imgcut' && editing) {
+        cutMonImg();
       } else if (a === 'imgdel' && editing) {
         readForm();
         delete editing.img;

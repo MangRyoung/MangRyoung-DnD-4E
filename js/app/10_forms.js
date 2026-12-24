@@ -36,7 +36,11 @@
           esc(w.slice(3)) +
           '" style="width:100%;margin-top:6px">'
         : '') +
-      (v ? '<div style="margin-top:8px"><button class="mini ghost" data-formdel="' + k + '">그림 지우기</button></div>' : '') +
+      '<div style="margin-top:8px"><button class="mini ghost" data-formcut="' +
+      k +
+      '">✂ 자르기</button>' +
+      (v ? ' <button class="mini ghost" data-formdel="' + k + '">그림 지우기</button>' : '') +
+      '</div>' +
       '</div>'
     );
   }
@@ -66,7 +70,9 @@
       '</div>';
     el.onclick = function (ev) {
       var dl = ev.target.closest('[data-formdel]'),
+        ct = ev.target.closest('[data-formcut]'),
         pk = ev.target.closest('[data-formpick]');
+      if (ct) return cutImg(ct.getAttribute('data-formcut'));
       if (dl) return window.D4EImg.del(dl.getAttribute('data-formdel'), saveChars);
       if (!pk) return;
       var f = document.createElement('input');

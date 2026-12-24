@@ -934,3 +934,10 @@ body.embed .mform>.mbar{top:0}
 .ak-row{display:flex;gap:6px;align-items:center}.ak-row input[type=color]{flex:0 0 36px;height:32px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .ak-row input[type=text]{flex:1 1 0;min-width:0;width:0}.ak-row .hint{flex:0 0 40px;text-align:right}
 .ak-foot{display:flex;gap:8px;align-items:center;margin:0}.ak-foot .hint{flex:1}
+/* 받은 그림 줄 (js/pic_in.js · 12-25) */
+.picin-list{display:flex;flex-wrap:wrap;gap:10px}
+.picin-card{display:flex;gap:10px;align-items:center;flex:1 1 280px;max-width:420px;padding:8px;border:1px solid #8884;border-radius:12px}
+.picin-card img{width:72px;height:72px;flex:none;object-fit:contain;border-radius:8px;background:repeating-conic-gradient(#8882 0% 25%,transparent 0% 50%) 50%/16px 16px}
+.picin-card b{display:block;overflow-wrap:anywhere;font-size:13px}
+.picin-card>div{min-width:0}
+.picin-to{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}

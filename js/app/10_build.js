@@ -518,28 +518,13 @@
   ];
   /* 12-16 망령 「토큰툴 따는거 스탠디 프레임도 지원하게」: 웹툴의 포트레이트 따기(oremas/cutter)를 띄워 자른 그림을 받는다.
    * 토큰은 스탠디 모양으로 시작 — 배경을 지운 스탠딩이 있으면 그것으로, 없으면 포트 · 지금 토큰으로 */
-  var CUTTER_JS = '/oremas/js/cutter.js?v=202612161100st';
-  function loadCutter() {
-    return new Promise(function (ok, no) {
-      if (window.OM_CUTTER) return ok(window.OM_CUTTER);
-      var s = document.createElement('script');
-      s.src = CUTTER_JS;
-      s.onload = function () {
-        ok(window.OM_CUTTER);
-      };
-      s.onerror = function () {
-        no(new Error('자르기 화면을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
-      };
-      document.head.appendChild(s);
-    });
-  }
   async function cutImg(kind) {
     var tok = kind === 'tok',
       who = cur;
     try {
-      var cutter = await loadCutter();
+      var cutter = await D4EPicIn.cutter();
       var got = await cutter.open({
-        label: { tok: '토큰', face: '초상', stand: '스탠딩', cut: '컷신' }[kind],
+        label: picSlotName(kind),
         src: tok ? cur.stand || cur.port || cur.tok || '' : cur[kind] || '',
         shape: tok ? 'stand' : ''
       });
@@ -716,6 +701,7 @@
           f.click();
         }
       };
+      box.appendChild(picInBox());
       box.appendChild(ibx);
       box.appendChild(formBox());
     }

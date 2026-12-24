@@ -5401,28 +5401,13 @@
   ];
   /* 12-16 망령 「토큰툴 따는거 스탠디 프레임도 지원하게」: 웹툴의 포트레이트 따기(oremas/cutter)를 띄워 자른 그림을 받는다.
    * 토큰은 스탠디 모양으로 시작 — 배경을 지운 스탠딩이 있으면 그것으로, 없으면 포트 · 지금 토큰으로 */
-  var CUTTER_JS = '/oremas/js/cutter.js?v=202612161100st';
-  function loadCutter() {
-    return new Promise(function (ok, no) {
-      if (window.OM_CUTTER) return ok(window.OM_CUTTER);
-      var s = document.createElement('script');
-      s.src = CUTTER_JS;
-      s.onload = function () {
-        ok(window.OM_CUTTER);
-      };
-      s.onerror = function () {
-        no(new Error('자르기 화면을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
-      };
-      document.head.appendChild(s);
-    });
-  }
   async function cutImg(kind) {
     var tok = kind === 'tok',
       who = cur;
     try {
-      var cutter = await loadCutter();
+      var cutter = await D4EPicIn.cutter();
       var got = await cutter.open({
-        label: { tok: '토큰', face: '초상', stand: '스탠딩', cut: '컷신' }[kind],
+        label: picSlotName(kind),
         src: tok ? cur.stand || cur.port || cur.tok || '' : cur[kind] || '',
         shape: tok ? 'stand' : ''
       });
@@ -5599,6 +5584,7 @@
           f.click();
         }
       };
+      box.appendChild(picInBox());
       box.appendChild(ibx);
       box.appendChild(formBox());
     }
@@ -5910,7 +5896,11 @@
           esc(w.slice(3)) +
           '" style="width:100%;margin-top:6px">'
         : '') +
-      (v ? '<div style="margin-top:8px"><button class="mini ghost" data-formdel="' + k + '">그림 지우기</button></div>' : '') +
+      '<div style="margin-top:8px"><button class="mini ghost" data-formcut="' +
+      k +
+      '">✂ 자르기</button>' +
+      (v ? ' <button class="mini ghost" data-formdel="' + k + '">그림 지우기</button>' : '') +
+      '</div>' +
       '</div>'
     );
   }
@@ -5940,7 +5930,9 @@
       '</div>';
     el.onclick = function (ev) {
       var dl = ev.target.closest('[data-formdel]'),
+        ct = ev.target.closest('[data-formcut]'),
         pk = ev.target.closest('[data-formpick]');
+      if (ct) return cutImg(ct.getAttribute('data-formcut'));
       if (dl) return window.D4EImg.del(dl.getAttribute('data-formdel'), saveChars);
       if (!pk) return;
       var f = document.createElement('input');
@@ -5962,6 +5954,60 @@
       }
     };
     return el;
+  }
+  /* ── 조각 10_picin.js — 「토큰 · 초상 · 스탠딩 · 컷신」 탭 위의 받은 그림 · 한 번에 따기 ── */
+  /* 12-25 망령 「4판 제작기, 세션 노트에 업로더에 있는 기능들 이식하자」: 업로더의 「받은 그림」 · 「토큰 · 초상 · 스탠딩 한 번에」 를 그림 탭에. 보관함 · 자르기 창은 js/pic_in.js */
+  var PIC_SLOTS = [
+    ['tok', '토큰'],
+    ['face', '초상'],
+    ['stand', '스탠딩'],
+    ['cut', '컷신']
+  ].concat(
+    D4EForms.KEYS.map(function (k, i) {
+      return [k, '폼 ' + (i + 1)];
+    })
+  );
+  function picSlotName(kind) {
+    var slot = PIC_SLOTS.filter(function (s) {
+      return s[0] === kind;
+    })[0];
+    return slot ? slot[1] : '그림';
+  }
+  /* 그림 파일을 지금 연 캐릭터의 그 칸에. 다 넣고 화면을 다시 그린 뒤에 끝난다 */
+  function picPut(kind, file) {
+    return new Promise(function (ok) {
+      if (kind === 'tok') window.D4EImg.setTok(file, ok);
+      else window.D4EImg.set(kind, file, ok);
+    });
+  }
+  async function picCutSet() {
+    var who = cur;
+    try {
+      var got = await D4EPicIn.cutSet(cur.stand || cur.port || cur.tok || '');
+      for (var i = 0; i < got.length && cur === who; i++) await picPut(got[i].key, got[i].file);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+  function picInBox() {
+    var el = document.createElement('div');
+    el.innerHTML =
+      '<div class="hbpick"><button class="mini" data-picset>✂ 그림 하나로 토큰 · 초상 · 스탠딩 한 번에 따기</button> <span class="hint">자르기 창 오른쪽 「자주 쓰는 설정」에서 체크한 모양대로 세 칸에 한꺼번에 들어가요.</span></div>';
+    el.querySelector('[data-picset]').onclick = picCutSet;
+    el.appendChild(D4EPicIn.strip({ slots: PIC_SLOTS, put: picPut, shown: picInShown }));
+    return el;
+  }
+  /* ?inbox=1 로 들어왔으면 받은 그림 줄이 보이는 자리로 한 번 내려간다 */
+  var picInJump = false;
+  function picInShown(el) {
+    if (!picInJump) return;
+    picInJump = false;
+    el.scrollIntoView({ block: 'center' });
+  }
+  function openPicIn() {
+    picInJump = true;
+    buildTab = 'img';
+    if (res) renderSelects();
   }
   /* ── 조각 11_arma.js — 아르마 칸(장비 탭 · 시트 · 요약) ── */
   /* 12-19 망령 「무기/갑옷/목걸이랑 별개의 아르마 시스템」: 낀 아르마는 ch.eq.arma(id 목록), 낄 때 고른 효과 번호는 ch.eq.armaPick[id].
@@ -10591,6 +10637,7 @@
        ?sheet=<시트 id>                 그 시트 보기 · &edit=1 이면 바로 고치기
        ?newch=1&team=&set=&name=        그 팀의 새 시트
        ?enc=<조우 id>                   조우 판 · ?newenc=1&fold=&name=&plv=&pn= 새 조우
+       ?inbox=1                        받은 그림 넣기(웹툴 보내기 창의 「4판 제작기」 단추 · 12-25) — 내 캐릭터의 그림 탭을 편다
        ?mon=<몬스터 id>[&edit=1]        몬스터 · ?newmon=1 새 몬스터
        ?arma=<아르마 id>|new|quick|kinds[&set=] 아르마 고치기 · 새 아르마 · 여러 개 등록 · 분류 고치기(GM, 12-19 · 12-22) — 저장하면 kind dnd4e_house
      저장하면 js/share.js 가 노트에 알리고({d4e:'saved'|'deleted', kind, id}), 닫기 전에 노트가 D4ENotes 로 안 저장한 것을 묻는다.
@@ -10612,6 +10659,7 @@
         if (embed) hideTabs();
         openNoteArma(q.get('arma'), q.get('set') || '');
       };
+    if (q.get('inbox')) return openPicIn;
     if (q.get('mon') || q.get('newmon') || (embed && (q.get('enc') || q.get('newenc'))))
       return function () {
         openGmTool(q, edit);
@@ -11358,7 +11406,7 @@
         return cur ? cur[kind] || '' : '';
       }
     };
-    var setTok = function (f) {
+    var setTok = function (f, cb) {
       if (!f || !/^image\//.test(f.type)) {
         alert('그림 파일을 놓아 주세요.');
         return;
@@ -11377,6 +11425,7 @@
         cur.tok = out;
         $('tokFile').value = '';
         rebuild();
+        if (cb) cb(out);
       };
       img.onerror = function () {
         URL.revokeObjectURL(url);
