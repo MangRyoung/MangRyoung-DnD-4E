@@ -10,7 +10,7 @@
   'use strict';
   var U = window.D4EUtil,
     esc = U.esc;
-  var CUTTER_JS = '/oremas/js/cutter.js?v=202612250530st';
+  var CUTTER_JS = '/oremas/js/cutter.js?v=202612250640st';
   var INBOX_JS = '/oremas/js/inbox.js?v=202611281300ib';
   /* 업로더 「한 번에 저장」 이 붙이는 이름 꼬리 → 칸 열쇠 */
   var TAILS = [
