@@ -66,6 +66,9 @@ const fs = require('fs');
   out.알림 = await p.evaluate(() => (document.querySelector('.toast, #toast') || {}).textContent || '');
   await shot('filled', '#selects');
   /* 파일을 폼 1 칸에 끌어다 놓기 · 다른 칸 목록으로 폼 2 에 */
+  out.폼칸 = [await p.locator('[data-formpick]').count()];
+  await p.click('[data-formadd]');
+  out.폼칸.push(await p.locator('[data-formpick]').count());
   await p.evaluate(async () => {
     const blob = await (await fetch(D4EImg.get('face'))).blob();
     const dt = new DataTransfer();
@@ -89,6 +92,10 @@ const fs = require('fs');
   await shot('cutset');
   await frame.locator('#useSet').click();
   await p.waitForFunction((b) => ['tok', 'face', 'stand'].every((k, i) => D4EImg.get(k) && D4EImg.get(k) !== b[i]), before, { timeout: 30000 });
+  /* 칸 빼기: 그림이 든 폼 칸이 통째로 사라진다 */
+  await p.click('[data-formdrop="0"]');
+  await p.waitForFunction(() => !D4EImg.get('form1'));
+  out.폼칸.push(await p.locator('[data-formpick]').count());
   out.한번에따기 = true;
   await shot('done', '#selects');
   /* 몬스터 고치기: 받은 그림이 「이 몬스터에」 로 들어가고(자를 곳을 다시 묻지 않음), ✂ 자르기 단추가 있다 */

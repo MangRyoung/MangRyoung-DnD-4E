@@ -51,6 +51,7 @@ const fs = require('fs');
   const tab = await p.$('[data-btab="포트레이트"]');
   if (tab) {
     await tab.click();
+    if (!(await p.$('[data-formwhen="0"]'))) await p.click('[data-formadd]');
     await p.selectOption('[data-formwhen="0"]', 'fx:');
     await p.fill('[data-formname="0"]', '간략 모드');
     await p.dispatchEvent('[data-formname="0"]', 'change');
