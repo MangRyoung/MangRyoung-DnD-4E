@@ -530,6 +530,7 @@
       });
       if (!got.length || cur !== who) return;
       if (tok) window.D4EImg.setTok(got[0]);
+      else if (kind === 'port') window.D4EImg.setPort(got[0]);
       else window.D4EImg.set(kind, got[0], saveChars);
     } catch (e) {
       toast(e.message, true);
@@ -579,9 +580,10 @@
     });
     tabs.push({ key: 'hb', label: '홈브류', left: 0, n: cur.hb.length + (cur.hbx || []).length });
     tabs.push({ key: 'fx', label: '자동화', left: 0, n: Object.keys(cur.fx || {}).length });
+    /* 12-25 망령 「길어지니까 줄이 쭉 밀리던데 그냥 포트레이트 로 해서 위에 고르기 한줄에」: 탭 이름은 짧게(토큰 · 초상 · 스탠딩 · 컷신 · 폼이 든 탭) */
     tabs.push({
       key: 'img',
-      label: '토큰 · 초상 · 스탠딩 · 컷신',
+      label: '포트레이트',
       left: 0,
       n: (cur.tok ? 1 : 0) + (cur.face ? 1 : 0) + (cur.stand ? 1 : 0) + (cur.cut ? 1 : 0) + D4EForms.list(cur).length
     });

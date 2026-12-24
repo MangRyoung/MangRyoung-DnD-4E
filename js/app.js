@@ -3782,20 +3782,20 @@
           ? '<div class="pslot' +
             (ch.port ? '' : ' empty') +
             '"' +
-            (pmine ? ' data-port="1" title="그림을 끌어다 놓거나 눌러서 고르기"' : '') +
+            (pmine ? ' data-port="1" title="그림을 끌어다 놓거나, 눌러서 자르기 · 받은 그림 · 파일 고르기"' : '') +
             '>' +
             (ch.port
               ? '<img src="' +
                 esc(ch.port) +
                 '" alt="">' +
                 (pmine ? '<button class="px" data-portdel="1" title="포트 빼기">×</button><span class="pchg">바꾸기</span>' : '')
-              : '<span class="pnone">포트<small>끌어다 놓기<br>또는 눌러서 고르기</small></span>') +
+              : '<span class="pnone">포트<small>끌어다 놓기<br>또는 눌러서 넣기</small></span>') +
             (ch.tok || pmine
               ? '<span class="ptok' +
                 (ch.tok ? '' : ' empty') +
                 '"' +
                 (pmine
-                  ? ' data-tok="1" title="토큰 그림 — 끌어다 놓거나 눌러서 고르기. 자르지 않고 통째로 보관하고, 맵툴 토큰은 이 그림으로 나가요"'
+                  ? ' data-tok="1" title="토큰 그림 — 끌어다 놓거나, 눌러서 자르기 · 받은 그림 · 파일 고르기. 자르지 않고 통째로 보관하고, 맵툴 토큰은 이 그림으로 나가요"'
                   : ' title="토큰 그림"') +
                 '>' +
                 (ch.tok
@@ -4707,7 +4707,7 @@
       }
       if (ev.target.closest('[data-tok]')) {
         ev.stopPropagation();
-        $('tokFile').click();
+        picMenu('tok', ev.target.closest('[data-tok]'));
         return;
       }
       if (ev.target.closest('[data-portdel]')) {
@@ -4718,7 +4718,7 @@
         return;
       }
       if (ev.target.closest('[data-port]')) {
-        $('portFile').click();
+        picMenu('port', ev.target.closest('[data-port]'));
         return;
       }
       var mvb = ev.target.closest('[data-pasmv]');
@@ -5413,6 +5413,7 @@
       });
       if (!got.length || cur !== who) return;
       if (tok) window.D4EImg.setTok(got[0]);
+      else if (kind === 'port') window.D4EImg.setPort(got[0]);
       else window.D4EImg.set(kind, got[0], saveChars);
     } catch (e) {
       toast(e.message, true);
@@ -5462,9 +5463,10 @@
     });
     tabs.push({ key: 'hb', label: '홈브류', left: 0, n: cur.hb.length + (cur.hbx || []).length });
     tabs.push({ key: 'fx', label: '자동화', left: 0, n: Object.keys(cur.fx || {}).length });
+    /* 12-25 망령 「길어지니까 줄이 쭉 밀리던데 그냥 포트레이트 로 해서 위에 고르기 한줄에」: 탭 이름은 짧게(토큰 · 초상 · 스탠딩 · 컷신 · 폼이 든 탭) */
     tabs.push({
       key: 'img',
-      label: '토큰 · 초상 · 스탠딩 · 컷신',
+      label: '포트레이트',
       left: 0,
       n: (cur.tok ? 1 : 0) + (cur.face ? 1 : 0) + (cur.stand ? 1 : 0) + (cur.cut ? 1 : 0) + D4EForms.list(cur).length
     });
@@ -5861,7 +5863,7 @@
     renderEquip();
   }
 
-  /* ── 조각 10_forms.js — 「토큰 · 초상 · 스탠딩 · 컷신」 탭 아래의 폼(모습 바꾸기) 칸 ── */
+  /* ── 조각 10_forms.js — 「포트레이트」 탭 아래의 폼(모습 바꾸기) 칸 ── */
   /* 12-23 망령 「시트에서 넣어두고 첨부 못 시켜?」 · 「특정 컨디션을 조건으로 바꾸는 기능」: 폼 그림 셋 + 이름 + 저절로 바뀔 조건. 자료 모양은 js/forms.js */
   function formSlotHtml(k, i, m) {
     var v = cur[k] || '',
@@ -5958,7 +5960,7 @@
     };
     return el;
   }
-  /* ── 조각 10_picin.js — 「토큰 · 초상 · 스탠딩 · 컷신」 탭 위의 받은 그림 · 한 번에 따기 ── */
+  /* ── 조각 10_picin.js — 「포트레이트」 탭 위의 받은 그림 · 한 번에 따기 ── */
   /* 12-25 망령 「4판 제작기, 세션 노트에 업로더에 있는 기능들 이식하자」: 업로더의 「받은 그림」 · 「토큰 · 초상 · 스탠딩 한 번에」 를 그림 탭에. 보관함 · 자르기 창은 js/pic_in.js */
   var PIC_MAIN = [
     ['tok', '토큰'],
@@ -5969,7 +5971,7 @@
   var PIC_FORMS = D4EForms.KEYS.map(function (k, i) {
     return [k, '폼 ' + (i + 1)];
   });
-  var PIC_SLOTS = PIC_MAIN.concat(PIC_FORMS);
+  var PIC_SLOTS = PIC_MAIN.concat(PIC_FORMS, [['port', '포트']]);
   function picSlotName(kind) {
     var slot = PIC_SLOTS.filter(function (s) {
       return s[0] === kind;
@@ -5980,6 +5982,7 @@
   function picPut(kind, file) {
     return new Promise(function (ok) {
       if (kind === 'tok') window.D4EImg.setTok(file, ok);
+      else if (kind === 'port') window.D4EImg.setPort(file, ok);
       else window.D4EImg.set(kind, file, ok);
     });
   }
@@ -6019,6 +6022,80 @@
     el.querySelector('[data-picset]').onclick = picCutSet;
     el.appendChild(D4EPicIn.strip({ slots: PIC_MAIN, more: PIC_FORMS, put: picPut, done: picDone, drag: true, shown: picInShown }));
     return el;
+  }
+  /* 12-25 망령 「여기를 클릭하면 그냥 생 파일 올리게 하는게 아니라 저 기능 ui랑 연동되는 뭐가 나와야지」: 시트 머리의 포트 · 토큰을 누르면 뜨는 작은 창.
+   * 잘라서 넣기 · 받은 그림 · 파일 그대로 · 포트레이트 탭으로 가기. kind = 'port' | 'tok' */
+  var PIC_MENU = [
+    ['cut', '✂ 잘라서 넣기', '포트레이트 따기 창에서 자르고 바로 넣어요'],
+    ['file', '파일 그대로 넣기', ''],
+    ['tab', '포트레이트 탭 열기', '토큰 · 초상 · 스탠딩 · 컷신 · 폼을 한곳에서']
+  ];
+  function picMenuClose() {
+    var old = document.querySelector('.picmenu');
+    if (old) old.remove();
+    document.removeEventListener('pointerdown', picMenuAway, true);
+    document.removeEventListener('keydown', picMenuKey);
+  }
+  function picMenuAway(ev) {
+    if (!ev.target.closest('.picmenu')) picMenuClose();
+  }
+  function picMenuKey(ev) {
+    if (ev.key === 'Escape') picMenuClose();
+  }
+  function picMenuDo(act, kind) {
+    picMenuClose();
+    if (act === 'cut') cutImg(kind);
+    if (act === 'file') $(kind === 'tok' ? 'tokFile' : 'portFile').click();
+    if (act === 'tab') openPicTab();
+  }
+  function picMenu(kind, anchor) {
+    picMenuClose();
+    var box = document.createElement('div'),
+      at = anchor.getBoundingClientRect();
+    box.className = 'picmenu';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', picSlotName(kind) + ' 그림 넣기');
+    box.innerHTML =
+      '<b>' +
+      esc(picSlotName(kind)) +
+      ' 그림 넣기</b>' +
+      PIC_MENU.map(function (m) {
+        return '<button class="mini" data-picdo="' + m[0] + '">' + esc(m[1]) + (m[2] ? '<small>' + esc(m[2]) + '</small>' : '') + '</button>';
+      }).join('');
+    box.onclick = function (ev) {
+      var b = ev.target.closest('[data-picdo]');
+      if (b) picMenuDo(b.getAttribute('data-picdo'), kind);
+    };
+    box.appendChild(
+      D4EPicIn.strip({
+        slots: [[kind, '여기에']],
+        put: picPut,
+        done: function (keys) {
+          picMenuClose();
+          picDone(keys);
+        }
+      })
+    );
+    document.body.appendChild(box);
+    box.style.top = Math.min(window.scrollY + at.bottom + 6, window.scrollY + window.innerHeight - box.offsetHeight - 8) + 'px';
+    box.style.left =
+      Math.max(8, Math.min(window.scrollX + at.left, window.scrollX + document.documentElement.clientWidth - box.offsetWidth - 8)) + 'px';
+    document.addEventListener('pointerdown', picMenuAway, true);
+    document.addEventListener('keydown', picMenuKey);
+    box.querySelector('button').focus();
+  }
+  function openPicTab() {
+    picInJump = true;
+    buildTab = 'img';
+    localStorage.setItem('d4e_btab', buildTab);
+    $('selects').closest('details').open = true;
+    renderSelects();
+  }
+  /* 12-25 망령 「탭 만들어서 그냥 포트 따고 bgm 올리고 할 수 있는 곳도 있어야 할거 아냐」: 「업로더」 탭.
+   * 웹툴 저장소의 업로더 장(포트레이트 따기 · BGM · 파일 올리기 · 받은 것)을 그대로 띄운다 — 세션 노트의 업로더 탭과 같은 장. 처음 열 때 한 번만 부른다 */
+  var UP_PAGE = '/oremas/cutter/index.html?tool=d4e&v=202612250730up';
+  function openUpTab() {
+    if (!$('upFrame').getAttribute('src')) $('upFrame').src = UP_PAGE;
   }
   /* ?inbox=1 로 들어왔으면 받은 그림 줄이 보이는 자리로 한 번 내려간다 */
   var picInJump = false;
@@ -11193,10 +11270,11 @@
   }
   function tab(name) {
     if ((name === 'edit' || name === 'house') && !db) name = 'data';
-    ['edit', 'team', 'house', 'data', 'req', 'mon'].forEach(function (t) {
+    ['edit', 'team', 'house', 'data', 'req', 'mon', 'up'].forEach(function (t) {
       $('tab-' + t).hidden = t !== name;
     });
     if (name === 'mon' && window.D4EMon) D4EMon.render();
+    if (name === 'up') openUpTab();
     if (name === 'data') dataSub();
     if (name === 'data' && window.D4EDex) {
       loadShTr().then(function () {
@@ -11362,7 +11440,7 @@
       renderEdit();
     };
     /* 포트: 고른 그림을 세로 480 안으로 줄여 캐릭터에 함께 보관한다(팀 시트에도 같이 올라간다). */
-    var setPort = function (f) {
+    var setPort = function (f, cb) {
       if (!f || !/^image\//.test(f.type)) {
         alert('그림 파일을 놓아 주세요.');
         return;
@@ -11381,6 +11459,7 @@
         cur.port = out;
         $('portFile').value = '';
         rebuild();
+        if (cb) cb(out);
       };
       img.onerror = function () {
         URL.revokeObjectURL(url);
@@ -11458,6 +11537,7 @@
       img.src = url;
     };
     window.D4EImg.setTok = setTok;
+    window.D4EImg.setPort = setPort;
     if (!$('tokFile')) {
       var tf = document.createElement('input');
       tf.type = 'file';

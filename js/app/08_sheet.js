@@ -222,20 +222,20 @@
           ? '<div class="pslot' +
             (ch.port ? '' : ' empty') +
             '"' +
-            (pmine ? ' data-port="1" title="그림을 끌어다 놓거나 눌러서 고르기"' : '') +
+            (pmine ? ' data-port="1" title="그림을 끌어다 놓거나, 눌러서 자르기 · 받은 그림 · 파일 고르기"' : '') +
             '>' +
             (ch.port
               ? '<img src="' +
                 esc(ch.port) +
                 '" alt="">' +
                 (pmine ? '<button class="px" data-portdel="1" title="포트 빼기">×</button><span class="pchg">바꾸기</span>' : '')
-              : '<span class="pnone">포트<small>끌어다 놓기<br>또는 눌러서 고르기</small></span>') +
+              : '<span class="pnone">포트<small>끌어다 놓기<br>또는 눌러서 넣기</small></span>') +
             (ch.tok || pmine
               ? '<span class="ptok' +
                 (ch.tok ? '' : ' empty') +
                 '"' +
                 (pmine
-                  ? ' data-tok="1" title="토큰 그림 — 끌어다 놓거나 눌러서 고르기. 자르지 않고 통째로 보관하고, 맵툴 토큰은 이 그림으로 나가요"'
+                  ? ' data-tok="1" title="토큰 그림 — 끌어다 놓거나, 눌러서 자르기 · 받은 그림 · 파일 고르기. 자르지 않고 통째로 보관하고, 맵툴 토큰은 이 그림으로 나가요"'
                   : ' title="토큰 그림"') +
                 '>' +
                 (ch.tok

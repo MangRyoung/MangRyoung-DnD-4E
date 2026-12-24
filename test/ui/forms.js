@@ -48,7 +48,7 @@ const fs = require('fs');
   }
   delete out.pc;
   delete out.keeper;
-  const tab = await p.$('[data-btab="토큰 · 초상 · 스탠딩 · 컷신"]');
+  const tab = await p.$('[data-btab="포트레이트"]');
   if (tab) {
     await tab.click();
     await p.selectOption('[data-formwhen="0"]', 'fx:');

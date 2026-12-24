@@ -47,7 +47,7 @@ const fs = require('fs');
     ['라우라_스탠딩', '#37a', b64('stand.png')],
     ['붙여넣기_1', '#a73', b64('stand2.png')]
   ]);
-  await p.click('[data-btab^="토큰"]');
+  await p.click('[data-btab="포트레이트"]');
   await p.waitForSelector('.picin .picin-card');
   await shot('strip', '#selects');
   const out = { 받은그림: await p.locator('.picin-card').count() };
@@ -74,7 +74,7 @@ const fs = require('fs');
   });
   await p.waitForFunction(() => D4EImg.get('form1'));
   await seed([['라우라_분노', '#a73', b64('stand2.png')]]);
-  await p.click('[data-btab^="토큰"]');
+  await p.click('[data-btab="포트레이트"]');
   await p.selectOption('.picin-card [data-picmore]', 'form2');
   await p.waitForFunction(() => D4EImg.get('form2') && !document.querySelector('.picin-card'));
   out.폼 = [true, true];

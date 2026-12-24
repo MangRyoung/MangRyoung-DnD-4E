@@ -155,8 +155,10 @@ details.ft.pg{border-left:5px solid var(--at)}details.ft.pg.enc{border-left-colo
 .pts{font-size:13px;background:var(--acc2);color:var(--acc);border-radius:999px;padding:1px 10px}.pts.bad{background:#c0392b;color:#fff}.pts.ok{background:color-mix(in srgb,var(--ok) 22%,var(--card));color:var(--ok)}
 @media (max-width:480px){.abil{grid-template-columns:minmax(0,1fr)}}
 /* 만들기 탭 */
-.btabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:2px solid var(--line);margin:6px 0 10px}
-.btabs button{background:none;color:var(--sub);border:0;border-radius:8px 8px 0 0;padding:6px 12px;font-weight:600;margin-bottom:-2px;border-bottom:2px solid transparent}
+/* 12-25 망령 「줄이 쭉 밀리던데 … 고르기 한줄에」: 탭은 한 줄 — 좁으면 옆으로 민다 */
+.btabs{display:flex;gap:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;border-bottom:2px solid var(--line);margin:6px 0 10px}
+.btabs button{flex:none;background:none;color:var(--sub);border:0;border-radius:8px 8px 0 0;padding:6px 6px;font-size:13.5px;font-weight:600;white-space:nowrap;border-bottom:2px solid transparent}
+.btabs button i{margin-left:3px;padding:0 5px}.btabs button em{margin-left:2px}
 .btabs button.on{color:var(--acc);border-bottom-color:var(--acc);background:var(--acc2)}
 .btabs i{font-style:normal;background:#c0392b;color:#fff;border-radius:999px;font-size:11px;padding:0 6px;margin-left:5px}.btabs em{font-style:normal;color:var(--sub);font-size:11px;margin-left:4px}
 .pwhelp{border:1px solid var(--line);border-left:5px solid var(--enc);border-radius:8px;padding:8px 10px;margin-top:10px;background:var(--bg)}.pwhelp .rf{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}.pwhelp label{margin:4px 0 0}
@@ -946,3 +948,9 @@ body.embed .mform>.mbar{top:0}
 .picin-to select.mini{max-width:96px}
 .picin-x{margin-left:auto}
 .picin-over{outline:3px solid #9a6a2f;outline-offset:-3px;background:#9a6a2f22!important}
+
+/* 12-25 시트 머리 그림을 누르면 뜨는 창 */
+.picmenu{position:absolute;z-index:60;width:min(300px,calc(100vw - 16px));display:grid;gap:6px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+.picmenu>b{font-size:13px}.picmenu>button{display:grid;text-align:left;gap:1px;padding:7px 10px;background:var(--card);color:var(--ink,inherit);border:1px solid var(--line)}.picmenu>button:hover,.picmenu>button:focus-visible{background:var(--acc2);border-color:var(--acc)}.picmenu>button small{font-weight:400;color:var(--sub);font-size:11px}
+/* 12-25 업로더 탭: 웹툴의 업로더 장을 그대로 */
+#tab-up{max-width:1600px;padding:8px}#upFrame{display:block;width:100%;height:calc(100dvh - 112px);min-height:560px;border:0;border-radius:12px}

@@ -611,7 +611,7 @@
       }
       if (ev.target.closest('[data-tok]')) {
         ev.stopPropagation();
-        $('tokFile').click();
+        picMenu('tok', ev.target.closest('[data-tok]'));
         return;
       }
       if (ev.target.closest('[data-portdel]')) {
@@ -622,7 +622,7 @@
         return;
       }
       if (ev.target.closest('[data-port]')) {
-        $('portFile').click();
+        picMenu('port', ev.target.closest('[data-port]'));
         return;
       }
       var mvb = ev.target.closest('[data-pasmv]');

@@ -304,10 +304,11 @@
   }
   function tab(name) {
     if ((name === 'edit' || name === 'house') && !db) name = 'data';
-    ['edit', 'team', 'house', 'data', 'req', 'mon'].forEach(function (t) {
+    ['edit', 'team', 'house', 'data', 'req', 'mon', 'up'].forEach(function (t) {
       $('tab-' + t).hidden = t !== name;
     });
     if (name === 'mon' && window.D4EMon) D4EMon.render();
+    if (name === 'up') openUpTab();
     if (name === 'data') dataSub();
     if (name === 'data' && window.D4EDex) {
       loadShTr().then(function () {
@@ -473,7 +474,7 @@
       renderEdit();
     };
     /* 포트: 고른 그림을 세로 480 안으로 줄여 캐릭터에 함께 보관한다(팀 시트에도 같이 올라간다). */
-    var setPort = function (f) {
+    var setPort = function (f, cb) {
       if (!f || !/^image\//.test(f.type)) {
         alert('그림 파일을 놓아 주세요.');
         return;
@@ -492,6 +493,7 @@
         cur.port = out;
         $('portFile').value = '';
         rebuild();
+        if (cb) cb(out);
       };
       img.onerror = function () {
         URL.revokeObjectURL(url);
@@ -569,6 +571,7 @@
       img.src = url;
     };
     window.D4EImg.setTok = setTok;
+    window.D4EImg.setPort = setPort;
     if (!$('tokFile')) {
       var tf = document.createElement('input');
       tf.type = 'file';
