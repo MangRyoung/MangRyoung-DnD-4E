@@ -6030,6 +6030,7 @@
   function openPicIn() {
     picInJump = true;
     buildTab = 'img';
+    $('selects').closest('details').open = true; /* 좁은 화면에서는 「고르기」가 접혀 있다 */
     if (res) renderSelects();
   }
   /* ── 조각 11_arma.js — 아르마 칸(장비 탭 · 시트 · 요약) ── */

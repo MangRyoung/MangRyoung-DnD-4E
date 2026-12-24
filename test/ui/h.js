@@ -51,7 +51,7 @@ async function start(opt) {
     return r.abort();
   });
   if (opt.db) await page.addInitScript((db) => { window.__FAKE_DB = db; }, opt.db);
-  await page.goto('http://localhost:' + srv.address().port + '/index.html');
+  await page.goto('http://localhost:' + srv.address().port + '/index.html' + (opt.query || ''));
   await page.waitForFunction(() => window.D4EApp && window.D4EMon && window.D4EEnc, null, { timeout: 60000 });
   return { page, errors, close: async () => { await browser.close(); srv.close(); } };
 }
