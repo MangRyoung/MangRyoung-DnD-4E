@@ -134,16 +134,6 @@ window.D4E_PRESETS = {
       {
         'm': {
           't': 'Power',
-          'n': 'Charm Beast'
-        },
-        'patch': {
-          'level': 13,
-          'note': '드루이드 조우 13 공격 파워로 변경.'
-        }
-      },
-      {
-        'm': {
-          't': 'Power',
           'has': 'Flurry of Blows'
         },
         'patch': {
