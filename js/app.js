@@ -6898,13 +6898,7 @@
       );
     return {
       max: D4EArma.slotsFor(ch.level) + armaAdd(ch),
-      x: D4EArma.totalsOf(
-        list
-          .filter(function (it) {
-            return it.on;
-          })
-          .map(armaMtBonus)
-      ),
+      x: armaMtSum(ch, list),
       list: list,
       kl: D4EArmaKind.list().map(function (x) {
         return { n: x.n, c: x.c };
@@ -6927,6 +6921,7 @@
       b: D4EArma.bonusesOf(e.r),
       on: on
     };
+    if (E.speedFloor(e) != null) o.mn = E.speedFloor(e);
     if (D4EArma.mtImgOf(e)) o.im = D4EArma.mtImgOf(e);
     if (e.pick && e.pick.length) {
       o.pk = e.pick.map(function (x) {
@@ -6935,6 +6930,25 @@
       o.pi = Math.min(+(((ch.eq || {}).armaPick || {})[e.id] || 0), e.pick.length - 1);
     }
     return o;
+  }
+  /* 토큰 수치에 이미 들어간 아르마 몫. 「최소 5」에 걸린 이동력 벌점은 실제로 깎인 만큼만(엔진이 셈한 줄에서) */
+  function armaMtSum(ch, list) {
+    var on = list.filter(function (it) {
+        return it.on;
+      }),
+      sum = D4EArma.totalsOf(on.map(armaMtBonus));
+    if (
+      on.some(function (it) {
+        return it.mn != null;
+      })
+    )
+      sum.Mov = (E.build(db, ch).breakdown['speed'] || []).reduce(function (a, r) {
+        var mine = on.some(function (it) {
+          return it.id === r.src;
+        });
+        return mine && !r.off ? a + r.v : a;
+      }, 0);
+    return sum;
   }
   function armaMtBonus(it) {
     return it.b.concat(it.pk ? it.pk[it.pi].b : []);

@@ -1,5 +1,7 @@
 // 사용: node test/fighter.js <데이터 폴더>
 const fs = require('fs'), path = require('path');
+global.window = global;
+require('../js/util.js');
 const D = require('../js/engine.js');
 const dir = process.argv[2];
 const db = new D.Db();
@@ -39,4 +41,19 @@ if (bad) process.exitCode = 1;
   c2.equip = [id('Scale Armor'), id('Heavy Shield')]; r2 = D2.build(db2, c2); console.log('비늘 + 대형 방패 AC', r2.stats['ac'], '(기대 19) 반사', r2.stats['reflex defense'], '(기대 14) 이동', r2.stats['speed'], '(기대 5)');
   c2.equip = [id('Plate Armor')]; r2 = D2.build(db2, c2); console.log('판금(숙련 없음) AC', r2.stats['ac'], '(기대 18) 반사', r2.stats['reflex defense'], '(기대 10)');
   c2.equip = [id('Scale Armor'), id('Magic Armor +1'), id('Amulet of Protection +1')]; r2 = D2.build(db2, c2); console.log('비늘 +1 · 목걸이 +1 AC', r2.stats['ac'], '(기대 18) 인내', r2.stats['fortitude defense'], '(기대 17)');
+  /* 12-25 망령 「이동력 -1에 최소 5가 안먹혀서 5가 끼면 4가 되는 버그」 */
+  const arma = (aid, v, text) => ({ id: aid, n: aid, t: 'Magic Item', src: [], sp: { 'Magic Item Type': 'Arma', 'Property': text }, r: [['statadd', { name: 'Speed', value: String(v), type: '' }]] });
+  db2.add([arma('T_PLATE', -1, '저항 2(무기 공격). 이동력 -1(최소 5).'), arma('T_SHOES', 1, '이동력 +1.'), arma('T_HEAVY', -1, '이동력 -1.')]);
+  const speed = (want, ...ids) => {
+    c2.equip = ids;
+    const got = D2.build(db2, c2).stats['speed'];
+    if (got !== want) process.exitCode = 1;
+    console.log((got === want ? '맞음 ' : '틀림 ') + '이동', ids.join(' + '), got, '(기대', want + ')');
+  };
+  speed(5, 'T_PLATE');
+  speed(5, id('Scale Armor'), 'T_PLATE');
+  speed(5, id('Scale Armor'), 'T_PLATE', 'T_SHOES');
+  speed(6, 'T_PLATE', 'T_SHOES');
+  speed(4, id('Scale Armor'), 'T_HEAVY');
+  speed(4, id('Scale Armor'), 'T_HEAVY', 'T_PLATE');
 }

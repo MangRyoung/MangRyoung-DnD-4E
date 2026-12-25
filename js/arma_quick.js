@@ -61,7 +61,7 @@
       NAMES_RE +
       ')(?:\\s*(?:와|과|,|·|및)\\s*(?:' +
       NAMES_RE +
-      '))*)(\\s*방어)?(에|이|가)?\\s*([+＋-]\\s*\\d+)\\s*(?:아르마 보너스)?(?:를 받습니다|를 얻습니다)?$'
+      '))*)(\\s*방어)?(에|이|가)?\\s*([+＋-]\\s*\\d+)\\s*(?:아르마 보너스)?(?:를 받습니다|를 얻습니다)?(?:\\s*\\(최소\\s*\\d+\\))?$'
   );
   var USE = { '조우': 'Encounter', '일일': 'Daily', '무한': 'At-Will' };
   var POWER_RE = /^(조우|일일|무한)\s*[·/,]?\s*(간략|표준|이동|자유|즉각 간섭|즉각 대응|행동 없음)?(?:\s*행동)?\s*[:：—–-]\s*(.+)$/;
@@ -116,7 +116,7 @@
       var stats = statsOf(s);
       e.r = e.r.concat(stats);
       /* 「피해 +4」 처럼 수치만 적은 것은 수치 칸이 보여 주니 글로는 남기지 않는다 */
-      if (s.trim() && !(stats.length && !/보너스/.test(s))) left.push(s.trim());
+      if (s.trim() && !(stats.length && !/보너스|최소/.test(s))) left.push(s.trim());
     });
     if (left.length) add(e.sp, 'Property', left.join('. ') + (/\.\s*$/.test(line) ? '.' : ''));
   }

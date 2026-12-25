@@ -6,7 +6,7 @@ const arma = (id, n, sp, r, extra) => ({ el: Object.assign({ id, n, t: 'Magic It
 const add = (name, value, type, condition) => ['statadd', Object.assign({ name, value: String(value), type: type == null ? 'Arma' : type }, condition ? { condition } : {})];
 const house = {
   ID_HOUSE_ARMA_M1: arma('ID_HOUSE_ARMA_M1', '세그만타타', { '부위': '주 방어구', 'Property': '저항 2(무기 공격).' }, [add('AC', 1), add('Reflex Defense', 1)], { img: 'img/arma/arena_01.webp' }),
-  ID_HOUSE_ARMA_M2: arma('ID_HOUSE_ARMA_M2', '강철 흉갑', { '부위': '주 방어구', 'Property': '저항 2(무기 공격). 이동력 -1.' }, [add('AC', 2), add('Speed', -1, '')], { pick: [{ n: '체질 +2', r: [add('Fortitude Defense', 2)] }, { n: '반사 +2', r: [add('Reflex Defense', 2)] }] }),
+  ID_HOUSE_ARMA_M2: arma('ID_HOUSE_ARMA_M2', '강철 흉갑', { '부위': '주 방어구', 'Property': '저항 2(무기 공격). 이동력 -1(최소 5).' }, [add('AC', 2), add('Speed', -1, '')], { pick: [{ n: '체질 +2', r: [add('Fortitude Defense', 2)] }, { n: '반사 +2', r: [add('Reflex Defense', 2)] }] }),
   ID_HOUSE_ARMA_M3: arma('ID_HOUSE_ARMA_M3', '도약의 샌달', { '부위': '기동', 'Property': '순보 중 험지를 무시합니다.', 'Power': 'Power (Encounter): Minor Action. 3칸 순보합니다.' }, [], { auto: { pw: '시프트 3 자신', pas: '' }, img: '@/img/arma/arena_07.webp' }),
   ID_HOUSE_ARMA_M4: arma('ID_HOUSE_ARMA_M4', '열정의 토템', { '부위': '공격성', 'Property': '피해에 +4 아르마 보너스.', '착용 불가 부위': '주 방어구' }, [add('damage rolls', 4)]),
   ID_HOUSE_ARMA_M5: arma('ID_HOUSE_ARMA_M5', '승냥이의 향유', { '부위': '공격성', 'Property': '반죽은 적을 공격했을 때 피해에 +4 아르마 보너스.' }, [add('damage rolls', 4, 'Arma', '반죽은 적을 공격할 때')], { auto: { pw: '', pas: '상시: 보정 피해+4 대상혈흔' }, img: '@/img/arma/arena_06.webp', imgMt: '@/img/arma/mt/arena_06.jpg' }),
@@ -130,6 +130,18 @@ async function makeDoc(p) {
   await p.waitForTimeout(300);
   out.bag2 = await bagNames();
   out.ok2 = out.bag0.length === 3 && out.bag1.length === 2 && out.shelfBack === 1 && out.wornAfter.includes('사리풀 영약') && out.bag2.includes('세그만타타');
+  /* 12-25 이동력 「최소 5」: 가방 줄에 mn 이 실리고, 이동 6 이 5 가 되면 x 에도 실제로 깎인 -1 */
+  await p.click('#armaBox .ar-bag [data-arma-on="ID_HOUSE_ARMA_M2"]');
+  await p.waitForTimeout(300);
+  out.floor = await p.evaluate(() => {
+    const d = D4EApp.mtData(),
+      m = /<key>ar4e<\/key>\s*<value class="string">([\s\S]*?)<\/value>/.exec(D4EMt.tokenXml(d, { w: 256, h: 256 }, 'h', null)),
+      tx = document.createElement('textarea');
+    tx.innerHTML = m[1];
+    const ar = JSON.parse(tx.value);
+    return [d.props.Mov, ar.x.Mov, ar.list.find((x) => x.id === 'ID_HOUSE_ARMA_M2').mn];
+  });
+  out.ok2 = out.ok2 && out.floor.join() === '5,-1,5';
   console.log(JSON.stringify(out, null, 1));
   console.log('errors', t.errors);
   await t.close();

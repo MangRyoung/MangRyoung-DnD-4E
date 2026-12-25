@@ -262,7 +262,8 @@
             src: el.id,
             wearing: a.wearing,
             notWearing: a['not-wearing'],
-            condition: a.condition
+            condition: a.condition,
+            floor: lc(a.name) === 'speed' && +a.value < 0 ? speedFloor(el) : null
           });
         } else if (tag === 'statalias') {
           st.alias[lc(a.alias)] = a.name;
@@ -397,6 +398,7 @@
         var v = valueOf(ad.value),
           t = lc(ad.type),
           row = { v: v, src: ad.src, type: ad.type };
+        if (ad.floor != null) row.floor = ad.floor;
         if (t && (v > 0 || t === 'ability')) {
           if (!typed[t] || v > typed[t].v) {
             if (typed[t]) typed[t].off = true;
@@ -406,7 +408,13 @@
         rows.push(row);
       });
       rows.forEach(function (r) {
-        if (!r.off && r.src !== '기본') total += r.v;
+        if (!r.off && r.src !== '기본' && r.floor == null) total += r.v;
+      });
+      /* 「최소 N」이 붙은 벌점은 다른 것을 다 더한 뒤에, N 아래로 내려가지 않는 만큼만 */
+      rows.forEach(function (r) {
+        if (r.off || r.floor == null) return;
+        r.v = Math.max(r.v, Math.min(0, r.floor - total));
+        total += r.v;
       });
       delete busy[k];
       cache[k] = total;
@@ -458,6 +466,14 @@
     };
   }
 
+  /* 12-25 망령 「이동력 -1에 최소 5가 안먹혀서 5가 끼면 4가 되는 버그」: 요소 글의 「이동력 -1(최소 5)」 에서 최소 수를 읽는다(없으면 null).
+     맵툴 Lib:4E 의 ar_mov 도 같은 글을 읽는다 */
+  function speedFloor(el) {
+    var sp = (el && el.sp) || {},
+      m = /이동(?:력| 속도)?\s*[-−－]\s*\d+\s*\(\s*최소\s*(\d+)/.exec([sp['Property'], sp['Special']].filter(Boolean).join('\n'));
+    return m ? +m[1] : null;
+  }
+
   /* 고르기 칸의 후보 목록 */
   function options(db, sel, vars) {
     vars = vars || {};
@@ -491,7 +507,15 @@
     });
   }
 
-  var api = { Db: Db, build: build, options: options, matchCategory: matchCategory, evalRequires: evalRequires, ABILITIES: ABILITIES };
+  var api = {
+    Db: Db,
+    build: build,
+    options: options,
+    matchCategory: matchCategory,
+    evalRequires: evalRequires,
+    speedFloor: speedFloor,
+    ABILITIES: ABILITIES
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.D4E = api;
 })(typeof window !== 'undefined' ? window : this);
