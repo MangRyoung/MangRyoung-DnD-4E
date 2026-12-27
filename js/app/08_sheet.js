@@ -528,7 +528,7 @@
     if (oth || pas.n || ch === cur)
       h += sec(
         'other',
-        '패시브 효과 <span class="hint">' + pas.n + ' · 지금 적용 중인 글로 된 효과</span>',
+        '패시브 효과 <span class="hint">' + pas.n + (ch === cur ? ' · 끌어서 옮기고 눌러서 고쳐요' : ' · 지금 적용 중인 글로 된 효과') + '</span>',
         pas.html + (oth ? '<div class="pasg"><div class="pasg-h"><b>그 밖의 수치 보정</b></div><div class="vit oth">' + oth + '</div></div>' : '')
       );
     if (r.warnings.length) h += '<p class="hint">확인 필요: ' + esc(r.warnings.slice(0, 5).join(' / ')) + '</p>';

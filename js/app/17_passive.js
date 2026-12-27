@@ -3,13 +3,12 @@
    * 지금 적용 중인 글로 된 효과(재주 · 글로만 된 특성 · 장비 속성 · 홈브류 · 조건부 보정)를 모아 묶음으로 보여 준다.
    * ch.pg = { groups:[{id,n}], at:{key:묶음}, hide:{key:1}, tx:{key:글}, nm:{묶음:이름}, cu:[{id,g,n,text}] } */
   var PAS_DEF = [
-      ['feat', '재주'],
-      ['feature', '클래스 · 종족 특성'],
-      ['item', '장비'],
-      ['hb', '홈브류'],
-      ['cond', '조건부 보정']
-    ],
-    pasEdit = false;
+    ['feat', '재주'],
+    ['feature', '클래스 · 종족 특성'],
+    ['item', '장비'],
+    ['hb', '홈브류'],
+    ['cond', '조건부 보정']
+  ];
   /* 개인 상태(2026-11-29 망령: "개인적인 건 개인 시트에 첨부, GM 아니어도 본인이 수정") — 시트의 st 칸. 구문 `부여 이름` 이 여기서 지속 · 칸 · 맵툴 동작을 읽는다 */
   var pstEditing = '';
   function pstSec(ch, mine) {
@@ -243,6 +242,7 @@
       by[x.id] = x;
     });
     var hidden = [];
+    /* moved = 여기 있던 효과를 다른 묶음으로 옮겼다 → 비어도 자리를 보여 다시 끌어 놓을 수 있게 */
     passiveList(ch, r).forEach(function (it) {
       if (tx[it.key] != null) {
         it.orig = it.text;
@@ -252,10 +252,13 @@
         hidden.push(it);
         return;
       }
+      if (by[at[it.key]]) by[it.g].moved = 1;
       (by[at[it.key]] || by[it.g]).items.push(it);
     });
     (pg.cu || []).forEach(function (c) {
-      (by[c.g] || groups[0]).items.push({ key: 'u:' + c.id, n: c.n, text: c.text, cu: c.id });
+      var it = { key: 'u:' + c.id, n: c.n, text: c.text, cu: c.id };
+      if (hide[it.key]) hidden.push(it);
+      else (by[c.g] || groups[0]).items.push(it);
     });
     /* 끌어서 정한 순서(2026-11-24): go = 묶음 순서, io = 효과 순서. 목록에 없는 것은 원래 차례대로 뒤에 */
     var ord = function (arr, list, keyOf) {
@@ -285,8 +288,7 @@
     });
     return { groups: groups, hidden: hidden };
   }
-  /* 12-05 망령 「패시브 편집 ui는 좀 잘 해봐 · 자동화 구문 추천기 · 목록도 있어야」: 묶음 편집의 효과 카드.
-   * 위: 이름 · 순서 · 따로 단추 · 묶음 / 가운데: 자동화 구문 칸 + 풀이 + 추천(원문 글에서) + 자주 쓰는 줄 목록 / 아래: 설명 글(접힘) */
+  /* 12-05 망령 「패시브 편집 ui는 좀 잘 해봐 · 자동화 구문 추천기 · 목록도 있어야」: 구문 풀이 · 추천. 화면은 17_passive_ui.js */
   var PAS_MOD_KO = {
     hit: '명중',
     dmg: '피해',
@@ -339,7 +341,7 @@
     if (o.k === 'og') return who + ' 지속 피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + d;
     if (o.k === 'note') return '메모: ' + o.t;
     if (o.k === 'stat') return '시트 수치 ' + (o.raw || '').replace(/^수치\s*/, '');
-    if (o.k === 'grant') return '시트에 얻기: ' + o.id;
+    if (o.k === 'grant') return '시트에 얻기: ' + (db.get(o.id) ? nm(db.get(o.id)) : o.id);
     if (o.k === 'gear') return '고를 때 주 무기를 ' + o.id + ' 로';
     if (o.k === 'morph') return '변형 무기 (' + o.cls + ')';
     if (o.k === 'half') return '빗나가도 절반 피해';
@@ -361,39 +363,69 @@
       }[k] || k
     );
   }
-  var PAS_WHEN_KO = { e: '발동 단추', p: '늘 켜짐', b: '처음 반죽음이 될 때', i: '우선권 굴릴 때', h: '명중', m: '빗나감', c: '치명타' };
+  var PAS_WHEN_KO = {
+    e: '발동 단추',
+    p: '늘 켜짐',
+    b: '처음 반죽음이 될 때',
+    i: '우선권 굴릴 때',
+    h: '무기 공격이 명중하면',
+    m: '무기 공격이 빗나가면',
+    c: '무기 공격이 치명타면'
+  };
   function pasFxExplain(have) {
     if (!have || !window.D4EFx) return '';
     var pr = D4EFx.parse(have, false);
     var rows = pr.ops.map(function (o) {
-      return '<li><span class="pase-w w-' + o.w + '">' + (PAS_WHEN_KO[o.w] || o.w) + '</span>' + esc(pasOpKo(o)) + '</li>';
+      return '<li><span class="pas-w w-' + o.w + '">' + (PAS_WHEN_KO[o.w] || o.w) + '</span>' + esc(pasOpKo(o)) + '</li>';
     });
     pr.errs.forEach(function (x) {
-      rows.push('<li class="bad"><span class="pase-w">오류</span>' + x.line + '번째 줄: ' + esc(x.msg) + '</li>');
+      rows.push('<li class="bad"><span class="pas-w">오류</span>' + x.line + '번째 줄: ' + esc(x.msg) + '</li>');
     });
-    return rows.length ? '<ul class="pase-ex">' + rows.join('') + '</ul>' : '';
+    return rows.length ? '<ul class="pas-ex">' + rows.join('') + '</ul>' : '';
   }
   /* 한글 설명 글(팀 번역 · 직접 적은 글)에서 읽는 추천은 js/fx_ko.js(D4EFxKo) — 12-21 아르마 추천기와 표를 한 벌로 합침. 영어 원문 추천(D4EFx.suggest)과 합친다 */
-  function pasSuggest(ch, r, it) {
+  function pasSuggest(it, have, mk) {
     if (!window.D4EFx) return [];
     var el = it.el ? db.byId[it.el] : null,
       esp = (el && el.sp) || {},
-      mkp = markPlan(ch, r).pas(el && el.n);
-    if (mkp) return mkp.split('\n');
-    var src =
-      it.key.charAt(0) === 'i'
-        ? [esp['Property'], esp['Critical'], esp['Special']].filter(Boolean).join(' ')
-        : esp['Benefit'] || esp['Short Description'] || (el && el.body) || '';
-    var out = src ? D4EFx.suggest({ Effect: src }, false) : [];
-    D4EFxKo.passive(it.text, { loose: true }).forEach(function (l) {
-      if (out.indexOf(l) < 0) out.push(l);
-    });
+      mkp = mk.pas(el && el.n),
+      src =
+        it.key.charAt(0) === 'i'
+          ? [esp['Property'], esp['Critical'], esp['Special']].filter(Boolean).join(' ')
+          : esp['Benefit'] || esp['Short Description'] || (el && el.body) || '',
+      out = mkp ? mkp.split('\n') : src ? D4EFx.suggest({ Effect: src }, false) : [];
+    if (!mkp)
+      D4EFxKo.passive(it.text, { loose: true }).forEach(function (l) {
+        if (out.indexOf(l) < 0) out.push(l);
+      });
+    /* 이미 적은 줄은 뺀다 — 「명중: 상태 감속」 처럼 때만 바꿔 적은 것도 같은 줄로 본다 */
+    var bare = function (l) {
+        return l.replace(/^[가-힣]+\s*[:：]\s*/, '').trim();
+      },
+      done = have.split('\n').map(bare);
     return out.filter(function (l) {
-      return !D4EFx.parse(l, false).errs.length;
+      return done.indexOf(bare(l)) < 0 && !D4EFx.parse(l, false).errs.length;
     });
   }
+  /* 시트에 안 적어도 맵툴로 나가는 기본 구문: 표식류(js/marks.js)와 아르마. 아르마 것은 그 속성 줄(i:)에만 — 조건부 보정 줄(k:)에도 붙으면 같은 보정이 두 번 들어간다 */
+  function pasAutoFx(it, mk) {
+    var el = (it.el && db.byId[it.el]) || {};
+    return mk.pas(el.n) || (it.key.charAt(0) === 'i' ? D4EArma.auto(el, 'pas') : '');
+  }
+  /* 효과가 조건 없는 수치뿐이라 시트 계산에 이미 다 들어간 것 */
+  function pasSheetOnly(it) {
+    var rr = ((it.el && db.byId[it.el]) || {}).r || [];
+    return (
+      rr.some(function (x) {
+        return x[0] === 'statadd';
+      }) &&
+      rr.every(function (x) {
+        return /^(statadd|statalias|textstring|grant)$/.test(x[0]) && !(x[1] || {}).condition;
+      })
+    );
+  }
   /* 12-23 망령 「상시 패시브도 제대로 추천기나 조합단추 만든거임?」: 패시브 고치기의 구문 칸마다 「단추로 조합」(js/fx_build.js).
-     칸이 많아 눌러야 펴지고, 줄을 넣어 화면을 다시 그려도 펴 둔 칸(pasFxbOpen)은 펴진 채로 둔다. 조합기 것이면 true */
+     눌러야 펴지고, 줄을 넣어 화면을 다시 그려도 펴 둔 칸(pasFxbOpen)은 펴진 채로 둔다. 조합기 것이면 true */
   var pasFxbOpen = '';
   function pasFxBuild(ev, box) {
     var t = ev.target;
@@ -403,228 +435,6 @@
         return 'p:' + x.getAttribute('data-pasfx') === id;
       })[0];
     });
-  }
-  function pasTplSelect(key) {
-    return D4EFxKo.tplSelect('data-pastpl="' + esc(key) + '"');
-  }
-  function pasEditItem(ch, r, it, g, opts, solo, soloG) {
-    var key = it.key,
-      have = (ch.fx || {})['p:' + key] || '',
-      sug = pasSuggest(ch, r, it).filter(function (l) {
-        return have.split('\n').indexOf(l) < 0;
-      }),
-      kind = { f: '재주', c: '특성', i: '장비', h: '홈브류', k: '조건부 보정', u: '직접 적음' }[key.charAt(0)] || '';
-    var head =
-      '<div class="pase-h"><span class="pas-grip" draggable="true" data-pasdrag="i:' +
-      esc(key) +
-      '" title="끌어서 순서 · 묶음 바꾸기">⠿</span>' +
-      (it.cu
-        ? '<input type="text" class="pase-n" data-pascn="' + esc(it.cu) + '" value="' + esc(it.n) + '" placeholder="이름">'
-        : '<b class="pase-n">' + esc(it.n) + '</b>') +
-      (kind ? '<span class="pase-kind">' + kind + '</span>' : '') +
-      '<span class="pase-tools"><button class="pase-ic" data-pasmv="i:' +
-      esc(key) +
-      ':-1" title="위로">▲</button><button class="pase-ic" data-pasmv="i:' +
-      esc(key) +
-      ':1" title="아래로">▼</button>' +
-      '<button class="pase-solo' +
-      (solo[key] ? ' on' : '') +
-      '" data-passolo="' +
-      esc(key) +
-      '"' +
-      (soloG[g.id] ? ' disabled title="묶음 전체가 「모두 따로 단추」 예요"' : ' title="맵툴 토큰에 이 효과만 자기 버튼으로 따로 내보내기"') +
-      '>' +
-      (solo[key] ? '따로 단추 ✓' : '따로 단추') +
-      '</button>' +
-      '<select class="pase-g" data-pasat="' +
-      esc(key) +
-      '" title="묶음 옮기기 · 숨기기">' +
-      opts(g.id) +
-      '</select>' +
-      (it.cu ? '<button class="pase-ic" data-pascdel="' + esc(it.cu) + '" title="지우기">×</button>' : '') +
-      '</span></div>';
-    var el = it.el ? db.byId[it.el] : null,
-      rr = (el && el.r) || [],
-      sheetOnly =
-        !have &&
-        rr.length &&
-        rr.some(function (x) {
-          return x[0] === 'statadd';
-        }) &&
-        rr.every(function (x) {
-          return /^(statadd|statalias|textstring|grant)$/.test(x[0]) && !(x[1] || {}).condition;
-        });
-    var fx =
-      '<div class="pase-fx' +
-      (have ? ' on' : '') +
-      '"><div class="pase-fx-h"><b>자동화</b><span class="hint">' +
-      (have
-        ? ''
-        : sheetOnly
-          ? '이 효과의 수치는 시트 · 카드 계산에 이미 들어가 있어요 — 보통 구문이 필요 없어요'
-          : '비어 있어요 — 추천이나 목록에서 고르면 칸에 들어가요') +
-      '</span></div>' +
-      (sug.length
-        ? '<div class="pase-sug"><span class="pase-lab">추천</span>' +
-          sug
-            .map(function (l) {
-              return (
-                '<button class="pase-chip" data-pasfxadd="' +
-                esc(key) +
-                '" data-line="' +
-                esc(l) +
-                '" title="원문 글에서 읽은 줄 — 눌러서 넣기">' +
-                esc(l) +
-                '</button>'
-              );
-            })
-            .join('') +
-          '</div>'
-        : '') +
-      '<textarea data-pasfx="' +
-      esc(key) +
-      '" rows="' +
-      Math.max(1, have.split('\n').length) +
-      '" placeholder="한 줄에 하나 · 예) 보정 AC+1,반사+1 자신  /  상시: 보정 명중+1 전투우위">' +
-      esc(have) +
-      '</textarea>' +
-      pasFxExplain(have) +
-      '<div class="pase-row">' +
-      pasTplSelect(key) +
-      (pasFxbOpen === 'p:' + key ? D4EFxBuild.html('p:' + key, 'pas') : D4EFxBuild.opener('p:' + key, 'pas')) +
-      '<button class="pase-link" data-fxtab="1" title="모든 구문 · 설명은 「자동화」 탭">구문 설명 보기</button></div></div>';
-    var txt =
-      '<details class="pase-txt"><summary><span class="pase-lab">설명 글</span><span class="pase-pre">' +
-      esc(
-        String(it.text || '')
-          .replace(/\n/g, ' ')
-          .slice(0, 70)
-      ) +
-      (String(it.text || '').length > 70 ? '…' : '') +
-      '</span></summary><textarea data-pastx="' +
-      esc(key) +
-      '" rows="3">' +
-      esc(it.text) +
-      '</textarea>' +
-      (it.orig != null && !it.cu ? '<button class="pase-link" data-pasreset="' + esc(key) + '">원래 글로 되돌리기</button>' : '') +
-      '</details>';
-    return '<div class="pase" data-pasit="' + esc(key) + '">' + head + fx + txt + '</div>';
-  }
-  function passiveHtml(ch, r) {
-    var mine = ch === cur,
-      ed = mine && pasEdit,
-      P = passiveGroups(ch, r),
-      solo0 = (ch.pg || {}).solo || {},
-      soloG = (ch.pg || {}).soloG || {},
-      solo = {},
-      total = 0,
-      opts = function (cur0) {
-        return (
-          P.groups
-            .map(function (g) {
-              return '<option value="' + esc(g.id) + '"' + (g.id === cur0 ? ' selected' : '') + '>' + esc(g.n) + '</option>';
-            })
-            .join('') + '<option value="_hide">숨기기</option>'
-        );
-      };
-    var h = P.groups
-      .map(function (g) {
-        if (!g.items.length && !(ed && g.custom)) return '';
-        total += g.items.length;
-        g.items.forEach(function (it) {
-          solo[it.key] = soloG[g.id] || solo0[it.key];
-        });
-        return (
-          '<div class="pasg"' +
-          (ed ? ' data-pasg="' + esc(g.id) + '"' : '') +
-          '><div class="pasg-h">' +
-          (ed
-            ? '<span class="pas-grip" draggable="true" data-pasdrag="g:' +
-              esc(g.id) +
-              '" title="끌어서 묶음 순서 바꾸기">⠿</span><button class="mini ghost pas-mv" data-pasmv="g:' +
-              esc(g.id) +
-              ':-1" title="위로">▲</button><button class="mini ghost pas-mv" data-pasmv="g:' +
-              esc(g.id) +
-              ':1" title="아래로">▼</button><input type="text" data-pasname="' +
-              esc(g.id) +
-              '" value="' +
-              esc(g.n) +
-              '"><button class="mini' +
-              (soloG[g.id] ? '' : ' ghost') +
-              ' pas-solo-b" data-passolog="' +
-              esc(g.id) +
-              '" title="이 묶음의 효과를 하나하나 자기 버튼으로 따로 내보내기">' +
-              (soloG[g.id] ? '모두 따로 단추 ✓' : '모두 따로 단추') +
-              '</button>' +
-              (g.custom ? '<button class="mini ghost" data-pasgdel="' + esc(g.id) + '" title="이 묶음 없애기">×</button>' : '')
-            : '<b>' +
-              esc(g.n) +
-              '</b> <span class="hint">' +
-              g.items.length +
-              '</span>' +
-              (soloG[g.id] ? ' <small class="pas-solo" title="이 묶음의 효과는 맵툴 토큰에 하나하나 따로 나가요">모두 따로 단추</small>' : '')) +
-          '</div>' +
-          g.items
-            .map(function (it) {
-              return ed
-                ? pasEditItem(ch, r, it, g, opts, solo, soloG)
-                : '<div class="pasl"' +
-                    (it.el ? ' data-el="' + esc(it.el) + '"' : '') +
-                    '><b>' +
-                    esc(it.n) +
-                    (mine && !soloG[g.id]
-                      ? ' <button class="mini' +
-                        (solo0[it.key] ? '' : ' ghost') +
-                        ' pas-solo-v" data-passolo="' +
-                        esc(it.key) +
-                        '" title="맵툴 토큰에 이 효과만 자기 버튼으로 따로 내보내기 (눌러서 켜고 끄기)">' +
-                        (solo0[it.key] ? '따로 단추 ✓' : '따로 단추') +
-                        '</button>'
-                      : solo[it.key]
-                        ? ' <small class="pas-solo" title="맵툴 토큰에 자기 버튼으로 따로 나가요">따로 단추</small>'
-                        : '') +
-                    ((ch.fx || {})['p:' + it.key] ? ' <small class="pas-fxon" title="' + esc((ch.fx || {})['p:' + it.key]) + '">구문</small>' : '') +
-                    '</b><span>' +
-                    esc(it.text).replace(/\n/g, '<br>') +
-                    '</span></div>';
-            })
-            .join('') +
-          (ed ? '<button class="mini ghost" data-pasadd="' + esc(g.id) + '">+ 이 묶음에 직접 적기</button>' : '') +
-          '</div>'
-        );
-      })
-      .join('');
-    if (ed && P.hidden.length)
-      h +=
-        '<div class="pasg hid"><div class="pasg-h"><b>숨긴 것</b> <span class="hint">' +
-        P.hidden.length +
-        '</span></div>' +
-        P.hidden
-          .map(function (it) {
-            return (
-              '<div class="pasl ed"><div class="pasl-t"><b>' +
-              esc(it.n) +
-              '</b><button class="mini ghost" data-passhow="' +
-              esc(it.key) +
-              '">다시 보이기</button></div></div>'
-            );
-          })
-          .join('') +
-        '</div>';
-    var bar = mine
-      ? '<div class="pas-bar"><button class="mini' +
-        (ed ? '' : ' ghost') +
-        '" data-pasedit="1">' +
-        (ed ? '편집 끝내기' : '묶음 편집') +
-        '</button>' +
-        (ed ? '<button class="mini ghost" data-pasgadd="1">+ 새 묶음</button>' : '') +
-        '<span class="hint">' +
-        (ed
-          ? '⠿ 를 끌거나 ▲▼ 로 묶음과 효과 순서를 바꾸고, 효과마다 묶음을 옮기거나 글을 고칠 수 있어요. 묶음은 맵툴 토큰에 「패시브」 버튼으로 나가요. 「따로 단추」 를 켠 효과는 묶음에서 빠져 자기 이름의 버튼으로 따로 나가요(「모두 따로 단추」 는 묶음 전체)'
-          : '') +
-        '</span></div>'
-      : '';
-    return { html: bar + h, n: total };
   }
   /* GM 이 정하는 권한: gm 문서의 perm = { house, set, team, gloss, hb } — true 면 PL 도 할 수 있다 */
   var PERMS = [

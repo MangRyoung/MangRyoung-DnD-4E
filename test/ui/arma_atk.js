@@ -38,7 +38,7 @@ house.ID_HOUSE_ARMA_U.el.sp['Property'] = '날이 푸르게 빛납니다.';
   out.hit = [mt.hit, mt.hit2];
   out.pw = mt.pw.map((x) => [x.n, x.vs, x.ah, x.am, x.dt, x.dd, x.dm, x.half, x.rng, x.tgt, x.hit, x.miss, x.eff, x.off || 0, (x.fx || []).map((f) => (f.w || '') + ':' + f.k)]);
   /* 시트의 패시브 고치기: 「단추로 조합」 을 펴서 상시 줄을 넣는다 — 넣은 뒤에도 펴져 있어야 한다 */
-  await p.evaluate(() => document.querySelector('#sheet [data-pasedit]').click());
+  await p.evaluate(() => document.querySelector('#sheet .pas [data-pased^="fx:"]').click());
   await p.waitForSelector('#sheet [data-fxb-open]', { state: 'attached' });
   await p.evaluate(() => { const b = document.querySelector('#sheet [data-fxb-open]'); b.scrollIntoView({ block: 'center' }); b.click(); });
   const ps = '#sheet .fxb ';
@@ -56,7 +56,7 @@ house.ID_HOUSE_ARMA_U.el.sp['Property'] = '날이 푸르게 빛납니다.';
   await p.click(ps + '[data-fxb-add]');
   await p.waitForFunction(() => [...document.querySelectorAll('#sheet [data-pasfx]')].some((x) => /걸림:격노/.test(x.value)));
   out.pas = await p.evaluate(() => [...document.querySelectorAll('#sheet [data-pasfx]')].map((x) => x.value).filter(Boolean).join('|') + '|열림 ' + document.querySelectorAll('#sheet .fxb').length);
-  await p.evaluate(() => document.querySelector('#sheet [data-pasedit]').click());
+  await p.evaluate(() => document.querySelector('#sheet .pas [data-pasdo="done"]').click());
   /* 고치기 창 */
   await p.evaluate(() => D4EArma.edit(null, 'set_bidan'));
   await p.fill('#armaEd #arN', '새 포탑');

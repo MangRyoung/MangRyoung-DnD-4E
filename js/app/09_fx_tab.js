@@ -219,7 +219,7 @@
             it.key.charAt(0) === 'i'
               ? [esp['Property'], esp['Critical'], esp['Special']].filter(Boolean).join(' ')
               : esp['Benefit'] || esp['Short Description'] || (el && el.body) || '',
-          mkp = MK.pas(el && el.n) || (it.key.charAt(0) === 'i' ? D4EArma.auto(el, 'pas') : ''),
+          mkp = pasAutoFx(it, MK),
           sug = (SUG[id] = mkp ? mkp.split('\n') : src ? fxSuggest({ Effect: src }, false) : []),
           pr = F.parse(have, false),
           same = have && sug.join('\n') === F.str(pr.ops, false);
@@ -451,62 +451,10 @@
     rebuild();
   }
   function wireSheet(box, r) {
-    var pasDrag = null,
-      pasClear = function () {
-        box.querySelectorAll('.pas-over,.pas-over-b').forEach(function (x) {
-          x.classList.remove('pas-over', 'pas-over-b');
-        });
-      };
-    var pasTarget = function (ev) {
-      if (!pasDrag) return null;
-      var it = ev.target.closest('[data-pasit]'),
-        gp = ev.target.closest('[data-pasg]');
-      if (!gp) return null;
-      var el = pasDrag.kind === 'i' && it ? it : gp,
-        rc = el.getBoundingClientRect();
-      return {
-        el: el,
-        g: gp.getAttribute('data-pasg'),
-        i: pasDrag.kind === 'i' && it ? it.getAttribute('data-pasit') : null,
-        after: ev.clientY > rc.top + rc.height / 2
-      };
-    };
-    box.ondragstart = function (ev) {
-      var h = ev.target.closest && ev.target.closest('[data-pasdrag]');
-      if (!h) return;
-      var v = h.getAttribute('data-pasdrag');
-      pasDrag = { kind: v.slice(0, 1), id: v.slice(2) };
-      try {
-        ev.dataTransfer.effectAllowed = 'move';
-        ev.dataTransfer.setData('text/plain', v);
-        var holder = h.closest(pasDrag.kind === 'g' ? '[data-pasg]' : '[data-pasit]');
-        if (holder && ev.dataTransfer.setDragImage) ev.dataTransfer.setDragImage(holder, 12, 12);
-      } catch (e) {}
-    };
-    box.ondragover = function (ev) {
-      var t = pasTarget(ev);
-      if (!t) return;
-      ev.preventDefault();
-      pasClear();
-      t.el.classList.add(t.after ? 'pas-over-b' : 'pas-over');
-    };
-    box.ondragend = function () {
-      pasDrag = null;
-      pasClear();
-    };
-    box.ondrop = function (ev) {
-      var t = pasTarget(ev);
-      if (!t) return;
-      ev.preventDefault();
-      var d = pasDrag;
-      pasDrag = null;
-      pasClear();
-      pasMove(d.kind, d.id, { g: t.g, i: t.i, after: d.kind === 'g' || t.i ? t.after : true });
-    };
+    pasWire(box.id === 'sheet' && box.querySelector('.pas'));
     box.onchange = function (ev) {
       var t = ev.target;
       if (!t.getAttribute || box.id !== 'sheet') return;
-      if (pasFxBuild(ev, box)) return;
       if (t.hasAttribute('data-pwhide')) {
         var hid = t.getAttribute('data-pwhide'),
           hl = (cur.hidePw || []).filter(function (x) {
@@ -518,67 +466,12 @@
         rebuild();
         return;
       }
-      var pg = (cur.pg = cur.pg || {}),
-        hit = true;
-      if (t.hasAttribute('data-pasat')) {
-        var k = t.getAttribute('data-pasat'),
-          v = t.value;
-        if (k.indexOf('u:') === 0) {
-          (pg.cu || []).forEach(function (c) {
-            if ('u:' + c.id === k) {
-              if (v === '_hide') c.del = 1;
-              else c.g = v;
-            }
-          });
-          pg.cu = (pg.cu || []).filter(function (c) {
-            return !c.del;
-          });
-        } else if (v === '_hide') (pg.hide = pg.hide || {})[k] = 1;
-        else (pg.at = pg.at || {})[k] = v;
-      } else if (t.hasAttribute('data-pastx')) {
-        var k2 = t.getAttribute('data-pastx');
-        if (k2.indexOf('u:') === 0)
-          (pg.cu || []).forEach(function (c) {
-            if ('u:' + c.id === k2) c.text = t.value;
-          });
-        else (pg.tx = pg.tx || {})[k2] = t.value;
-      } else if (t.hasAttribute('data-pastpl')) {
-        if (!t.value) return;
-        var tk2 = 'p:' + t.getAttribute('data-pastpl'),
-          tv = (cur.fx = cur.fx || {})[tk2] || '';
-        cur.fx[tk2] = (tv ? tv + '\n' : '') + t.value;
-      } else if (t.hasAttribute('data-pasfx')) {
-        var fk = 'p:' + t.getAttribute('data-pasfx'),
-          fv = String(t.value || '')
-            .replace(/\r/g, '')
-            .replace(/\n{2,}/g, '\n')
-            .trim();
-        cur.fx = cur.fx || {};
-        if (fv) cur.fx[fk] = fv;
-        else delete cur.fx[fk];
-      } else if (t.hasAttribute('data-pascn'))
-        (pg.cu || []).forEach(function (c) {
-          if (c.id === t.getAttribute('data-pascn')) c.n = t.value.trim() || '효과';
-        });
-      else if (t.hasAttribute('data-bio')) {
+      if (t.hasAttribute('data-bio')) {
         (cur.bio = cur.bio || {})[t.getAttribute('data-bio')] = t.value.trim();
         saveChars();
-        return;
-      } else if (t.hasAttribute('data-pasname')) {
-        var gid = t.getAttribute('data-pasname'),
-          cg = (pg.groups || []).filter(function (x) {
-            return x.id === gid;
-          })[0];
-        if (cg) cg.n = t.value.trim() || cg.n;
-        else (pg.nm = pg.nm || {})[gid] = t.value.trim();
-      } else hit = false;
-      if (hit) {
-        saveChars();
-        rebuild();
       }
     };
     box.onclick = function (ev) {
-      if (pasFxBuild(ev, box)) return;
       if (ev.target.closest('[data-whyx]')) {
         box.querySelector('#why').hidden = true;
         return;
@@ -623,71 +516,6 @@
       }
       if (ev.target.closest('[data-port]')) {
         picMenu('port', ev.target.closest('[data-port]'));
-        return;
-      }
-      var mvb = ev.target.closest('[data-pasmv]');
-      if (mvb) {
-        var mp = mvb.getAttribute('data-pasmv'),
-          mi = mp.lastIndexOf(':');
-        pasMove(mp.slice(0, 1), mp.slice(2, mi), null, +mp.slice(mi + 1));
-        return;
-      }
-      var pb = ev.target.closest(
-        '[data-pasedit],[data-pasgadd],[data-pasgdel],[data-pasadd],[data-pascdel],[data-pasreset],[data-passhow],[data-passolo],[data-passolog],[data-pasfxadd],[data-fxtab]'
-      );
-      if (pb) {
-        var pg = (cur.pg = cur.pg || {}),
-          A = function (k) {
-            return pb.getAttribute('data-' + k);
-          };
-        if (pb.hasAttribute('data-pasedit')) pasEdit = !pasEdit;
-        else if (pb.hasAttribute('data-pasgadd')) {
-          var gn = prompt('새 묶음 이름');
-          if (!gn || !gn.trim()) return;
-          (pg.groups = pg.groups || []).push({ id: 'g' + Date.now().toString(36), n: gn.trim() });
-        } else if (pb.hasAttribute('data-pasgdel')) {
-          var gid = A('pasgdel');
-          pg.groups = (pg.groups || []).filter(function (x) {
-            return x.id !== gid;
-          });
-          Object.keys(pg.at || {}).forEach(function (k) {
-            if (pg.at[k] === gid) delete pg.at[k];
-          });
-          pg.cu = (pg.cu || []).filter(function (c) {
-            return c.g !== gid;
-          });
-        } else if (pb.hasAttribute('data-pasadd'))
-          (pg.cu = pg.cu || []).push({ id: 'u' + Date.now().toString(36), g: A('pasadd'), n: '새 효과', text: '' });
-        else if (pb.hasAttribute('data-pascdel'))
-          pg.cu = (pg.cu || []).filter(function (c) {
-            return c.id !== A('pascdel');
-          });
-        else if (pb.hasAttribute('data-pasreset')) delete (pg.tx || {})[A('pasreset')];
-        else if (pb.hasAttribute('data-passhow')) delete (pg.hide || {})[A('passhow')];
-        else if (pb.hasAttribute('data-pasfxadd')) {
-          var ak = 'p:' + A('pasfxadd'),
-            av = (cur.fx = cur.fx || {})[ak] || '';
-          cur.fx[ak] = (av ? av + '\n' : '') + A('line');
-        } else if (pb.hasAttribute('data-fxtab')) {
-          var ftb = document.querySelector('[data-btab="자동화"]');
-          if (ftb) {
-            ftb.click();
-            ftb.scrollIntoView({ block: 'start', behavior: 'smooth' });
-          } else toast('「고르기」 의 「자동화」 탭에 모든 구문 설명이 있어요');
-          return;
-        } else if (pb.hasAttribute('data-passolog')) {
-          var sg = A('passolog'),
-            sgo = (pg.soloG = pg.soloG || {});
-          if (sgo[sg]) delete sgo[sg];
-          else sgo[sg] = 1;
-        } else if (pb.hasAttribute('data-passolo')) {
-          var sk = A('passolo'),
-            so = (pg.solo = pg.solo || {});
-          if (so[sk]) delete so[sk];
-          else so[sk] = 1;
-        }
-        saveChars();
-        rebuild();
         return;
       }
       var fs = ev.target.closest('[data-fsel]'),

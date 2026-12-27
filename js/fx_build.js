@@ -23,6 +23,12 @@
         ['우선권', '우선권을 굴릴 때']
       ]
     },
+    /* 12-27 PC 시트의 패시브 칸(p: · hx:)에서만: 무기 공격 파워에 얹혀 굴림 결과대로 저절로 걸린다(js/app/06_mtdata.js pasHitOps) */
+    WHEN_HIT = [
+      ['명중', '무기 공격이 명중하면'],
+      ['빗나감', '무기 공격이 빗나가면'],
+      ['치명타', '무기 공격이 치명타면']
+    ],
     /* [동작 키, 보이는 글, 구문 머리말, 대상 · 지속을 붙이는지, 이 종류에서만] */
     ACTS = [
       ['st', '상태 걸기', '상태', 1],
@@ -93,7 +99,7 @@
       '<div class="fxb" data-fxb="' +
       target +
       '" data-act="st"><b>단추로 조합</b>' +
-      sel('when', WHEN[kind], '언제') +
+      sel('when', WHEN[kind].concat(/^(p|hx):/.test(target) ? WHEN_HIT : []), '언제') +
       sel(
         'act',
         ACTS.filter(function (a) {

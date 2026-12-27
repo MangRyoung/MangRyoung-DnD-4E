@@ -99,6 +99,36 @@
     a.Dmod = 'None';
     a.ADM = adm.join('+').replace(/\+-/g, '-');
   }
+  /* 12-27 망령 「골리아스 그물훈련 자동화」: 패시브 구문의 「명중: · 빗나감: · 치명타:」 줄은 발동 단추가 아니라 모든 무기 공격 파워에 얹혀, 굴림 결과대로 저절로 걸린다.
+   * 아르마는 맵툴에서 끼고 뺄 수 있어서 얹지 않는다(전처럼 그 아르마의 단추에). 숨긴 패시브도 빠진다 */
+  var PAS_HIT = { h: 1, m: 1, c: 1 };
+  function pasOnHit(it) {
+    return !(it.key.charAt(0) === 'i' && D4EArma.is(db.byId[it.el]));
+  }
+  function pasHitOps(ch, r, mk, stats) {
+    var out = [];
+    if (!window.D4EFx) return out;
+    passiveGroups(ch, r).groups.forEach(function (g) {
+      g.items.filter(pasOnHit).forEach(function (it) {
+        var t = (ch.fx || {})['p:' + it.key] || pasAutoFx(it, mk);
+        if (t) out = out.concat(D4EFx.compile(D4EFx.parse(t, false).ops, stats));
+      });
+    });
+    return out.filter(function (q) {
+      return PAS_HIT[q.w];
+    });
+  }
+  /* 똑같은 효과(예: 원래 감속을 거는 파워에 또 감속)는 한 번만 */
+  function addNewOps(list, more) {
+    var seen = list.map(function (q) {
+      return JSON.stringify(q);
+    });
+    return list.concat(
+      more.filter(function (q) {
+        return seen.indexOf(JSON.stringify(q)) < 0;
+      })
+    );
+  }
   /* inner = 가방 아르마를 세려고 한 번 더 부를 때(armaBagRun) — 아르마 자료를 또 만들지 않는다. {r, ch} = 가방 것을 안 낀 실제 캐릭터(공격은 이것으로 센다) */
   function mtData(ch0, r0, inner) {
     var MK = markPlan(ch0 || cur, r0 || res);
@@ -234,7 +264,9 @@
           sort: i + 1
         };
       });
-    var powers = [];
+    var powers = [],
+      fxC = fxStats(P),
+      pasHit = pasHitOps(ch, r, MK, fxC);
     /* 증강 가능한 파워는 증강 버전마다 매크로 하나씩(어미 대신) */
     /* 12-05 망령 「숨김 설정 해둔 파워가 토큰에는 매크로 추출되더라」: 시트에서 숨긴 파워는 맵툴 내보내기에서도 뺀다 */
     var mtHide = ch.hidePw || [],
@@ -291,10 +323,11 @@
       };
       if (m && m.isW) mtWeaponType(a, ch);
       var fxT = (ch.fx || {})[p.id] || MK.fx(p.n),
-        fxAll = m ? (ch.fx || {})['*'] || MK.all : '';
-      if ((fxT || fxAll) && window.D4EFx) {
-        var fxC = { str: P.strmod, con: P.conmod, dex: P.dexmod, int: P.intmod, wis: P.wismod, cha: P.chamod, lv: P.Level },
-          fxO = D4EFx.compile(D4EFx.parse(fxT || '', !!m).ops, fxC).concat(fxAll ? D4EFx.compile(D4EFx.parse(fxAll, true).ops, fxC) : []);
+        fxAll = m ? (ch.fx || {})['*'] || MK.all : '',
+        fxHit = m && m.isW ? pasHit : [];
+      if ((fxT || fxAll || fxHit.length) && window.D4EFx) {
+        var fxO = D4EFx.compile(D4EFx.parse(fxT || '', !!m).ops, fxC).concat(fxAll ? D4EFx.compile(D4EFx.parse(fxAll, true).ops, fxC) : []);
+        fxO = addNewOps(fxO, fxHit);
         if (fxO.length) a.fx = fxO;
       }
       var isUtil = /utility/i.test(sp['Power Type'] || '') ? 1 : 0;
@@ -384,9 +417,8 @@
       pasSoloG = (ch.pg || {}).soloG || {},
       pasBtn = function (lab, sub, items) {
         var passiveFx = function (it) {
-          /* 아르마 기본 구문은 그 아르마의 속성 줄(i:)에만 — 조건부 보정 줄(k:)에도 붙으면 같은 보정이 두 번 들어간다 */
-          var pel = (it.el && db.byId[it.el]) || {},
-            t = (ch.fx || {})['p:' + it.key] || MK.pas(pel.n) || (/^i:/.test(it.key) ? D4EArma.auto(pel, 'pas') : '');
+          var t = (ch.fx || {})['p:' + it.key] || pasAutoFx(it, MK),
+            hits = pasOnHit(it);
           if (!t || !window.D4EFx) return null;
           var o = D4EFx.compile(D4EFx.parse(t, false).ops, {
             str: P.strmod,
@@ -408,7 +440,7 @@
             }
           });
           o = o.filter(function (q) {
-            return q.w !== 'p' && q.w !== 'b' && q.w !== 'i';
+            return q.w !== 'p' && q.w !== 'b' && q.w !== 'i' && !(hits && PAS_HIT[q.w]);
           });
           return o.length
             ? {

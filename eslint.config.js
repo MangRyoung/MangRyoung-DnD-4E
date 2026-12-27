@@ -6,7 +6,7 @@ const OURS = names(
   'D4EShare D4EHouse D4EUtil D4EPicIn D4EFx D4EApp D4EEnc D4EMonPw D4E_MONKO D4EMon D4EMonSrc D4EData D4EMonFx D4EDex D4EMt D4EPresence D4EMarks D4EStat D4EEncMemo D4EEncGim D4EEncGimEd D4EMonMt D4ECrop D4ENotes D4EArma D4EArmaAtk D4EFxBuild D4EArmaDb D4EArmaKind D4EArmaCard D4EArmaPack D4EArmaQuick D4EArmaSend D4EFxKo D4EForms'
 );
 const WEB = names(
-  'Blob Buffer ClipboardEvent CompressionStream DOMParser DataTransfer DecompressionStream File FileReader Image ResizeObserver Response TextEncoder URL URLSearchParams __dirname alert atob btoa clearTimeout confirm console crypto document fetch getComputedStyle history indexedDB innerWidth localStorage location module navigator parent process prompt require setInterval setTimeout window'
+  'Blob Buffer ClipboardEvent CompressionStream DOMParser DataTransfer DecompressionStream File FileReader Image ResizeObserver Response TextEncoder URL URLSearchParams __dirname alert atob btoa cancelAnimationFrame clearTimeout confirm console crypto document fetch getComputedStyle history indexedDB innerWidth localStorage location module navigator parent process prompt requestAnimationFrame require setInterval setTimeout window'
 );
 module.exports = [
   { ignores: ['js/app/**', 'js/mt_tpl.js', 'js/mon_tpl.js', 'js/mon_ko.js', 'js/mon_ko_w.js', 'data/**', 'test/ui/shots/**'] },

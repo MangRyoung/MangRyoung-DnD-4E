@@ -86,10 +86,20 @@
     if (act === 'file') $(kind === 'tok' ? 'tokFile' : 'portFile').click();
     if (act === 'tab') openPicTab();
   }
+  /* 뜨는 메뉴를 anchor 아래에 놓는다(그림 메뉴 · 패시브 메뉴가 같이 쓴다). 바깥을 누르거나 Esc 면 닫힌다 */
+  function popOpen(box, anchor) {
+    var at = anchor.getBoundingClientRect();
+    document.body.appendChild(box);
+    box.style.top = Math.min(window.scrollY + at.bottom + 6, window.scrollY + window.innerHeight - box.offsetHeight - 8) + 'px';
+    box.style.left =
+      Math.max(8, Math.min(window.scrollX + at.left, window.scrollX + document.documentElement.clientWidth - box.offsetWidth - 8)) + 'px';
+    document.addEventListener('pointerdown', picMenuAway, true);
+    document.addEventListener('keydown', picMenuKey);
+    box.querySelector('button').focus();
+  }
   function picMenu(kind, anchor) {
     picMenuClose();
-    var box = document.createElement('div'),
-      at = anchor.getBoundingClientRect();
+    var box = document.createElement('div');
     box.className = 'picmenu';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', picSlotName(kind) + ' 그림 넣기');
@@ -114,13 +124,7 @@
         }
       })
     );
-    document.body.appendChild(box);
-    box.style.top = Math.min(window.scrollY + at.bottom + 6, window.scrollY + window.innerHeight - box.offsetHeight - 8) + 'px';
-    box.style.left =
-      Math.max(8, Math.min(window.scrollX + at.left, window.scrollX + document.documentElement.clientWidth - box.offsetWidth - 8)) + 'px';
-    document.addEventListener('pointerdown', picMenuAway, true);
-    document.addEventListener('keydown', picMenuKey);
-    box.querySelector('button').focus();
+    popOpen(box, anchor);
   }
   function openPicTab() {
     picInJump = true;

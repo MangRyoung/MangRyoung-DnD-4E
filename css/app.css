@@ -382,13 +382,53 @@ body:not(.is-gm) button.gm{display:none}select.mini{padding:1px 6px;font-size:13
 .mtwant{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px}.mtwant b{width:100%}.mtwant label{display:inline-flex;align-items:center;gap:4px}
 
 /* 패시브 효과 */
-.pasg{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:var(--card)}.pasg.hid{opacity:.7;border-style:dashed}
-.pasg-h{display:flex;align-items:center;gap:6px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid var(--line)}.pasg-h b{font-size:14px}.pasg-h input{flex:1;font-weight:700}
-.pasl{display:grid;grid-template-columns:minmax(120px,30%) minmax(0,1fr);gap:4px 10px;padding:3px 0;font-size:13.5px;line-height:1.5}.pasl[data-el]{cursor:pointer}.pasl[data-el]:hover b{text-decoration:underline}
-.pasl span{color:var(--ink)}.pasl+.pasl{border-top:1px dashed var(--line)}
-.pasl.ed{display:block;padding:6px 0}.pasl-t{display:flex;gap:6px;align-items:center;margin-bottom:3px}.pasl-t b,.pasl-t input{flex:1;min-width:0}.pasl-t select{max-width:150px;font-size:12.5px;padding:2px 4px}.pasl.ed textarea{width:100%;font-size:13px}
+.pasg{border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:8px;background:var(--card)}
+.pasg-h{display:flex;align-items:center;gap:6px;padding:2px 0 5px;border-bottom:1px solid var(--line)}.pasg-h b{font-size:14px}
+/* 줄 = ⠿ · 이름 · 글과 구문 · 따로 단추. 남의 시트는 ⠿ 칸이 없다 */
+.pasl{display:grid;grid-template-columns:minmax(104px,27%) minmax(0,1fr) auto;gap:2px 10px;align-items:start;padding:5px 0;font-size:13.5px;line-height:1.5}.pasl+.pasl{border-top:1px dashed var(--line)}
+.pasl[data-el],.pas-n[data-el]{cursor:pointer}.pasl[data-el]:hover b,.pas-n[data-el]:hover{text-decoration:underline}
+.mine .pasl{grid-template-columns:18px minmax(96px,25%) minmax(0,1fr) auto;gap:2px 6px;margin:0 -6px;padding:5px 6px;border-radius:6px}
+.mine :is(.pasl,.pasg-h){user-select:none;-webkit-user-select:none}.mine{touch-action:manipulation}
+.pas-grip{padding:0;width:18px;height:20px;flex:none;background:none;color:var(--sub);opacity:.45;font-size:14px;line-height:20px;cursor:grab;touch-action:none;border-radius:5px}.pas-grip:is(:hover,:focus-visible){opacity:1;background:var(--acc2)}
+/* 눌러서 고치는 자리: 평소에는 글 그대로, 올리면 옅은 바탕 */
+.pas-t,.pas-fx,.pas-n,.pasg-h b{border-radius:5px}.mine [data-pased]{cursor:text}
+.pas-t,.pas-fx{margin:0 -4px;padding:0 4px}
+.pas-fx{margin-top:3px;display:flex;gap:6px;align-items:baseline}
+.pas-ex{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--util)}.pas-ex li{overflow-wrap:anywhere;display:flex;gap:6px;align-items:baseline;padding:1px 0}.pas-ex li.bad{color:var(--acc)}
+.pas-w,.pas-lab{flex:none;font-size:11px;font-weight:600;padding:0 7px;border-radius:7px;background:color-mix(in srgb,currentColor 12%,transparent)}.pas-lab{color:var(--sub)}
+.pas-w.w-e{color:var(--enc)}.pas-w.w-p{color:var(--at)}.pas-w:is(.w-b,.w-i,.w-h,.w-m,.w-c){color:var(--util)}
+.pas-add{padding:0 6px;margin-left:-6px;background:none;color:var(--sub);font-size:12px;line-height:20px;border-radius:5px;white-space:nowrap}.pas-add.sug{color:var(--util)}.pas-add:hover{background:var(--acc2);color:var(--acc)}
+.pas-solo{padding:0 8px;font-size:11px;line-height:19px;font-weight:600;border-radius:999px;white-space:nowrap;background:none;color:var(--sub);border:1px solid var(--line)}.pas-solo.on{background:var(--acc2);color:var(--acc);border-color:transparent}
+/* 펴 둔 칸: 글이 있던 자리에서 그대로 친다 */
+.pas-in{display:block;width:100%;font:inherit;color:inherit;background:var(--bg);border:0;border-radius:5px;padding:0 4px;outline:1px solid var(--util);resize:none;overflow:hidden}
+.pas-b>.pas-in{margin:0 -4px;width:calc(100% + 8px)}input.pas-in{font-weight:700}.pasg-h .pas-in{flex:0 1 16em;font-size:14px}
+.pas-ed{margin-top:3px}.pas-ed .pas-in{font:12.5px/1.6 ui-monospace,Consolas,"D2Coding",monospace;padding:3px 6px}.pas-live{padding:3px 0}.pas-ed .hint{margin:0 0 4px}
+.pas-tools{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.pas-tools .pase-tpl{flex:0 1 140px;min-width:0;width:140px;padding:2px 6px}
+.pas-chip{background:none;color:var(--util);border:1px dashed currentColor;border-radius:999px;font-size:12px;line-height:20px;padding:0 9px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pas-chip:hover{background:var(--acc2)}
+.pas-link{background:none;color:var(--sub);font-size:12px;padding:2px 4px;text-decoration:underline}.pas-done{margin-left:auto;color:var(--acc);font-weight:600;text-decoration:none}
+/* 맨 아래 자리: 누르면 새 묶음 · 숨긴 것, 끌어다 놓아도 된다 */
+.pas-dock{display:flex;gap:8px;margin-bottom:10px}.pas-dock button{flex:1;background:none;color:var(--sub);border:1px dashed var(--line);border-radius:10px;font-size:12.5px;padding:5px}.pas-dock button:hover{color:var(--acc);border-color:var(--acc)}
+.pas-hid{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}.pas-hid .pas-chip{color:var(--sub)}
+/* 끄는 동안 */
+.pas-dragging,.pas-dragging *{cursor:grabbing!important}.pas-src{opacity:.3}
+.pas-ghost{position:fixed;z-index:70;margin:0!important;pointer-events:none;background:var(--card);border:1px solid var(--util)!important;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-height:130px;overflow:hidden}
+.pas-ghost :is(.pas-add,.pas-solo:not(.on)){display:none}.pas-ghost.pasl{display:grid;gap:2px 6px;grid-template-columns:18px minmax(96px,25%) minmax(0,1fr) auto;padding:5px 6px}.pas-ghost.pasg-h{padding:6px 10px}
+.pas-over{box-shadow:0 -2px 0 0 var(--util)}.pas-over-b{box-shadow:0 2px 0 0 var(--util)}.pas-into{outline:2px solid var(--util);outline-offset:-1px}
+.pasmenu{width:190px;gap:1px;padding:6px;max-height:calc(100vh - 16px);overflow:auto}.pasmenu>button{border:0;padding:4px 10px;font-size:13px;border-radius:6px}.pasmenu>small{color:var(--sub);font-size:11.5px;padding:7px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
+/* 마우스: 고칠 자리 · 덜 쓰는 단추는 줄에 올렸을 때만 드러난다(자리는 늘 잡아 두어 줄이 흔들리지 않게) */
+@media(hover:hover){
+.mine .pasl:hover{background:color-mix(in srgb,var(--acc2) 45%,transparent)}.mine [data-pased]:not(button):hover{background:var(--acc2)}
+.pasl .pas-solo:not(.on),.pasg-h :is(.pas-solo:not(.on),.pas-add){opacity:0}:is(.pasl,.pasg-h):is(:hover,:focus-within) :is(.pas-solo,.pas-add){opacity:1}
+.pasl .pas-b{position:relative}.pasl .pas-add:not(.sug){position:absolute;right:0;bottom:0;opacity:0;background:var(--acc2)}.pasl:is(:hover,:focus-within) .pas-add:not(.sug){opacity:1}
+}
+@media(max-width:520px){
+.pasl{grid-template-columns:minmax(0,1fr) auto}.pasl .pas-b{grid-column:1/-1}.pasl .pas-solo{grid-row:1;grid-column:-2}
+.mine .pasl,.pas-ghost.pasl{grid-template-columns:26px minmax(0,1fr) auto}.mine .pasl .pas-b{grid-column:2/-1}.pas-grip{width:26px;height:26px;line-height:26px;font-size:17px;opacity:.7;margin-left:-4px}
+.pas-in{font-size:16px!important}.pas-add,.pas-solo{line-height:24px}
+/* 좁은 화면: 덜 쓰는 단추는 ⠿ 메뉴에만 */
+.mine :is(.pas-solo:not(.on),.pasg-h .pas-add,.pasl .pas-add:not(.sug)){display:none}
+}
 .pas-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
-@media(max-width:520px){.pasl{grid-template-columns:1fr}}
 .sklang{float:right;font-size:13px;font-weight:400;color:var(--ink)}.sklang small{color:var(--sub);margin-right:2px}.sklang i{font-style:normal;cursor:pointer}.sklang i:hover{text-decoration:underline}
 
 /* 접속 중인 사람 · GM 권한 */
@@ -569,8 +609,6 @@ body.noscroll{overflow:hidden}
 .tplbtn .sp{flex:1}.tplhead #encTplNew{white-space:nowrap}.tplform{border:1px solid var(--acc);border-radius:8px;padding:8px;margin:6px 0;display:flex;flex-direction:column;gap:5px}.tplform input{width:100%;box-sizing:border-box;margin:0 !important}
 
 /* 패시브 순서 옮기기(2026-11-24) */
-.pas-grip{cursor:grab;user-select:none;padding:2px 5px;border-radius:6px;color:var(--mute,#888);font-size:15px;line-height:1}.pas-grip:hover{background:#8882}.pas-grip:active{cursor:grabbing}.pas-mv{padding:1px 6px;font-size:11px;flex:none}.pasl-t .pas-mv,.pasg-h .pas-mv{min-width:0}
-.pas-over{box-shadow:0 -3px 0 0 #e9a93b}.pas-over-b{box-shadow:0 3px 0 0 #e9a93b}
 
 /* 자동화 구문 탭(2026-11-24) */
 .fx-card{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--card)}.fx-card.on{border-left-color:#3f9d63}.fx-card.bad{border-left-color:#c0392b}
@@ -640,38 +678,9 @@ body.noscroll{overflow:hidden}
 .d4e-full-box h3{margin:0 0 6px;font-size:17px}.d4e-full-box table{width:100%;margin:10px 0;font-size:14px;border-collapse:collapse}.d4e-full-box td{padding:3px 4px;border-bottom:1px solid var(--line)}.d4e-full-box td:last-child{text-align:right}
 .d4e-full-bt{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 
-/* 패시브 「따로 단추」 (2026-12-04) */
-.pas-solo{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:#4070401f;color:#407040;border:1px solid #40704055;vertical-align:1px}.pasl-t .pas-solo-b{flex:none;font-size:11.5px;padding:2px 7px}
-@media(max-width:520px){.pasl-t{flex-wrap:wrap}.pasl-t b,.pasl-t input{min-width:7em}}
-.pasg-h .pas-solo-b{flex:none;font-size:11.5px;padding:2px 7px}@media(max-width:520px){.pasg-h{flex-wrap:wrap}.pasg-h input{min-width:8em}}
 
-/* 패시브 구문 칸 · 보기 칸 단추 (2026-12-05) */
-.pas-fx{margin-top:4px}.pas-fx .hint{display:block;font-size:11.5px;margin-bottom:2px}.pas-fx textarea{width:100%;font-size:12.5px;font-family:inherit}.pas-fxon{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;background:#4a6fa51f;color:#4a6fa5;border:1px solid #4a6fa555;vertical-align:1px}.pasl .pas-solo-v{margin-left:4px;padding:0 6px;font-size:10.5px;vertical-align:1px;min-width:0}
 
-/* 패시브 묶음 편집 카드 (2026-12-05 다시 만듦) */
-.pase{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card,#fffdf7)}
-.pase-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.pase-n{font-size:14.5px;font-weight:700;flex:0 1 auto;min-width:6em}input.pase-n{flex:1 1 10em}
-.pase-kind{font-size:10.5px;padding:1px 7px;border-radius:8px;background:#8881;color:var(--mute,#777)}
-.pase-tools{margin-left:auto;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-.pase-ic{border:1px solid var(--line);background:transparent;border-radius:7px;width:24px;height:24px;padding:0;font-size:11px;line-height:1;cursor:pointer;color:var(--mute,#777)}.pase-ic:hover{background:#8882}
-.pase-solo{border:1px solid #9a2b2b66;background:transparent;color:#9a2b2b;border-radius:999px;font-size:11.5px;padding:2px 10px;cursor:pointer}.pase-solo.on{background:#8f2a2a;color:#fff;border-color:#8f2a2a}.pase-solo:disabled{opacity:.55;cursor:default}
-.pase-g{font-size:12px;padding:2px 4px;max-width:140px;border-radius:7px}
-.pase-fx{margin-top:8px;border-left:3px solid #4a6fa544;padding:6px 0 4px 10px}.pase-fx.on{border-left-color:#4a6fa5}
-.pase-fx-h{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.pase-fx-h b{font-size:12.5px;color:#4a6fa5}
-.pase-fx textarea{width:100%;font-size:13px;font-family:ui-monospace,Consolas,monospace;line-height:1.5;border-radius:8px}
-.pase-sug{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:6px}
-.pase-lab{font-size:11px;font-weight:700;color:var(--mute,#777);margin-right:2px}
-.pase-chip{border:1px dashed #4a6fa5aa;background:#4a6fa50f;color:#2f4f80;border-radius:999px;font-size:12px;padding:2px 10px;cursor:pointer;font-family:ui-monospace,Consolas,monospace}.pase-chip:hover{background:#4a6fa522;border-style:solid}
-.pase-ex{list-style:none;margin:5px 0 0;padding:0;font-size:12.5px}.pase-ex li{display:flex;gap:6px;align-items:baseline;padding:1px 0}.pase-ex li.bad{color:#b03a2e}
-.pase-w{flex:none;font-size:10.5px;font-weight:700;padding:0 7px;border-radius:7px;background:#8881}.pase-w.w-e{background:#e9b44c33;color:#8a5a00}.pase-w.w-p{background:#4a8a4a26;color:#2f6a2f}.pase-w.w-b,.pase-w.w-i{background:#8e44ad22;color:#6c3483}
-.pase-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .pase-tpl{font-size:12.5px;padding:3px 6px;border-radius:8px;max-width:100%;flex:1 1 220px}
-.pase-link{border:none;background:none;color:#4a6fa5;font-size:12px;cursor:pointer;padding:2px 4px;text-decoration:underline}
-.pase-txt{margin-top:6px}.pase-txt summary{cursor:pointer;display:flex;gap:6px;align-items:baseline;font-size:12px;color:var(--mute,#777);list-style:none}.pase-txt summary::-webkit-details-marker{display:none}.pase-txt summary::before{content:'▸';font-size:10px}.pase-txt[open] summary::before{content:'▾'}
-.pase-pre{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.pase-txt textarea{width:100%;font-size:12.5px;margin-top:4px}
-@media(max-width:520px){.pase-tools{margin-left:0;width:100%}.pase-g{flex:1}}
-.pase-fx-h b{white-space:nowrap;flex:none}
 
 /* ── 12-08 몬스터 편집: 그림 자르기 창 · 파워 틀 · 효과 칩 · 접기 · 두 칸(미리 보기 옆에) ── */
 .crop-back{position:fixed;inset:0;z-index:90;background:rgba(20,14,8,.62);display:flex;align-items:center;justify-content:center;padding:12px}
