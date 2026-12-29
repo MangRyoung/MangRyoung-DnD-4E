@@ -14,13 +14,6 @@
   /* 지금 고치는 부위 · 카드. 다른 몬스터를 열면 처음으로 */
   var pick = { m: null, part: 0, card: 0 };
   var drag = null;
-  var STANCES = [
-    ['0', '언제나'],
-    ['1', '1태세'],
-    ['2', '2태세'],
-    ['3', '3태세'],
-    ['-2', '2태세부터']
-  ];
   /* 그림이 없을 때 세워 둘 짐승 윤곽(왼쪽이 머리) */
   var BEAST =
     '<svg class="wild-pic none" viewBox="0 0 320 230" aria-hidden="true"><path fill="currentColor" d="M6 74C8 64 18 58 32 56L52 44L46 26L66 42L84 34L78 48C92 54 100 64 108 78L120 66L122 84L138 66L144 82L160 64L168 80L184 66L190 84L206 74L208 90C230 96 252 96 272 84C292 72 304 54 312 32C322 74 306 112 262 124C250 128 240 130 234 136C240 148 252 158 256 172L250 206H262L266 214H226L230 178L206 152C184 162 156 164 132 158L126 178L130 206H142L146 214H106L108 180L94 146C84 132 78 114 74 98L52 100L30 96L38 90L12 88C8 84 6 80 6 74Z"/><circle cx="56" cy="62" r="4" fill="#fff"/></svg>';
@@ -509,23 +502,26 @@
           }
         ) + attachBar('c.' + i)
       ) +
-      block(
-        '나오는 태세',
-        '아래 「태세 전환」 의 문턱에서 바뀜',
-        '<div>' +
-          STANCES.map(function (s) {
-            return button('st.' + i + '.' + s[0], 'wild-seg', s[1], '', String(c.st || '0') === s[0]);
-          }).join('') +
-          '</div>'
-      ) +
+      block('나오는 태세', '아래 「태세 전환」 의 문턱에서 바뀜', stancePick(m, c, i)) +
       '</div>' +
       fxCell(m, 'c.' + i, 'fx', 'card', c.fx, c.t) +
       '</div>'
     );
   }
 
+  /* 카드가 나오는 태세: 언제나 · N태세에서만 · N태세부터 */
+  function stancePick(m, c, i) {
+    var last = W.dataOf(m).ph.length + 1,
+      st = parseInt(c.st, 10) || 0,
+      n = Math.abs(st),
+      out = button('st.' + i + '.0', 'wild-seg', '언제나', '', !st);
+    for (var k = 1; k <= last; k++) out += button('st.' + i + '.' + k, 'wild-seg', k + '태세', k + '태세에서만 나와요', n === k);
+    if (n > 1 && n < last) out += button('st.' + i + '.' + -st, 'wild-seg', '그 뒤로도 계속', '켜면 ' + n + '태세부터 끝까지 나와요', st < 0);
+    return '<div>' + out + '</div>';
+  }
+
   /* ---------- 분출 (12-30 망령 「보스가 추가 행동을 얻거나, 강화 버프를 얻거나, 주변에 대미지나 상태이상을 걸거나(혹은 그를 유발하는 스킬체크를 시키거나)」) ---------- */
-  /* 분노(place r)와 태세(h.0 · h.1)가 같이 쓰는 칸: 누구에게 · 판정 · 추가 행동 · 파워 · 구문 */
+  /* 분노(place r)와 태세(h.0 · h.1 …)가 같이 쓰는 칸: 누구에게 · 판정 · 추가 행동 · 파워 · 구문 */
   function burstHtml(m, place, r) {
     var at = place.replace('.', '-'),
       ck = W.checksOf(r.ck);
@@ -561,51 +557,118 @@
       fxCell(m, place, 'fx', 'rage', r.fx, r.t)
     );
   }
-  /* 태세 전환: HP 막대 위의 문턱 둘과, 태세마다 한 칸 */
-  function stanceHtml(m) {
-    var ph = W.dataOf(m).ph,
-      at = ph.map(function (p, i) {
-        return p.at == null || p.at === '' ? W.STANCE_AT[i] : Math.max(0, Math.min(99, parseInt(p.at, 10) || 0));
-      });
-    return (
-      '<div class="wild-hpbar" aria-hidden="true">' +
-      at
+  /* ---------- 태세 (12-30 망령 「태세 갯수는 자유롭게 쪼갤 수 있겠지?」) ---------- */
+  /* HP 막대: 칸을 누르면 그 태세가 둘로 나뉘고, 금을 끌면 문턱이 옮겨진다. 오른쪽 끝이 HP 100% */
+  function stanceBar(at) {
+    var full = at.length >= W.MAX_STANCES - 1,
+      cuts = at
         .map(function (v, i) {
-          return v ? '<i style="left:' + v + '%"><b>' + (i + 2) + '태세 ' + v + '%</b></i>' : '';
+          return { i: i, v: v };
+        })
+        .filter(function (c) {
+          return c.v;
+        }),
+      below = function (k) {
+        return cuts[k] ? cuts[k].v : 0;
+      },
+      low = [],
+      out = '';
+    /* 금이 촘촘하면 숫자를 위아래로 번갈아 적는다(폰에서 겹치지 않게) */
+    cuts.forEach(function (c, k) {
+      low.push(k > 0 && !low[k - 1] && cuts[k - 1].v - c.v < 10);
+    });
+    for (var k = 0; k <= cuts.length; k++) {
+      var hi = k ? cuts[k - 1].v : 100,
+        n = k ? cuts[k - 1].i + 2 : 1,
+        wide = Math.max(0, hi - below(k));
+      out +=
+        '<button type="button" class="seg" data-mact="wild-hsplit.' +
+        (cuts[k] ? cuts[k].i : at.length) +
+        '" style="left:' +
+        below(k) +
+        '%;width:' +
+        wide +
+        '%"' +
+        (full || wide < 2 ? ' disabled' : ' title="누르면 ' + n + '태세가 둘로 나뉘어요"') +
+        '>' +
+        (wide >= 15 ? n + '태세' : n) +
+        '</button>';
+    }
+    return (
+      '<div class="wild-hpbar' +
+      (low.indexOf(true) >= 0 ? ' two' : '') +
+      '">' +
+      out +
+      cuts
+        .map(function (c, k) {
+          return (
+            '<i' +
+            (low[k] ? ' class="low"' : '') +
+            ' data-wcut="' +
+            c.i +
+            '" data-lo="' +
+            (below(k + 1) + 1) +
+            '" data-hi="' +
+            ((k ? cuts[k - 1].v : 100) - 1) +
+            '" style="left:' +
+            c.v +
+            '%" title="끌어서 옮겨요"><b>' +
+            c.v +
+            '%</b></i>'
+          );
         })
         .join('') +
-      '</div><div class="wild-two">' +
+      '</div>'
+    );
+  }
+  function stanceCard(m, p, i, at) {
+    var k = 'h.' + i;
+    return (
+      '<div class="wild-b wild-stance"><h6>' +
+      (i + 2) +
+      '태세<small>' +
+      (at ? 'HP ' + at + '% 아래로 내려가면' : '안 씀') +
+      '</small>' +
+      button('xh.' + i, 'mini ghost', '빼기', '이 태세를 없애요') +
+      '</h6><div class="wild-edh">' +
+      field('HP % (비우면 고르게)', input(k + '.at', p.at, String(at)), 'n') +
+      field('이름', input(k + '.n', p.n, i ? '피의 광란' : '깨어난 포식자')) +
+      '</div>' +
+      field('모두에게 뜨는 글', input(k + '.t', p.t, '비늘이 붉게 달아오른다')) +
+      '<div class="wild-cuts"><small>대미지컷</small>' +
+      W.DAMAGE_CUTS.map(function (c) {
+        return button('dcut.' + i + '.' + c[0], 'wild-seg', c[1], c[2], W.damageCut(m, p) === c[0]);
+      }).join('') +
+      '</div><div class="wild-cuts"><small>바뀌는 순간</small>' +
+      button(
+        'shed.' + i,
+        'wild-seg',
+        '나쁜 상태 하나 떨침',
+        '이 태세로 바뀌는 순간 가장 무거운 나쁜 상태 하나를 풀어요. 마크 · 사냥감 · 저주와 부위가 깨진 휘청은 그대로예요',
+        p.sh !== 0
+      ) +
+      '</div><details' +
+      (p.fx || p.pw || p.ck || p.act ? ' open' : '') +
+      '><summary>바뀌면서 터지는 것 · 이 태세부터 강해지는 것</summary>' +
+      burstHtml(m, k, p) +
+      '</details></div>'
+    );
+  }
+  function stanceHtml(m) {
+    var ph = W.dataOf(m).ph,
+      at = W.stanceAts(ph),
+      many = '';
+    for (var n = 1; n <= W.MAX_STANCES; n++)
+      many += button('hn.' + n, 'wild-seg', String(n), n === 1 ? '태세가 안 바뀌어요' : n + '태세까지', ph.length + 1 === n);
+    return (
+      '<div class="wild-cuts"><small>태세 수</small>' +
+      many +
+      '</div>' +
+      stanceBar(at) +
+      '<p class="wild-pace">막대의 칸을 누르면 그 태세가 둘로 나뉘고, 금을 끌면 자리가 옮겨져요.</p><div class="wild-two">' +
       ph
         .map(function (p, i) {
-          var k = 'h.' + i;
-          return (
-            '<div class="wild-b wild-stance"><h6>' +
-            (i + 2) +
-            '태세<small>' +
-            (at[i] ? 'HP ' + at[i] + '% 아래로 내려가면' : '안 씀') +
-            '</small></h6><div class="wild-edh">' +
-            field('HP % (0 = 없음)', input(k + '.at', p.at, String(W.STANCE_AT[i])), 'n') +
-            field('이름', input(k + '.n', p.n, i ? '피의 광란' : '깨어난 포식자')) +
-            '</div>' +
-            field('모두에게 뜨는 글', input(k + '.t', p.t, '비늘이 붉게 달아오른다')) +
-            '<div class="wild-cuts"><small>대미지컷</small>' +
-            W.DAMAGE_CUTS.map(function (c) {
-              return button('dcut.' + i + '.' + c[0], 'wild-seg', c[1], c[2], W.damageCut(m, p) === c[0]);
-            }).join('') +
-            '</div><div class="wild-cuts"><small>바뀌는 순간</small>' +
-            button(
-              'shed.' + i,
-              'wild-seg',
-              '나쁜 상태 하나 떨침',
-              '이 태세로 바뀌는 순간 가장 무거운 나쁜 상태 하나를 풀어요. 마크 · 사냥감 · 저주와 부위가 깨진 휘청은 그대로예요',
-              p.sh !== 0
-            ) +
-            '</div><details' +
-            (p.fx || p.pw || p.ck || p.act ? ' open' : '') +
-            '><summary>바뀌면서 터지는 것 · 이 태세부터 강해지는 것</summary>' +
-            burstHtml(m, k, p) +
-            '</details></div>'
-          );
+          return stanceCard(m, p, i, at[i]);
         })
         .join('') +
       '</div>'
@@ -745,7 +808,28 @@
     var a = what.split('.');
     pick[a[0]] = +a[1];
   }
+  /* 태세의 금: 앞뒤 금 사이에서만 움직인다 */
+  function grabCut(ev, el) {
+    ev.preventDefault();
+    drag = { cut: el, bar: el.parentNode };
+    if (el.setPointerCapture) el.setPointerCapture(ev.pointerId);
+  }
+  function moveCut(ev) {
+    var r = drag.bar.getBoundingClientRect(),
+      v = Math.round(((ev.clientX - r.left) / r.width) * 100);
+    drag.v = Math.max(+drag.cut.dataset.lo, Math.min(+drag.cut.dataset.hi, v));
+    drag.cut.style.left = drag.v + '%';
+    drag.cut.firstChild.textContent = drag.v + '%';
+  }
+  function dropCut(act) {
+    var i = drag.cut.dataset.wcut,
+      v = drag.v;
+    drag = null;
+    if (v) act('hat.' + i + '.' + v);
+  }
   function onDown(ev) {
+    var cut = ev.target.closest('[data-wcut]');
+    if (cut) return grabCut(ev, cut);
     var pin = ev.target.closest('[data-wpin]');
     if (!pin) return;
     ev.preventDefault();
@@ -754,6 +838,7 @@
   }
   function onMove(ev) {
     if (!drag) return;
+    if (drag.cut) return moveCut(ev);
     if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 4) drag.moved = true;
     if (!drag.moved) return;
     drag.at = spot(drag.fig, ev);
@@ -764,6 +849,7 @@
   /* 끌기가 끝나면 자리를 적고, 안 움직였으면 그 부위를 고른다 */
   function onUp(act) {
     if (!drag) return;
+    if (drag.cut) return dropCut(act);
     var i = drag.pin.getAttribute('data-wpin'),
       at = drag.moved && drag.at;
     drag = null;
@@ -783,10 +869,13 @@
       act('part.' + spot(fig, ev).join('.'));
     }
   }
+  /* 글칸에 적은 문턱이 앞 태세보다 높으면 줄을 다시 세운다 */
   function onChange(ev, act, attach) {
     var place = ev.target.getAttribute('data-wnew');
     if (place && ev.target.value) attach(place, ev.target.value);
-    else fxEvent(ev, act);
+    else if (/^w\.h\.\d+\.at$/.test(ev.target.getAttribute('data-mf') || '')) {
+      if (W.stancesMixed(pick.m)) act('hsort');
+    } else fxEvent(ev, act);
   }
   function bind(root, act, attach) {
     root.addEventListener('pointerdown', onDown);

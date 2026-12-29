@@ -4,7 +4,7 @@
  * 여기는 자료(표 · 고치기 · 내보내기)만, 화면은 js/wild_ui.js, 아이콘은 js/wild_icon.js.
  *   12-29 망령 「이런 패시브도 적용 있어야지 … 위에 몬스터 기믹도 말한거야」: 부위의 fon(성한 동안) · foff(깨진 뒤), 카드와 분노의 fx 가 자동화 구문(js/fx4e.js) 글
  *   12-30 망령 「1~2칸 이동으론 쉽게 무력화 당하지 않아야함 · 특정 구간 대미지컷 · 페이즈 전환으로 인한 연출과 기믹 추가 or 강화 · 분노가 다차면 분출」:
- *     hold 버티기(밀림 −N칸) · ph 두 칸(2태세 · 3태세: at HP% · cut 대미지컷 · n 이름 · t 알림 · fx · pw · who · ck · act) · 분노의 who · ck · act. 짝은 Lib:Wild wild_ph · wild_gate · wild_shift · wild_burst
+ *     hold 버티기(밀림 −N칸) · ph 태세 줄(2태세부터 한 줄씩, 8태세까지: at HP% · cut 대미지컷 · n 이름 · t 알림 · fx · pw · who · ck · act) · 분노의 who · ck · act. 짝은 Lib:Wild wild_ph · wild_gate · wild_shift · wild_burst
  *   act(m, what)         화면 단추가 하는 일 하나(아래 ACTS 의 열쇠와 점으로 나눈 인자)
  *   read(m, key, v)      글 칸 하나를 m.wild 에 적는다(mon.js readForm 이 부른다)
  *   rename(m, was, now)  파워 이름이 바뀌면 이어 둔 것도 따라 바꾼다
@@ -16,7 +16,8 @@
   var esc = D4EUtil.esc;
   var MAX_PARTS = 3,
     MAX_CARDS = 6,
-    MAX_RAGE = 8;
+    MAX_RAGE = 8,
+    MAX_STANCES = 8;
   /* 부위가 맞는 구역 — 몬스터 정면 기준 90도 부채꼴. 열쇠는 Lib:Wild wild_zone 이 돌려주는 글자(f · s · r)의 묶음 */
   var ZONES = [
     ['f', '머리 구역'],
@@ -81,8 +82,6 @@
     ['날개', 's', 'prone', /날개|비행|날아|wing|fly/i, [74, 26], [54, 30]]
   ];
 
-  /* 태세의 문턱(HP%) — 비워 두면 이 값. Lib:Wild wild_ph 와 같다 */
-  var STANCE_AT = [67, 33];
   /* 대미지컷: 태세 문턱에서 한 번에 내려가지 못하게. 12-30 망령 「제안 좋네」: 문턱을 넘긴 만큼은 버리지 않고 절반만 들어간다(Lib:Wild wild_gate) */
   var DAMAGE_CUTS = [
     ['half', '한 라운드 절반', '문턱을 넘긴 피해는 절반만 들어가고, 다음 몬스터 턴까지 본체가 받는 피해도 절반이에요(부위 내구는 온전히 깎임)'],
@@ -108,13 +107,76 @@
     w.parts = w.parts || [];
     w.cards = w.cards || [];
     w.rage = w.rage || { max: '', n: '', t: '' };
-    w.ph = [0, 1].map(function (i) {
-      return (w.ph && w.ph[i]) || {};
-    });
+    w.ph = w.ph || [{}, {}];
     w.parts.forEach(function (p) {
       placePart(m, p);
     });
     return w;
+  }
+  /* 태세의 문턱(HP%)들. 비운 줄은 앞뒤 문턱 사이를 고르게 나눈다(둘 다 비우면 67 · 33 — Lib:Wild wild_ph 와 같다), 0 은 안 쓰는 태세 */
+  function stanceAts(ph) {
+    var typed = ph.map(function (p) {
+        return String(p.at == null ? '' : p.at).trim() === '' ? null : Math.max(0, Math.min(99, parseInt(p.at, 10) || 0));
+      }),
+      above = 100;
+    return typed.map(function (v, i) {
+      if (v == null) {
+        var j = i + 1;
+        while (j < typed.length && !typed[j]) j++;
+        v = above - (above - (typed[j] || 0)) / (j - i + 1);
+      }
+      if (v) above = v;
+      return Math.round(v);
+    });
+  }
+  /* 태세 번호가 밀릴 때 카드의 「나오는 태세」를 따라 옮긴다. to(옛 번호) → 새 번호, 없어진 태세는 0(언제나) */
+  function renumber(w, to) {
+    w.cards.forEach(function (c) {
+      var st = parseInt(c.st, 10) || 0,
+        n = Math.abs(st);
+      if (n > 1) c.st = String((st < 0 ? -1 : 1) * to(n) || 0);
+    });
+  }
+  /* 비워 둔 문턱까지 지금 보이는 값으로 못 박는다 — 줄이 움직여도 다른 문턱이 안 흔들리게 */
+  function fixAts(w) {
+    var at = stanceAts(w.ph);
+    w.ph.forEach(function (p, i) {
+      p.at = String(at[i]);
+    });
+    return at;
+  }
+  /* 태세 하나를 i 번째 줄 앞에 끼운다 — 그 구간의 한가운데가 새 문턱 */
+  function splitStance(w, i) {
+    var at = fixAts(w),
+      hi = at.slice(0, i).filter(Boolean).pop() || 100,
+      lo = at.slice(i).filter(Boolean)[0] || 0;
+    w.ph.splice(i, 0, { at: String(Math.round((hi + lo) / 2)) });
+    renumber(w, function (n) {
+      return n >= i + 2 ? n + 1 : n;
+    });
+  }
+  /* 문턱이 높은 것부터 오게 줄을 세운다(안 쓰는 줄은 맨 뒤) */
+  function sortStances(w) {
+    var at = fixAts(w),
+      order = at
+        .map(function (v, i) {
+          return i;
+        })
+        .sort(function (a, b) {
+          return at[b] - at[a] || a - b;
+        });
+    w.ph = order.map(function (i) {
+      return w.ph[i];
+    });
+    renumber(w, function (n) {
+      return order.indexOf(n - 2) + 2;
+    });
+  }
+  function stancesMixed(m) {
+    var at = stanceAts(dataOf(m).ph).filter(Boolean);
+    return at.some(function (v, i) {
+      return i && v > at[i - 1];
+    });
   }
   /* 그림에서의 자리가 없는 부위(12-29 오전 판에서 만든 것)는 이름을 보고 자리를 잡아 준다 */
   function placePart(m, p) {
@@ -392,6 +454,29 @@
     },
     dcut: function (m, w, i, key) {
       w.ph[i].cut = key;
+    },
+    /* 12-30 망령 「태세 갯수는 자유롭게 쪼갤 수 있겠지?」: 수를 고르거나(hn) · 막대를 눌러 나누거나(hsplit) · 빼거나(xh) · 금을 끌어 옮긴다(hat) */
+    hn: function (m, w, n) {
+      while (w.ph.length < Math.min(MAX_STANCES, +n) - 1) w.ph.push({});
+      w.ph.length = +n - 1;
+      renumber(w, function (k) {
+        return k <= +n ? k : 0;
+      });
+    },
+    hsplit: function (m, w, i) {
+      if (w.ph.length < MAX_STANCES - 1) splitStance(w, +i);
+    },
+    xh: function (m, w, i) {
+      w.ph.splice(+i, 1);
+      renumber(w, function (n) {
+        return n === +i + 2 ? 0 : n > +i + 2 ? n - 1 : n;
+      });
+    },
+    hat: function (m, w, i, v) {
+      w.ph[+i].at = v;
+    },
+    hsort: function (m, w) {
+      sortStances(w);
     }
   };
   /* 단추 하나를 한다. 다 빼면 m.wild 도 없앤다 */
@@ -452,16 +537,17 @@
     return out;
   }
   /* sh 0 = 태세가 바뀔 때 나쁜 상태를 떨치지 않음(안 적으면 하나 떨침 — 12-30 망령 「제안 좋네」, Lib:Wild wild_shed) */
-  function packStance(m, p, i) {
+  function packStance(m, p, i, at) {
     var out = packBurst(m, p, 'h.' + i, i + 2 + '태세');
     out.cut = damageCut(m, p);
     if (p.sh === 0) out.sh = 0;
-    out.at = String(p.at || '').trim() === '' ? STANCE_AT[i] : Math.max(0, Math.min(99, parseInt(p.at, 10) || 0));
+    out.at = at;
     return out;
   }
   /* 토큰 속성 wild4e 로 나갈 객체. 부위도 카드도 없으면 null */
   function pack(m) {
     var w = dataOf(m),
+      ats = stanceAts(w.ph),
       parts = w.parts
         .map(function (p, i) {
           var name = String(p.n || '').trim();
@@ -514,7 +600,7 @@
       cards: cards,
       rage: Object.assign({ max: parseInt(w.rage.max, 10) || 0 }, packBurst(m, w.rage, 'r', '격노')),
       ph: w.ph.map(function (p, i) {
-        return packStance(m, p, i);
+        return packStance(m, p, i, ats[i]);
       }),
       hold: holdOf(m),
       mats: String(w.mats || '')
@@ -621,7 +707,10 @@
     damageCut: damageCut,
     checksOf: checksOf,
     stanceName: stanceName,
-    STANCE_AT: STANCE_AT,
+    MAX_STANCES: MAX_STANCES,
+    stanceAts: stanceAts,
+    stancesMixed: stancesMixed,
+    stanceName: stanceName,
     DAMAGE_CUTS: DAMAGE_CUTS,
     BURST_WHO: BURST_WHO,
     powers: powers,
