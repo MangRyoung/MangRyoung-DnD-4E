@@ -915,6 +915,10 @@ body.embed .mform>.mbar{top:0}
 /* 12-19 망령 「몹 고치기 ui도 이거보단 더 개선할 수 있을 것 같은데」: 수치 덩어리(.mf-sec) · 칸 · 파워 카드 손보기 (js/mon.js statSections) */
 .mf-sec{border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px;margin-bottom:12px;background:var(--card)}
 .mf-sec>h4{margin:0 0 10px;font-size:13px;font-weight:800;color:var(--acc);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.mf-sec>h4 small{font-weight:400;font-size:12px;color:var(--sub)}
+/* 12-29 사냥 칸(js/wild.js): 부위 · 반응 카드 한 줄에 상자 하나, 왼쪽 띠는 맞는 구역의 색(맵툴 사냥 판과 같다) */
+.wild-sec>summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--acc)}.wild-sec>summary small,.wild-sec h5 small{margin-left:8px;font-weight:400;font-size:12px;color:var(--sub)}.wild-sec h5{margin:14px 0 6px;font-size:13px}
+.wild-row{margin-bottom:8px;padding:8px 10px 2px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px}.wild-row.z-f,.wild-row.z-fs{border-left-color:#e0553a}.wild-row.z-s,.wild-row.z-fsr{border-left-color:#c9b98a}.wild-row.z-r,.wild-row.z-sr{border-left-color:#56a0e2}
+.wild-row .mf-g label{min-width:90px}.wild-del{flex:none;margin-left:auto}
 .mf-sec .mf-g:last-child,.mf-sec .mf-img:last-child{margin-bottom:0}
 .mform label{font-size:12px;font-weight:600;gap:3px}
 .mform :is(input[type=text],input[type=number],select,textarea){border-radius:7px;padding:6px 9px;background:var(--card)}

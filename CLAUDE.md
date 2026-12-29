@@ -34,6 +34,7 @@
 ### 맵툴과 맞물리는 곳
 - 토큰 내보내기(`js/mt.js` · `js/mon_mt.js`)의 속성 이름 · `pw4e` 꼴 · 단추 한 줄 호출은 4판 맵툴 캠페인의 `Lib:4E` 와 짝이다. 바꾸면 Lib:4E 쪽(알짜 노트의 조각 폴더)도 같이 본다.
 - 폼(모습 바꾸기 · 12-23): 시트의 `form1~3` · `forms`(`js/forms.js` `D4EForms`)가 PC 토큰 속성 `forms4e` 와 「폼 보관 · 이름」 토큰으로 나간다. 조건 표 `WHEN` 의 열쇠는 맵툴 토큰 상태 이름이고 Lib:4E 속성 `form_when` · 매크로 `form_list` · `form_auto` 와 짝이다. 시험은 `node test/ui/forms.js`.
+- 사냥 자료(12-29 망령 「Lib:Wild 로 새로 만들어서 관리 · 제작기랑은 서로 연계」): 몬스터의 `wild`(부위 · 반응 카드 · 분노 · 재료 · 고리 칸 수, `js/wild.js` `D4EWild`)가 토큰 속성 `wild4e` 와 「사냥 시작」 단추로 나간다. 짝은 Lib:Wild 의 `wild_init` · `wild_edit` · `wild_save` · 속성 `tr_ko`(조건 열쇠). 시험은 `node test/ui/wild.js`(+ `m`).
 - 그림 · 업로더(12-25): 「업로더」 탭은 웹툴 저장소의 업로더 장(`/oremas/cutter/index.html?tool=d4e`)을 그대로 띄운다(조각 `10_picin.js` `openUpTab` — 고칠 것은 웹툴에서, 여기는 `UP_PAGE` 판 번호). 고르기의 그림 탭 이름은 「포트레이트」, 시트 머리의 포트 · 토큰을 누르면 `picMenu`(자르기 · 받은 그림 · 파일). 시험은 `node test/ui/up.js` · `node test/ui/picin.js`(옆 폴더에 `../oremas`).
 - 패시브 효과 화면(12-27): 「묶음 편집」 화면은 없앴다. 보는 화면에서 끌어 옮기고 눌러 고친다(조각 `17_passive_ui.js`, 자료 · 추천은 `17_passive.js`). 패시브 구문의 「명중: · 빗나감: · 치명타:」 줄은 내보낼 때 모든 무기 공격 파워에 얹힌다(`06_mtdata.js` `pasHitOps`, 아르마는 빼고). 시험은 `node test/ui/pas.js`(+ `m`).
 - 맵툴 1.18 은 토큰 그림 자리가 토큰 · 초상 · 스탠딩 셋뿐이다. 컷신은 「컷인 보관 · 이름」 GM 층 토큰으로 나간다(`keeperXml`).

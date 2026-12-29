@@ -575,6 +575,7 @@
           '</div>') +
       ln('장비', m.eq) +
       (m.src && m._pack ? ln('출처', m.src) : '') +
+      D4EWild.blockHtml(m) +
       ln('메모', m.note) +
       '</div></div>';
     return h;
@@ -1392,6 +1393,7 @@
         })
         .join('') +
       '</datalist>';
+    h += D4EWild.section(m);
     h +=
       lab('메모 (GM만 보는 전술 · 설명)', '<textarea data-mf="note" rows="2">' + esc(m.note || '') + '</textarea>') +
       '</div><div class="mf-prev"><small>미리 보기</small>' +
@@ -1405,6 +1407,7 @@
     if (!m || !box) return;
     box.querySelectorAll('[data-mf]').forEach(function (x) {
       var k = x.getAttribute('data-mf');
+      if (k.indexOf('w.') === 0) return D4EWild.read(m, k.slice(2), x.value);
       if (k.indexOf('pw.') === 0 || k.indexOf('px.') === 0) {
         var row = x.closest('[data-pi]'),
           p = m.pw[+row.getAttribute('data-pi')],
@@ -1693,6 +1696,9 @@
             alert('불러오지 못했어요: ' + e.message);
           });
         t.value = '';
+      } else if (editing && /^w\.[pc]\.\d+\.(z|ck|tr)$/.test(t.getAttribute('data-mf') || '')) {
+        readForm();
+        renderView();
       } else if (t.closest('.mform') && editing && /^(pw\.(k|actsel|usesel)|px\.(_rt|_tg))$/.test(t.getAttribute('data-mf') || '')) {
         var mfk = t.getAttribute('data-mf'),
           pr = t.closest('[data-pi]'),
@@ -1992,6 +1998,10 @@
         renderView();
         var bq = $('pwBorrowQ');
         if (bq) bq.focus();
+      } else if (a && a.indexOf('wild-') === 0 && editing) {
+        readForm();
+        D4EWild.act(editing, a.slice(5));
+        renderView();
       } else if (a === 'foldall' && editing) {
         readForm();
         var allFold = editing.pw.every(function (p) {
@@ -2185,7 +2195,16 @@
     } else o.hit = rest;
     return fin(o);
   }
+  /* 12-29 망령 「Lib:Wild … 제작기랑은 서로 연계」: 사냥 자료가 있는 몬스터는 속성 wild4e 와 「사냥 시작」 단추를 더 단다 */
   function monTokenData(m) {
+    var d = baseTokenData(m),
+      wild = D4EWild.pack(m);
+    if (!wild) return d;
+    d.props.wild4e = JSON.stringify(wild);
+    d.macros.unshift(D4EWild.macro());
+    return d;
+  }
+  function baseTokenData(m) {
     var T = window.D4E_MONT,
       num = function (v, d) {
         var x = /-?\d+/.exec(String(v == null ? '' : v));
