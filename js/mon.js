@@ -384,6 +384,7 @@
         d.id = r.id;
         return d;
       });
+      await D4EEncFold.load();
     } catch (e) {
       mine = [];
       note('공유 DB에서 몬스터를 읽지 못했어요: ' + e.message);
@@ -429,6 +430,7 @@
     var d = clean(m);
     d.by = d.by || me.name || '';
     d.at = Date.now();
+    if (d.fold == null) d.fold = D4EEncFold.home();
     await D4EShare.put(m.id, d, KIND);
     var i = mine.findIndex(function (x) {
       return x.id === m.id;
@@ -436,6 +438,31 @@
     if (i >= 0) mine[i] = d;
     else mine.unshift(d);
     return d;
+  }
+
+  /* 12-30: 만든 몬스터도 캠페인(조우의 맨 위 폴더)별로 나뉘고, 그 폴더의 「볼 사람」에게만 보인다. 캠페인 폴더를 지울 때 js/enc_fold.js 가 부른다 */
+  async function refold(from, to) {
+    var L = mine.filter(function (m) {
+      return m.fold === from;
+    });
+    for (var i = 0; i < L.length; i++) await save(Object.assign({}, L[i], { fold: to }));
+  }
+  function campSel(m) {
+    return selc(
+      'fold',
+      m.fold == null ? D4EEncFold.home() : D4EEncFold.topOf(m.fold),
+      [['', '없음 (나만 보기)']].concat(
+        D4EEncFold.tops().map(function (f) {
+          return [f.id, f.n + ' (' + D4EEncSee.text(f) + ')'];
+        })
+      )
+    );
+  }
+  function campTag(m) {
+    var f = D4EEncFold.tops().filter(function (x) {
+      return x.id === D4EEncFold.topOf(m.fold);
+    })[0];
+    return f ? '<em title="볼 사람: ' + esc(D4EEncSee.text(f)) + '">' + esc(f.n) + '</em>' : '';
   }
 
   /* ---------- 스탯 블록 ---------- */
@@ -641,7 +668,7 @@
               (m.tier && m.tier !== 'Standard' ? TIER_KO[m.tier] + ' ' : '') +
               (m.role === 'Minion' || m.ttype === 'Terrain' ? '' : ROLE_KO[m.role] || m.role || '') +
               '</span>' +
-              (m._pack ? '<em title="출처 ' + esc(m.src || '자료집') + '">' + esc(m.src || '자료집') + '</em>' : '') +
+              (m._pack ? '<em title="출처 ' + esc(m.src || '자료집') + '">' + esc(m.src || '자료집') + '</em>' : campTag(m)) +
               '</div>'
             );
           })
@@ -1286,7 +1313,8 @@
       ) +
       '<label class="chk"><input type="checkbox" data-mf="leader"' +
       (m.leader ? ' checked' : '') +
-      '> 지휘(Leader)</label></div>';
+      '> 지휘(Leader)</label></div>' +
+      (ext ? '' : '<div class="mf-g">' + lab('캠페인 (괄호 안 사람에게만 보여요)', campSel(m)) + '</div>');
     var fill =
       '<div class="mf-auto"><button data-mact="fill" title="레벨 · 역할 · 등급에 맞는 표준 수치로 HP · 방어 · 우선권 · 능력치 · XP 를 다시 채워요">표준 수치로 채우기</button><span class="hint" id="mfHint">기준: 명중 +' +
       r.atkAC +
@@ -1643,6 +1671,7 @@
   function render() {
     var root = $('tab-mon');
     if (!root) return;
+    D4EEncSee.askLogin($('monLogin'));
     if (window.D4EEnc) D4EEnc.sync();
     if (!gm()) {
       $('monBody').hidden = true;
@@ -1661,6 +1690,12 @@
     }
     renderList();
     renderView();
+  }
+  /* 로그인 · 서명이 바뀌면 볼 수 있는 것이 달라진다 → 다음에 볼 때(보고 있으면 바로) 다시 읽는다 */
+  function reload() {
+    loaded = false;
+    D4EEnc.stale();
+    if (!$('tab-mon').hidden) render();
   }
   function wire() {
     var root = $('tab-mon');
@@ -2288,6 +2323,8 @@
     delete keep.id;
     delete keep.img;
     delete keep.by;
+    delete keep.fold;
+    delete keep.own;
     delete keep.at;
     delete keep.q;
     delete keep.src;
@@ -2812,6 +2849,8 @@
     load: function () {
       return loaded ? Promise.resolve() : load();
     },
+    refold: refold,
+    reload: reload,
     gm: gm,
     XP: XP,
     ROLE_COL: ROLE_COL,

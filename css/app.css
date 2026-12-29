@@ -806,16 +806,23 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .encfold-b{padding:8px 12px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .encfold-b>b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .encfold-b>span{color:var(--sub);font-size:12.5px}
-.encfold-f{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:4px}
+.encfold-f{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin-top:4px}.encfold-f .encfold-mv{flex:1 1 100%;max-width:none}
 .encfold-f button,.enccard-f button{white-space:nowrap;flex:none}
 .encfold-mv{flex:0 1 110px;min-width:0;max-width:110px;font-size:12px;padding:2px 4px;margin-right:auto}
 .enccard-f{flex-wrap:wrap}.enccard-f small{flex:1 1 100%}.enccard-f button{margin-left:auto}
 .encfold.fdrop,.encfold-path>.fdrop{outline:2px solid var(--acc);outline-offset:2px;background:var(--acc2)}
 @media (max-width:640px){
   .encfolds{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .encfold-f{flex-wrap:wrap}.encfold-f .encfold-mv{flex:1 1 100%;max-width:none}
   .encfold-th,.encfold-th img{height:60px}
 }
+/* 12-30 캠페인 폴더의 볼 사람(js/enc_see.js) */
+.encfold-b>.encfold-see{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.encsee{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;border:0}
+.encsee legend{padding:0;margin-bottom:6px;font-weight:700}
+.encsee label{display:inline-flex;align-items:center;gap:6px;min-height:32px}
+.encfold-form .encsee input{flex:none}
+.encfold-form>.hint{flex:1 1 100%;margin:0}
+.encfold-out{margin:18px 0 -4px}
 /* 12-15 조우 메모 읽는 화면 (js/enc_memo.js) */
 .encmemo-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .encmemo-v{display:none;columns:2 320px;column-gap:22px;font-size:14px;line-height:1.6}

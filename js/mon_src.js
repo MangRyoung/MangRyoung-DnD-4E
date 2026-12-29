@@ -1,4 +1,5 @@
 /* 몬스터 출처 거르기(12-22 망령 「MM3 + MV 따로 걸어서 두개가 동시에 나오는걸 못 봐요」): 책을 여러 개 켜면 그중 하나에라도 실린 몬스터가 모두 나온다.
+ * 12-30: 만든 몬스터는 캠페인(조우의 맨 위 폴더)별로도 거른다 — 열쇠 '@f:<폴더 id>'
  * 「몬스터 목록」과 「조우 판」의 몬스터 올리기가 같이 쓴다. 한 몬스터의 출처는 「Dun166, DunAnnual」처럼 여럿일 수 있다 */
 (function () {
   'use strict';
@@ -35,6 +36,12 @@
   function isIssue(book) {
     return SETS['@Dun'][2].test(book) || SETS['@Dra'][2].test(book);
   }
+  var CAMP = '@f:';
+  function campOf(key) {
+    return D4EEncFold.tops().filter(function (f) {
+      return CAMP + f.id === key;
+    })[0];
+  }
   function booksOf(m) {
     if (!m._pack) return [];
     return String(m.src || '')
@@ -44,15 +51,18 @@
   function inSet(m, key) {
     if (key === '@mine') return !m._pack;
     if (key === '@pack') return !!m._pack;
+    if (key.indexOf(CAMP) === 0) return !m._pack && CAMP + D4EEncFold.topOf(m.fold) === key;
     return booksOf(m).some(function (b) {
       return SETS[key] ? SETS[key][2].test(b) : b === key;
     });
   }
   function nameOf(key) {
-    return SETS[key] ? SETS[key][0] : key;
+    var camp = campOf(key);
+    return camp ? camp.n : SETS[key] ? SETS[key][0] : key;
   }
   function titleOf(key) {
     if (SETS[key]) return SETS[key][1];
+    if (campOf(key)) return '이 캠페인에 넣어 둔 만든 몬스터';
     var b = BOOKS.filter(function (x) {
       return x[0] === key;
     })[0];
@@ -100,11 +110,22 @@
     }
     function books() {
       return Object.keys(counts()).filter(function (k) {
-        return !SETS[k];
+        return !SETS[k] && k.indexOf(CAMP) !== 0;
+      });
+    }
+    /* 캠페인마다 몇 마리인지 — 몬스터를 다른 캠페인으로 옮기면 바뀌므로 그릴 때마다 센다 */
+    function campKeys() {
+      return D4EEncFold.tops().map(function (f) {
+        var key = CAMP + f.id;
+        counts()[key] = all().filter(function (m) {
+          return inSet(m, key);
+        }).length;
+        return key;
       });
     }
     function groups() {
-      var has = counts(),
+      var camps = campKeys(),
+        has = counts(),
         main = BOOKS.map(function (b) {
           return b[0];
         });
@@ -116,7 +137,7 @@
       };
       var issue = find ? rest.filter(isIssue) : [];
       return [
-        ['내 것 · 자료집', ['@mine', '@pack']],
+        ['내 것 · 자료집', ['@mine'].concat(camps, '@pack')],
         ['규칙서 · 몬스터 책', main],
         ['모험 · 그 밖', rest.filter(plain).sort()],
         ['잡지', ['@Dun', '@Dra'].concat(issue.sort())]

@@ -638,6 +638,7 @@
     if (window.OM_DC)
       OM_DC.onChange(async function () {
         await loadSign(true);
+        if (window.D4EMon) D4EMon.reload();
         if (!$('signBox').hidden) openSign(afterSign);
       });
     /* signBtn2: 세션 노트의 창은 머리(signBtn)를 감추므로 저장 글 옆에 하나 더 둔다 */

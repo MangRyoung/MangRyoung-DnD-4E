@@ -2913,6 +2913,9 @@
       return !!enc && dirty;
     },
     sync: sync,
+    stale: function () {
+      loaded = false;
+    },
     fromUrl: fromUrl,
     sumOf: sumOf,
     wantsImg: wantsImg,
