@@ -54,11 +54,13 @@
   /* ---------- 그림과 쪽지 ---------- */
   function noteHtml(m, p, i) {
     var cut = W.cutText(p) || p.cut,
-      links = (p.pw || [])
-        .map(function (l) {
-          return '<em>' + icon('power', 11) + esc(l.n) + (l.e ? ' <b>' + W.labelOf(W.EFFECTS, l.e) + '</b>' : '') + '</em>';
-        })
-        .join('');
+      links =
+        (p.pw || [])
+          .map(function (l) {
+            return '<em>' + icon('power', 11) + esc(l.n) + (l.e ? ' <b>' + W.labelOf(W.EFFECTS, l.e) + '</b>' : '') + '</em>';
+          })
+          .join('') + (W.slowText(p) ? '<em>' + W.slowText(p) + '</em>' : ''),
+      guard = W.guardText(p);
     return (
       '<div role="button" tabindex="0" class="wild-note z-' +
       mainZone(p) +
@@ -75,7 +77,9 @@
       zone(p.z || 'f', 24) +
       '</div><div class="hp">내구 <b>' +
       esc(p.max || W.partHp(m)) +
-      '</b></div>' +
+      '</b>' +
+      (guard ? ' <span class="gd">' + guard + '</span>' : '') +
+      '</div>' +
       (cut ? '<div class="ck">' + icon(p.ck || 'custom', 15) + '<span>' + esc(cut) + '</span></div>' : '') +
       (links ? '<div class="lk"><small>깨지면</small>' + links + '</div>' : '') +
       (p.mat ? '<div class="ck">' + icon('mat', 15) + '<span>' + esc(p.mat) + '</span></div>' : '') +
@@ -238,6 +242,14 @@
   }
 
   /* ---------- 부위 하나 고치기 ---------- */
+  /* 성한 동안 · 깨진 뒤 한 칸씩: 수는 맵툴이 셈하고, 글은 사냥 판에 적혀 보인다 */
+  function stateBlock(title, numLabel, numKey, num, textLabel, textKey, text, holder) {
+    return block(
+      title,
+      '수는 맵툴이 저절로 셈해요',
+      '<div class="wild-edh">' + field(numLabel, input(numKey, num, '0'), 'n') + field(textLabel, input(textKey, text, holder), 'w') + '</div>'
+    );
+  }
   function partEditor(m) {
     var w = W.dataOf(m),
       i = pick.part,
@@ -280,8 +292,8 @@
         }) + effectRows(m, p, i)
       ) +
       '<div class="wild-two">' +
-      field('성한 동안 더 강한 점 (글)', input(k + 'on', p.on, '폭발 3 · 2칸 밀어냄')) +
-      field('깨진 뒤 달라지는 점 (글)', input(k + 'off', p.off, '폭발 1 · 밀어내지 못함')) +
+      stateBlock('성한 동안', '몬스터가 받는 피해 −', k + 'rd', p.rd, '더 강한 점 (글)', k + 'on', p.on, '폭발 3 · 2칸 밀어냄') +
+      stateBlock('깨진 뒤', '몬스터의 이동력 −', k + 'mv', p.mv, '달라지는 점 (글)', k + 'off', p.off, '폭발 1 · 밀어내지 못함') +
       '</div></div>'
     );
   }
@@ -434,7 +446,7 @@
       '</div>' +
       stageTools(m) +
       partEditor(m) +
-      '<h5>반응 카드 <small>판에 세 장이 펼쳐져 PL 도 봐요. 발동하면 다음 카드가 나와요</small></h5><div class="wild-hand">' +
+      '<h5>반응 카드 <small>판에 세 장이 펼쳐져 PL 도 봐요. 쓴 카드는 몬스터의 다음 차례까지 쉬어요</small></h5><div class="wild-hand">' +
       handInner(m) +
       '</div>' +
       cardEditor(m) +

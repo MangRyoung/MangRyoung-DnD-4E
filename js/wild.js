@@ -43,6 +43,8 @@
     ['twice', '같은 사람이 두 번 연속 맞힘', '두 번 연속 맞음'],
     ['brk', '부위가 깨짐', '부위가 깨짐'],
     ['aggro', '어그로가 바뀜', '어그로가 바뀜'],
+    ['leave', '인접한 자리에서 떠남', '곁에서 떠남'],
+    ['heal', '누가 치유를 받음', '누가 치유받음'],
     ['round', '몬스터의 턴이 시작됨', '몬스터 턴 시작'],
     ['', '', '글로 적기']
   ];
@@ -53,6 +55,13 @@
     ['half', '피해 절반'],
     ['', '글로만']
   ];
+  /* 12-29 검토: 글로만 적던 「성한 동안 · 깨진 뒤」 가운데 둘은 수로 적어 맵툴이 셈한다 — rd 성한 동안 몬스터가 받는 피해 −N(Lib:Wild wild_guard), mv 깨지면 이동력 −N(wild_mov) */
+  function guardText(p) {
+    return parseInt(p.rd, 10) > 0 ? '받는 피해 −' + parseInt(p.rd, 10) : '';
+  }
+  function slowText(p) {
+    return parseInt(p.mv, 10) > 0 ? '이동력 −' + parseInt(p.mv, 10) : '';
+  }
   /* 파워 이름에서 부위를 알아보는 표. 넷째부터: 그림에서의 자리(%) — 앞의 둘은 몬스터 그림, 뒤의 둘은 그림이 없을 때의 윤곽 */
   var PART_WORDS = [
     [
@@ -331,6 +340,8 @@
             mat: String(p.mat || '').trim(),
             on: String(p.on || '').trim(),
             off: String(p.off || '').trim(),
+            rd: Math.max(0, parseInt(p.rd, 10) || 0),
+            mv: Math.max(0, parseInt(p.mv, 10) || 0),
             pw: (p.pw || []).filter(function (l) {
               return has(m, String(l.n).trim());
             })
@@ -390,12 +401,9 @@
     var d = pack(m);
     if (!d) return '';
     var parts = d.parts.map(function (p) {
-      var more = joinDot([
-        p.cut && '바로 깨기: ' + p.cut,
-        p.on && '성한 동안: ' + p.on,
-        joinDot([p.pw.map(linkText).join(', '), p.off]) && '깨진 뒤: ' + joinDot([p.pw.map(linkText).join(', '), p.off]),
-        p.mat && '재료: ' + p.mat
-      ]);
+      var on = joinDot([guardText(p), p.on]),
+        off = joinDot([p.pw.map(linkText).join(', '), slowText(p), p.off]);
+      var more = joinDot([p.cut && '바로 깨기: ' + p.cut, on && '성한 동안: ' + on, off && '깨진 뒤: ' + off, p.mat && '재료: ' + p.mat]);
       return blockLine('부위 · ' + p.n, labelOf(ZONES, p.z) + ' · 내구 ' + p.max + (more ? ' — ' + more : ''));
     });
     var cards = d.cards.map(function (c) {
@@ -419,6 +427,8 @@
     partHp: partHp,
     powers: powers,
     cutText: cutText,
+    guardText: guardText,
+    slowText: slowText,
     labelOf: labelOf,
     ZONES: ZONES,
     CUTS: CUTS,
