@@ -4,7 +4,7 @@
  *   section(m)            칸 전체
  *   redraw(box, m)        그 칸만 통째로 다시(단추를 누른 뒤)
  *   repaint(box, m)       글을 치는 동안 — 고치는 칸은 두고 그림 쪽지 · 카드만 다시
- *   bind(root, act)       그림 누르기 · 핀 끌기. act(what) 는 mon.js 가 준다 */
+ *   bind(root, act, attach)  그림 누르기 · 핀 끌기 · 구문 칸 · 파워 붙이기. act(what) · attach(자리, 새 파워 종류) 는 mon.js 가 준다 */
 (function () {
   'use strict';
   var esc = D4EUtil.esc,
@@ -241,13 +241,132 @@
       .join('');
   }
 
+  /* ---------- 자동화 구문 칸 (12-29 망령 「이런 패시브도 · 구문 추천기 단추도 · 기존 파워의 강화나 변형도 … 위에 몬스터 기믹도 말한거야」) ---------- */
+  /* 칸 종류마다: 안내 글 · 자주 쓰는 줄 묶음(js/fx_ko.js TPL 번호) */
+  var FX_CELL = {
+    on: ['성한 동안 늘 걸려 있어요', [6, 5, 2]],
+    off: ['「상시:」 는 깨진 뒤로 계속, 나머지는 깨지는 순간 한 번', [5, 6, 1, 0]],
+    card: ['발동하면 조건을 채운 사람(대상)이나 몬스터(자신)에게 한 번', [1, 0, 6]],
+    rage: ['터질 때 어그로를 쥔 사람(대상)이나 몬스터(자신)에게 한 번, 「상시:」 는 격노하는 동안', [5, 6, 1, 0]]
+  };
+  /* 단추로 조합을 펴 둔 칸의 열쇠 */
+  var building = '';
+  function fxState(m, kind, text) {
+    var pr = window.D4EFx.parse(kind === 'on' ? W.alwaysText(text) : text, false);
+    if (pr.errs.length)
+      return (
+        '<span class="bad">' +
+        pr.errs
+          .map(function (e) {
+            return e.line + '번째 줄: ' + esc(e.msg);
+          })
+          .join('<br>') +
+        '</span>'
+      );
+    return text.trim() ? '맵툴이 하는 일: ' + esc(W.fxText(m, kind === 'on' ? W.alwaysText(text) : text)) : '';
+  }
+  function fxRecs(text, words, kind) {
+    var have = String(text || '')
+      .split('\n')
+      .map(function (l) {
+        return l.trim();
+      });
+    return D4EFxKo.hunt(words, kind).filter(function (l) {
+      return have.indexOf(l) < 0;
+    });
+  }
+  /* place = p.0 · c.1 · r, key = 그 줄의 구문 칸 이름, words = 추천이 읽을 글 */
+  function fxCell(m, place, key, kind, text, words) {
+    var id = place + '.' + key,
+      recs = fxRecs(text, words, kind),
+      names = W.powers(m).map(function (p) {
+        return p.n;
+      });
+    return (
+      '<div class="wild-fx" data-wfx="' +
+      id +
+      '" data-kind="' +
+      kind +
+      '"><b>자동화</b><small>' +
+      FX_CELL[kind][0] +
+      '</small>' +
+      (recs.length
+        ? '<div class="rec"><i>글에서 읽은 추천</i>' +
+          recs
+            .map(function (l) {
+              return (
+                '<button type="button" class="wild-chip" data-wfxadd="' + esc(l) + '" title="누르면 아래 칸에 들어가요">+ ' + esc(l) + '</button>'
+              );
+            })
+            .join('') +
+          '</div>'
+        : '') +
+      '<textarea data-mf="w.' +
+      id +
+      '" rows="' +
+      Math.max(1, String(text || '').split('\n').length) +
+      '" placeholder="비워 두면 글만 보여요. 아래에서 골라 넣어도 돼요">' +
+      esc(text || '') +
+      '</textarea><p class="st">' +
+      fxState(m, kind, String(text || '')) +
+      '</p>' +
+      D4EFxKo.tplSelect('data-wfxtpl aria-label="자주 쓰는 줄 넣기"', FX_CELL[kind][1]) +
+      (building === id ? D4EFxBuild.html('w.' + id, kind, names) : D4EFxBuild.opener('w.' + id, kind, names)) +
+      '</div>'
+    );
+  }
+  /* 칸 끝에 한 줄 붙이고 그 칸을 다시 그린다 */
+  function fxAppend(cell, line, act) {
+    var inp = cell.querySelector('textarea');
+    inp.value = (inp.value.trim() ? inp.value.trim() + '\n' : '') + line;
+    act('');
+  }
+  /* 구문 칸의 누름 · 고름. 처리했으면 true */
+  function fxEvent(ev, act) {
+    var cell = ev.target.closest && ev.target.closest('.wild-fx');
+    if (!cell) return false;
+    if (ev.type === 'click' && ev.target.hasAttribute('data-wfxadd')) fxAppend(cell, ev.target.getAttribute('data-wfxadd'), act);
+    else if (ev.type === 'change' && ev.target.hasAttribute('data-wfxtpl')) {
+      if (ev.target.value) fxAppend(cell, ev.target.value, act);
+    } else if (ev.type === 'click' && ev.target.hasAttribute('data-fxb-open')) {
+      building = cell.getAttribute('data-wfx');
+      act('');
+    } else {
+      var used = D4EFxBuild.onEvent(ev, function () {
+        return cell.querySelector('textarea');
+      });
+      if (used && ev.type === 'click' && ev.target.hasAttribute('data-fxb-add')) act('');
+      return used;
+    }
+    return true;
+  }
+  /* 글을 치는 동안: 틀린 줄 · 뜻만 다시 */
+  function fxTyping(m, inp) {
+    var cell = inp.matches('textarea') && inp.closest('.wild-fx');
+    if (cell) cell.querySelector('.st').innerHTML = fxState(m, cell.getAttribute('data-kind'), inp.value);
+  }
+
+  /* 이 자리에 파워 붙이기: 새로 만들기 · 다른 몬스터에서 가져오기 (찾는 칸은 mon.js borrowAt) */
+  function attachBar(place) {
+    return (
+      '<div class="wild-att"><select data-wnew="' +
+      place +
+      '" aria-label="새 파워 만들어 붙이기"><option value="">+ 새 파워 만들어 붙이기…</option>' +
+      D4EMonPw.presetOpts() +
+      '</select><button type="button" class="mini ghost" data-wborrow="' +
+      place +
+      '">다른 몬스터의 파워 가져와 붙이기</button></div>' +
+      D4EMon.borrowAt(place)
+    );
+  }
+
   /* ---------- 부위 하나 고치기 ---------- */
   /* 성한 동안 · 깨진 뒤 한 칸씩: 수는 맵툴이 셈하고, 글은 사냥 판에 적혀 보인다 */
-  function stateBlock(title, numLabel, numKey, num, textLabel, textKey, text, holder) {
+  function stateBlock(title, numLabel, numKey, num, textLabel, textKey, text, holder, fx) {
     return block(
       title,
       '수는 맵툴이 저절로 셈해요',
-      '<div class="wild-edh">' + field(numLabel, input(numKey, num, '0'), 'n') + field(textLabel, input(textKey, text, holder), 'w') + '</div>'
+      '<div class="wild-edh">' + field(numLabel, input(numKey, num, '0'), 'n') + field(textLabel, input(textKey, text, holder), 'w') + '</div>' + fx
     );
   }
   function partEditor(m) {
@@ -289,11 +408,33 @@
         '고른 파워는 부위가 깨지면 맵툴에서 정말로 약해져요',
         powerChips(W.powers(m), 'link.' + i, function (n) {
           return linked.indexOf(n) >= 0;
-        }) + effectRows(m, p, i)
+        }) +
+          effectRows(m, p, i) +
+          attachBar('p.' + i)
       ) +
       '<div class="wild-two">' +
-      stateBlock('성한 동안', '몬스터가 받는 피해 −', k + 'rd', p.rd, '더 강한 점 (글)', k + 'on', p.on, '폭발 3 · 2칸 밀어냄') +
-      stateBlock('깨진 뒤', '몬스터의 이동력 −', k + 'mv', p.mv, '달라지는 점 (글)', k + 'off', p.off, '폭발 1 · 밀어내지 못함') +
+      stateBlock(
+        '성한 동안',
+        '몬스터가 받는 피해 −',
+        k + 'rd',
+        p.rd,
+        '더 강한 점 (글)',
+        k + 'on',
+        p.on,
+        '폭발 3 · 2칸 밀어냄',
+        fxCell(m, 'p.' + i, 'fon', 'on', p.fon, p.on)
+      ) +
+      stateBlock(
+        '깨진 뒤',
+        '몬스터의 이동력 −',
+        k + 'mv',
+        p.mv,
+        '달라지는 점 (글)',
+        k + 'off',
+        p.off,
+        '폭발 1 · 밀어내지 못함',
+        fxCell(m, 'p.' + i, 'foff', 'off', p.foff, p.off)
+      ) +
       '</div></div>'
     );
   }
@@ -365,7 +506,7 @@
           function (n) {
             return n === c.pw;
           }
-        )
+        ) + attachBar('c.' + i)
       ) +
       block(
         '나오는 태세',
@@ -376,7 +517,9 @@
           }).join('') +
           '</div>'
       ) +
-      '</div></div>'
+      '</div>' +
+      fxCell(m, 'c.' + i, 'fx', 'card', c.fx, c.t) +
+      '</div>'
     );
   }
 
@@ -412,6 +555,8 @@
               return n === r.pw;
             }
           ) +
+          attachBar('r') +
+          fxCell(m, 'r', 'fx', 'rage', r.fx, r.t) +
           '</div>'
         : '') +
       '</div>'
@@ -430,7 +575,10 @@
   /* ---------- 칸 전체 ---------- */
   function clampPick(m) {
     var w = W.dataOf(m);
-    if (pick.m !== m) pick = { m: m, part: 0, card: 0 };
+    if (pick.m !== m) {
+      pick = { m: m, part: 0, card: 0 };
+      building = '';
+    }
     pick.part = Math.max(0, Math.min(pick.part, w.parts.length - 1));
     pick.card = Math.max(0, Math.min(pick.card, w.cards.length - 1));
     return w;
@@ -471,6 +619,7 @@
     var body = box.querySelector('.wild-body');
     if (!body) return;
     body.innerHTML = bodyHtml(m);
+    D4EFxBuild.init(body);
     drawLines(body.querySelector('.wild-stage'));
   }
   function repaint(box, m) {
@@ -532,7 +681,12 @@
       act('part.' + spot(fig, ev).join('.'));
     }
   }
-  function bind(root, act) {
+  function onChange(ev, act, attach) {
+    var place = ev.target.getAttribute('data-wnew');
+    if (place && ev.target.value) attach(place, ev.target.value);
+    else fxEvent(ev, act);
+  }
+  function bind(root, act, attach) {
     root.addEventListener('pointerdown', onDown);
     root.addEventListener('pointermove', onMove);
     root.addEventListener('pointerup', function () {
@@ -542,7 +696,14 @@
       drag = null;
     });
     root.addEventListener('click', function (ev) {
-      onClick(ev, act);
+      if (ev.target.hasAttribute('data-wborrow')) attach(ev.target.getAttribute('data-wborrow'));
+      else if (!fxEvent(ev, act)) onClick(ev, act);
+    });
+    root.addEventListener('input', function (ev) {
+      if (ev.target.closest('.wild-fx .fxb')) fxEvent(ev, act);
+    });
+    root.addEventListener('change', function (ev) {
+      onChange(ev, act, attach);
     });
     root.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' && ev.target.hasAttribute('data-wpick')) onClick(ev, act);
@@ -565,5 +726,5 @@
     if (what === 'card') pick.card = w.cards.length - 1;
   }
 
-  window.D4EWildUi = { section: section, redraw: redraw, repaint: repaint, bind: bind, picked: picked };
+  window.D4EWildUi = { section: section, redraw: redraw, repaint: repaint, typing: fxTyping, bind: bind, picked: picked };
 })();

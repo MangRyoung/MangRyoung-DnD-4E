@@ -332,13 +332,13 @@
       }
       var isUtil = /utility/i.test(sp['Power Type'] || '') ? 1 : 0;
       if (!m) {
-        powers.push({ nonatk: 1, util: isUtil, args: a });
+        powers.push(grantTag(p, r, { nonatk: 1, util: isUtil, args: a }));
         return;
       }
       mtAttack(a, m, P);
       a.Description = txt(p, 'Hit');
       a.Miss = txt(p, 'Miss');
-      powers.push({ nonatk: 0, util: isUtil, args: a });
+      powers.push(grantTag(p, r, { nonatk: 0, util: isUtil, args: a }));
     });
     /* 장비의 속성 · 파워와 홈브류 특성도 버튼으로: 굴림 없이 내용만 찍는 비공격 틀을 쓴다 */
     var clean = function (x) {
@@ -430,14 +430,8 @@
             lv: P.Level
           });
           o.forEach(function (q) {
-            if (q.w === 'p') pmAll.push({ n: clean(it.n), hit: q.hit, dmg: q.dmg, c: q.c, lab: q.lab });
-            else if ((q.w === 'b' || q.w === 'i') && q.k === 'fx') {
-              var tf = JSON.parse(JSON.stringify(q));
-              delete tf.w;
-              delete tf.to;
-              delete tf.k;
-              trAll.push({ tr: q.w === 'b' ? 'bl' : 'init', n: clean(it.n), fx: tf });
-            }
+            if (q.w === 'p') pmAll.push(D4EFx.alwaysRow(q, clean(it.n)));
+            else if (q.w === 'b' || q.w === 'i') trAll.push(D4EFx.triggerRow(q, clean(it.n)));
           });
           o = o.filter(function (q) {
             return q.w !== 'p' && q.w !== 'b' && q.w !== 'i' && !(hits && PAS_HIT[q.w]);
@@ -566,6 +560,12 @@
     extras.forEach(function (x) {
       x.ar = id;
     });
+  }
+  /* 12-29: 아르마에 붙인 룰 DB 파워(js/arma_grant.js)도 그 아르마 몫 — 끼고 뺄 때 같이 켜지고 꺼진다 */
+  function grantTag(p, r, power) {
+    var from = (r.via || {})[p.id];
+    if (from && D4EArma.is(db.byId[from])) armaTag(from, power, []);
+    return power;
   }
   /* 패시브 묶음에서 아르마 몫(속성 · 조건부 보정)을 떼어 아르마마다 모은다 — 맵툴에서 끼고 뺄 때 통째로 켜고 끈다 */
   function armaPasSplit(groups) {

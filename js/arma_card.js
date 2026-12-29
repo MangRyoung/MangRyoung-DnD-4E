@@ -197,6 +197,7 @@
       pickHtml(e) +
       secHtml('늘 켜진 효과', sp['Property']) +
       powersHtml(e) +
+      secHtml('붙은 파워', D4EArmaGrant.namesOf(e).join(' · ')) +
       secHtml('그 밖의 효과', sp['Special']) +
       (o.auto ? autoHtml(e) : '') +
       (e.fl ? '<blockquote class="arc-fl">' + esc(e.fl) + '</blockquote>' : '') +

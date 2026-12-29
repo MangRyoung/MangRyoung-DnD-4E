@@ -302,6 +302,20 @@
     );
   }
 
+  /* 12-29 망령 「파워 첨부도 있어야 되고」: 사냥 칸(부위 · 반응 카드 · 분노)의 「새 파워 만들어 붙이기」 고르는 칸 — 특성은 붙여도 쓸 단추가 없어 뺀다 */
+  function presetOpts() {
+    var groups = {};
+    PRESETS.forEach(function (row) {
+      if (row[1] !== '특성')
+        (groups[row[1]] = groups[row[1]] || []).push('<option value="' + row[0] + '">' + esc(row[2]) + ' — ' + esc(row[3]) + '</option>');
+    });
+    return Object.keys(groups)
+      .map(function (g) {
+        return '<optgroup label="' + esc(g) + '">' + groups[g].join('') + '</optgroup>';
+      })
+      .join('');
+  }
+
   /* 파워 카드 안의 효과 칩 줄. i = 파워 번호, dur = 지금 고른 기간 */
   function chipBar(i, dur) {
     var cur = DURS.indexOf(dur) >= 0 ? dur : DURS[0];
@@ -407,5 +421,14 @@
       .join('');
   }
 
-  window.D4EMonPw = { make: make, presetBar: presetBar, chipBar: chipBar, addHit: addHit, rescale: rescale, search: search, borrowRows: borrowRows };
+  window.D4EMonPw = {
+    make: make,
+    presetBar: presetBar,
+    presetOpts: presetOpts,
+    chipBar: chipBar,
+    addHit: addHit,
+    rescale: rescale,
+    search: search,
+    borrowRows: borrowRows
+  };
 })();

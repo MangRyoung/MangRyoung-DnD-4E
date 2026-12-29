@@ -43,6 +43,104 @@
     [/모든\s*방어/, '모든방어']
   ];
   var TYPES = '화염|냉기|산성|번개|천둥|독|사령|광휘|정신|역장';
+  /* 12-29 망령 「험지 무시, 밀림 줄임, 지속 피해 내성 +5, 이동력 두 배는 글로만 있고 … 이런 패시브도 적용 있어야지 · 기존 파워의 강화나 변형도」
+   * 늘 켜진 능력과 강화를 읽는 표. 표 한 줄 = [무리, 정규식, 줄 만들기(m, 문장)] — 패시브 칸 추천에만 쓴다(passive) */
+  var ACT_KO = { '간략': '간략', '이동': '이동', '자유': '자유', '표준': '일반', '일반': '일반' };
+  function resistLine(m, s, text) {
+    var ty = new RegExp('(' + TYPES + ')').exec(m[0]);
+    return [
+      '저항 ' + m[1],
+      ty && ty[1],
+      /무기\s*공격/.test(s) && '무기공격',
+      /저항(?:과|에|은|이)[^.]*(?:중첩|겹(?:침|쳐|칩)|더해집)/.test(text) && !/중첩(?:되지|하지|\s*안)/.test(text) && '중첩'
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+  var ABILITIES = [
+    [
+      'terr',
+      /([가-힣 ·,]*?)\s*험지(?:를|의\s*(?:영향|불이익)을)?\s*(?:모두\s*)?(?:무시|받지 않)/,
+      function (m) {
+        var t = (m[1].match(/순보|물|진흙|늪|덤불|얼음|눈|모래|수풀|돌무더기/g) || []).join('·');
+        return '험지무시' + (t ? ' ' + t : '');
+      }
+    ],
+    [
+      'push',
+      /(?:밀|당겨지|당기|끌|미끄러|옮겨지|강제\s*이동)[^.]*?(\d+)\s*칸\s*(?:만큼\s*)?(?:줄|덜|적게|감소)/,
+      function (m) {
+        return '밀림감소 ' + m[1];
+      }
+    ],
+    [
+      'bonus',
+      /지속\s*피해[^.]*?내성(?:\s*굴림)?(?:에|은|이)?\s*\+\s*(\d+)/,
+      function (m) {
+        return '내성보너스 +' + m[1] + ' 지속피해';
+      }
+    ],
+    [
+      'bonus',
+      /(?:모든\s*)?내성\s*굴림에\s*\+\s*(\d+)/,
+      function (m, s) {
+        return /굴립|굴린|굴려/.test(s) ? '' : '내성보너스 +' + m[1];
+      }
+    ],
+    ['res', new RegExp('(?:(?:' + TYPES + ')(?:\\s*피해)?(?:에)?\\s*)?저항\\s*(\\d+)(?:\\s*\\([^)]*\\))?'), resistLine],
+    [
+      'regen',
+      /재생\s*(\d+)/,
+      function (m) {
+        return '재생 ' + m[1];
+      }
+    ],
+    [
+      'imm',
+      /(넘어짐|감속|고정|멍함|기절|실명|약화|구속)[^.]*?(?:면역|걸리지 않|되지 않)/,
+      function (m) {
+        return '면역 ' + m[1];
+      }
+    ],
+    [
+      'boost',
+      /(근접|원거리|근거리|범위)?(?:\([^)]*\))?\s*(?:공격|파워)(?:이|가)?\s*(?:명중한|명중하면|맞힌|맞히면)[^.]*?[.]?\s*(?:대상을\s*)?(\d+)(?:\((\d+)\))?\s*칸\s*(?:밀|당기|당깁|끌)/,
+      function (m) {
+        var how = /당|끌/.test(m[0].slice(-2)) ? '당기기 ' : '밀기 ',
+          far = { '근접': '원거리', '원거리': '근접' }[m[1]];
+        return ['상시: 강화 ' + (m[1] || '모든') + ' | 명중: ' + how + m[2]].concat(
+          m[3] && far ? ['상시: 강화 ' + far + ' | 명중: ' + how + m[3]] : []
+        );
+      }
+    ],
+    [
+      'boost',
+      /비약[^.]*?(간략|이동|표준)['’」]?\s*행동[^.]*?(자유|간략)['’」]?\s*행동/,
+      function (m) {
+        return '상시: 강화 분류:비약+' + ACT_KO[m[1]] + ' | 행동 ' + m[2];
+      }
+    ]
+  ];
+  /* 늘 켜진 능력 글 → 「상시: …」 줄들. 쓸 때가 있는 글(까지 · 때 · 동안)은 상시가 아니다 */
+  function abilities(text) {
+    var out = [],
+      done = {};
+    ABILITIES.forEach(function (r) {
+      (r[0] === 'boost' ? [text] : sentences(text)).forEach(function (s) {
+        var m = !done[r[0]] && r[1].exec(s);
+        if (!m || (r[0] !== 'boost' && /까지|동안|(?:할|될|일|을|를|한) 때/.test(s))) return;
+        var l = [].concat(r[2](m, s, text)).filter(Boolean);
+        if (!l.length) return;
+        done[r[0]] = 1;
+        out = out.concat(
+          l.map(function (x) {
+            return /^상시/.test(x) ? x : '상시: ' + x;
+          })
+        );
+      });
+    });
+    return out;
+  }
   /* 문장의 주어 → 효과를 받는 쪽. 「자신과 … 아군」은 자신 + 메모 줄(both) */
   var WHO_BOTH = /자신(?:과|및|,)\s*[^.]*아군|자신을 포함/,
     WHO_TARGET = /(?:^|[\s,])(?:인접한\s*|근처의\s*)?아군(?:\s*(?:하나|한 명|1명))?(?:은|는|이|가|에게|의)|^(?:대상|목표)(?:은|는|이|가|에게)/;
@@ -107,6 +205,13 @@
     /* 내성 굴림(+보너스) */
     [
       'save',
+      /지속\s*피해(?:에 대한|에 대해|라면|면|를 끝내는)[^.]*?내성 굴림(?:에|은)?[^.]*?\+(\d+)|내성 굴림[^.]*?지속\s*피해[^.]*?\+(\d+)/,
+      function (m) {
+        return '내성굴림 지속피해+' + (m[1] || m[2]);
+      }
+    ],
+    [
+      'save',
       /내성 굴림(?:에|을)?\s*\+(\d+)[^.]*?(?:굴|합)|\+(\d+) 보너스를 받아 내성 굴림/,
       function (m, s, who) {
         return '내성굴림 +' + (m[1] || m[2]) + (who === ' 대상' ? who : '');
@@ -120,6 +225,20 @@
       }
     ],
     /* 이동 */
+    [
+      'move',
+      /이동력(?:의)?\s*(두|세|2|3)\s*배(?:만큼|로|까지)?/,
+      function (m) {
+        return '이동 ' + ({ '두': 2, '세': 3 }[m[1]] || m[1]) + '배';
+      }
+    ],
+    [
+      'move',
+      /이동력\s*\+\s*(\d+)\s*(?:칸)?(?:만큼|까지)\s*(?:이동|움직)/,
+      function (m) {
+        return '이동 이동력+' + m[1];
+      }
+    ],
     [
       'move',
       /(\d+)\s*칸(?:까지)?\s*(?:을\s*)?순보|시프트\s*(\d+)\s*칸/,
@@ -156,7 +275,7 @@
         return opt.loose ? '기타 저항 ' + m[1] + who + tail(s) : '';
       }
     ],
-    /* 방어 보정. 「공격 하나에 대하여 AC와 반사에 +4」처럼 그 공격에만 드는 것은 걸어 둘 수 없어 메모 줄로 */
+    /* 방어 보정. 「공격 하나에 대하여 AC와 반사에 +4」처럼 그 공격에만 드는 것은 막기 줄(맵툴이 방금 맞은 공격을 다시 견준다) */
     [
       'def',
       /((?:AC|체질|인내|반사|의지|Ref|Fort|Will|모든\s*방어)(?:(?:와|과|,|·|및|\s)+(?:AC|체질|인내|반사|의지|Ref|Fort|Will|모든\s*방어))*)\s*(?:방어)?(?:에)?\s*\+\s*(\d+)/i,
@@ -168,7 +287,7 @@
           return d[1] + '+' + m[2];
         });
         if (!ks.length) return '';
-        if (/공격 하나에 (?:대하여|대해)|(?:그|해당|이) 공격에/.test(s)) return '메모 이 공격에만 ' + ks.join(' · ');
+        if (/공격 하나에 (?:대하여|대해)|(?:그|해당|이) 공격에/.test(s)) return '막기 ' + ks.join(',');
         return lasting(s, opt) ? '보정 ' + ks.join(',') + who + tail(s) : '';
       }
     ],
@@ -292,11 +411,26 @@
     });
     return out;
   }
+  /* 「내성 굴림을 굴립니다. 지속 피해를 끝내려는 굴림이면 +5」: 두 문장에 걸친 보너스를 내성 굴림 줄에 얹는다 */
+  var SAVE_ONGOING = /지속\s*피해[^.]*굴림이면\s*\+(\d+)/;
+  function saveOngoing(text) {
+    return function (l) {
+      return l === '내성굴림' ? '내성굴림 지속피해+' + SAVE_ONGOING.exec(text)[1] : l;
+    };
+  }
+  /* 글 전체를 봐야 읽히는 것: 조우에 몇 번 쓰는지 · 다음 비약을 아군 모두에게 */
+  function wholeLines(text) {
+    var t = String(text || ''),
+      twice = /조우\s*(?:중|동안|마다|당)?(?:에)?\s*(두|세|2|3)\s*번(?:까지)?/.exec(t),
+      all = /비약[^.]*폭발\s*(\d+)[^.]*모든 아군/.exec(t);
+    return [twice && '횟수 ' + ({ '두': 2, '세': 3 }[twice[1]] || twice[1]), all && '강화 분류:비약 | 아군모두 ' + all[1] + '칸'].filter(Boolean);
+  }
   /* 효과 글 → 구문 줄들(파워 단추 · 발동 단추). 문법에 안 맞는 줄은 버린다 */
   function lines(text, opt) {
     opt = opt || {};
     var M = root.D4EMonFx,
-      out = uniq(tableLines(text, opt).concat(M ? M.suggestKo(String(text || ''), '') : []));
+      out = uniq(tableLines(text, opt).concat(M ? M.suggestKo(String(text || ''), '') : [], wholeLines(text)));
+    if (SAVE_ONGOING.test(text)) out = out.map(saveOngoing(text));
     /* 표가 「밀기 2」 + 메모를 냈는데 몬스터 추천기가 같은 밀기를 다른 칸 수로 또 내면 표 쪽만 */
     return out.filter(function (l, i) {
       var k = l.split(' ')[0];
@@ -315,22 +449,118 @@
   /* 「조우 / …」 · 「일일 / …」처럼 쓸 때가 붙은 문장은 상시 칸 추천에서 뺀다(단추로 쓰는 효과라 상시로 걸면 안 됨) */
   var USE_HEAD = /^\s*(?:조우|일일|무제한|At-Will|Encounter|Daily)\s*\//i;
   /* 늘 켜진 효과 글 → 패시브 칸 줄들: 발동 단추 줄 + 조건 붙은 상시 보정(「반죽은 적에게 피해 +4」). 조건 없는 상시 보정은 수치 칸이 맡는다 */
+  /* 「우선권을 굴릴 때 …」 · 「반죽음이 될 때 …」 는 맵툴이 그때 저절로 걸어 주는 줄로 */
+  function timeOf(s) {
+    if (/우선권을?\s*(?:굴릴|굴렸을) 때/.test(s)) return '우선권';
+    return /(?:반죽음(?:\s*상태)?[이가]\s*(?:될|되었을|된)|반죽었을)\s*때/.test(s) ? '반죽음' : '';
+  }
+  function timedLines(s, when, opt) {
+    return lines(s, opt)
+      .filter(function (l) {
+        return / 자신/.test(l);
+      })
+      .map(function (l) {
+        return when + ': ' + l;
+      });
+  }
   function passive(text, opt) {
     var M = root.D4EMonFx,
+      timed = [],
       t = sentences(text)
         .filter(function (s) {
-          return !USE_HEAD.test(s);
+          var when = timeOf(s);
+          if (when) timed = timed.concat(timedLines(s, when, opt));
+          return !when && !USE_HEAD.test(s);
         })
-        .join(' ');
+        .join(' '),
+      always = abilities(t);
+    /* 강화 · 상시로 읽은 글은 같은 밀기 · 저항 · 내성 굴림을 단추 줄로 또 내지 않는다 */
     return uniq(
-      lines(t, opt).concat(
-        M
-          ? M.suggestTrait({ t: t }).filter(function (l) {
-              return /\+\d+\s+\S/.test(l);
-            })
-          : []
-      )
+      lines(t, opt)
+        .filter(function (l) {
+          return !always.length || !/^(밀기|당기기|넘어뜨리기|메모 괄호|기타 저항|내성굴림)/.test(l);
+        })
+        .concat(
+          always,
+          timed,
+          M
+            ? M.suggestTrait({ t: t }).filter(function (l) {
+                return /\+\d+\s+\S/.test(l);
+              })
+            : []
+        )
     );
+  }
+  /* 12-29 망령 「구문 추천기 단추도 있어야 되고 … 위에 몬스터 기믹도」: 사냥 칸의 글 → 구문 줄들.
+   * place = 'on' 성한 동안 · 'off' 깨진 뒤 · 'card' 반응 카드 · 'rage' 분노. 「꼬리 휩쓸기가 3칸 밀친다」 처럼 부위 글은 이어 둔 파워의 강화로 읽는다 */
+  var HUNT_BOOST = [
+    [
+      /폭발\s*(\d+)/,
+      function (m) {
+        return '거리 근거리 폭발 ' + m[1];
+      }
+    ],
+    [
+      /분사\s*(\d+)/,
+      function (m) {
+        return '거리 근거리 분사 ' + m[1];
+      }
+    ],
+    [
+      /(\d+)\s*칸\s*(?:을\s*)?(?:밀|튕)/,
+      function (m) {
+        return '명중: 밀기 ' + m[1];
+      }
+    ],
+    [
+      /(\d+)\s*칸\s*(?:을\s*)?(?:당기|당긴|끌)/,
+      function (m) {
+        return '명중: 당기기 ' + m[1];
+      }
+    ],
+    [
+      /넘어뜨|넘어진다|넘어짐/,
+      function () {
+        return '명중: 넘어뜨리기';
+      }
+    ],
+    [
+      /지속\s*피해\s*(\d+)/,
+      function (m, s) {
+        var ty = new RegExp(TYPES).exec(s);
+        return '명중: 지속피해 ' + m[1] + (ty ? ' ' + ty[0] : '');
+      }
+    ]
+  ];
+  var HUNT_MODS = [
+    [/명중(?:\s*굴림)?(?:에|이)?\s*([+\-−])\s*(\d+)/, '명중'],
+    [/(?:^|[^는를])\s*피해(?:\s*굴림)?(?:에|가)?\s*([+\-−])\s*(\d+)/, '피해']
+  ];
+  function hunt(text, place) {
+    var t = String(text || ''),
+      part = place === 'on' || place === 'off',
+      not = /지\s*(?:못|않)|없(?:다|음)/.test(t),
+      boost =
+        part && !not
+          ? HUNT_BOOST.map(function (r) {
+              var m = r[0].exec(t);
+              return m && r[1](m, t);
+            }).filter(Boolean)
+          : [],
+      mods = HUNT_MODS.map(function (r) {
+        var m = r[0].exec(t);
+        return m && part && !/받는\s*피해/.test(t) ? r[1] + (m[1] === '+' ? '+' : '-') + m[2] : '';
+      }).filter(Boolean),
+      out = abilities(t).filter(function (l) {
+        return !/^상시: 강화/.test(l);
+      }),
+      speed = /이동력?\s*([+\-−])\s*(\d+)/.exec(t);
+    if (mods.length) out.push('상시: 보정 ' + mods.join(','));
+    if (boost.length) out.push('상시: 강화 | ' + boost.join(' | '));
+    if (part && speed) out.push('상시: 이동력 ' + (speed[1] === '+' ? '+' : '-') + speed[2]);
+    if (/전투\s*우위를\s*(?:내준|내주|허용)/.test(t) && place !== 'on') out.push('상태 전투불리 자신 조우');
+    if (!part) out = out.concat(lines(t));
+    return uniq(out);
   }
   /* 한글로 적은 파워(홈브류): 명중 · 빗나감 · 효과 칸마다 읽어 때를 붙인다 */
   function power(sp, isAtk) {
@@ -371,6 +601,10 @@
         ['내성 굴림 +2', '내성굴림 +2'],
         ['원기 1 쓰고 내성 굴림', '회복 서지 자신\n내성굴림'],
         ['아군에게도 쓸 수 있음 (간략 · 5칸)', '아군사용 간략 5칸'],
+        ['조우에 두 번 쓰는 파워', '횟수 2'],
+        ['이동력 두 배 이동', '이동 2배'],
+        ['맞은 공격 하나에 AC · 반사 +4', '막기 AC+4,반사+4'],
+        ['지속 피해 내성 굴림 +5', '내성굴림 지속피해+5'],
         ['저항 5 (다음 턴 끝)', '기타 저항 5 자신'],
         ['투명화 (다음 턴 끝)', '기타 투명화 자신 내다음턴끝'],
         ['메모만 남기기', '메모 효과 설명']
@@ -431,6 +665,40 @@
       ]
     ]
   ];
+  /* 12-29: 늘 켜진 능력(5) · 기존 파워에 얹기(6) — 아르마 · 시트 패시브 · 몬스터의 사냥 칸이 같이 쓴다 */
+  TPL.push(
+    [
+      '늘 켜진 능력',
+      [
+        ['험지 무시 (모두)', '상시: 험지무시'],
+        ['험지 무시 (물 · 진흙 · 늪)', '상시: 험지무시 물·진흙·늪'],
+        ['밀림 · 당김 2칸 줄임', '상시: 밀림감소 2'],
+        ['지속 피해 내성 굴림 +5', '상시: 내성보너스 +5 지속피해'],
+        ['모든 내성 굴림 +2', '상시: 내성보너스 +2'],
+        ['저항 2 (무기 공격)', '상시: 저항 2 무기공격'],
+        ['화염 저항 5', '상시: 저항 5 화염'],
+        ['취약 5 냉기', '상시: 취약 5 냉기'],
+        ['재생 5', '상시: 재생 5'],
+        ['AC +2', '상시: 보정 AC+2'],
+        ['이동력 +1', '상시: 이동력 +1'],
+        ['넘어짐 면역', '상시: 면역 넘어짐']
+      ]
+    ],
+    [
+      '기존 파워에 얹기 (강화 · 변형)',
+      [
+        ['근접 공격이 명중하면 2칸 밀기', '상시: 강화 근접 | 명중: 밀기 2'],
+        ['근접 공격 거리 2로', '상시: 강화 근접 | 거리 근접 2'],
+        ['상시 파워 피해 +3', '상시: 강화 상시 | 피해+3'],
+        ['상시 파워 피해 주사위 +1', '상시: 강화 상시 | 주사위+1'],
+        ['조우 파워를 한 번 더', '상시: 강화 조우 | 횟수+1'],
+        ['모든 공격을 화염 피해로', '상시: 강화 모든 | 속성 화염'],
+        ['간략 비약을 자유 행동으로', '상시: 강화 분류:비약+간략 | 행동 자유'],
+        ['다음 비약은 2칸 안 아군 모두에게도', '강화 분류:비약 | 아군모두 2칸'],
+        ['다음 근접 공격 피해 +5 (한 번)', '강화 근접 | 피해+5']
+      ]
+    ]
+  );
   /* 「+ 자주 쓰는 줄 넣기」 고르는 칸. attr = 그 칸에 다는 속성 글(data-… ="…"), groups = 보일 묶음 번호(없으면 전부) */
   function tplSelect(attr, groups) {
     var esc = root.D4EUtil.esc;
@@ -462,6 +730,7 @@
     lines: lines,
     allyLine: allyLine,
     passive: passive,
+    hunt: hunt,
     power: power,
     hasKo: hasKo,
     dur: durOf,

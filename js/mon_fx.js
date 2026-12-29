@@ -229,10 +229,14 @@
   function modOf(v) {
     return Math.floor(((+v || 10) - 10) / 2);
   }
+  /* 구문의 식(능력 · 레벨)에 넣는 값 */
+  function ctxOf(m) {
+    return { str: modOf(m.str), con: modOf(m.con), dex: modOf(m.dex), int: modOf(m.int), wis: modOf(m.wis), cha: modOf(m.cha), lv: +m.lv || 1 };
+  }
   function compileAll(m) {
     var out = { pw: [], pm: [], tr: [] };
     if (!F()) return out;
-    var ctx = { str: modOf(m.str), con: modOf(m.con), dex: modOf(m.dex), int: modOf(m.int), wis: modOf(m.wis), cha: modOf(m.cha), lv: +m.lv || 1 };
+    var ctx = ctxOf(m);
     (m.pw || []).forEach(function (p) {
       var atk = isAtk(p),
         tx = textOf(m, p),
@@ -241,22 +245,15 @@
         auto = [];
       var keep = ops.filter(function (q) {
         if (q.w === 'p') {
-          if (q.k === 'pm') {
-            out.pm.push({ n: nm, hit: q.hit, dmg: q.dmg, c: q.c, lab: q.lab });
-            auto.push(q.lab);
-          }
+          out.pm.push(F().alwaysRow(q, nm));
+          auto.push(q.lab);
           return false;
         }
-        if ((q.w === 'b' || q.w === 'i') && q.k === 'fx') {
-          var tf = JSON.parse(JSON.stringify(q));
-          delete tf.w;
-          delete tf.to;
-          delete tf.k;
-          out.tr.push({ tr: q.w === 'b' ? 'bl' : 'init', n: nm, fx: tf });
-          auto.push((q.w === 'b' ? '반죽음이 되면 ' : '우선권 때 ') + (q.lab || '효과'));
-          return false;
-        }
-        return q.w !== 'b' && q.w !== 'i';
+        if (q.w !== 'b' && q.w !== 'i') return true;
+        var tr = F().triggerRow(q, nm);
+        out.tr.push(tr);
+        auto.push((q.w === 'b' ? '반죽음이 되면 ' : '우선권 때 ') + (tr.fx.lab || '효과'));
+        return false;
       });
       out.pw.push({ atk: atk, fx: keep, auto: auto });
     });
@@ -318,6 +315,7 @@
     suggestTrait: suggestTrait,
     textOf: textOf,
     compileAll: compileAll,
+    ctxOf: ctxOf,
     rowHtml: rowHtml,
     readInput: readInput,
     blockLine: blockLine

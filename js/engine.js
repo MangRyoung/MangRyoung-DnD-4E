@@ -163,6 +163,7 @@
       prevIds: prevIds,
       prevNames: prevNames,
       owned: {},
+      via: {},
       order: [],
       adds: [],
       alias: {},
@@ -180,6 +181,7 @@
     function apply(el, via) {
       if (!el || st.owned[el.id]) return;
       st.owned[el.id] = el;
+      st.via[el.id] = via || '';
       st.order.push({ id: el.id, via: via || null });
       var rules = el.r || [],
         selN = 0,
@@ -452,6 +454,7 @@
       stats: stats,
       breakdown: breakdown,
       owned: st.owned,
+      via: st.via,
       order: st.order,
       selects: st.selects,
       text: st.text,

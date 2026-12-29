@@ -56,7 +56,7 @@
   }
   /* 파워 단추가 되는 것 — 세션 중에 눌러 쓰는 아르마 */
   function hasPower(e) {
-    return !!String((e.sp || {})['Power'] || '').trim();
+    return !!String((e.sp || {})['Power'] || '').trim() || !!D4EArmaGrant.idsOf(e).length;
   }
   /* 명중 굴림이 붙은 파워가 있는 것(12-23) */
   function hasAttack(e) {
@@ -197,10 +197,14 @@
     return a.join(' · ');
   }
 
+  function grantKo(e) {
+    var n = D4EArmaGrant.namesOf(e);
+    return n.length ? '붙은 파워: ' + n.join(', ') : '';
+  }
   /* 12-21: 목록의 둘째 줄 — 수치 · 늘 켜진 효과 · 파워 · 그 밖을 한 줄로(데이터 탭 아르마 DB) */
   function brief(e) {
     var sp = e.sp || {};
-    return [statsKo(e), sp['Property'], powerKo(sp['Power']), sp['Special']].filter(Boolean).join(' · ').replace(/\s+/g, ' ');
+    return [statsKo(e), sp['Property'], powerKo(sp['Power']), grantKo(e), sp['Special']].filter(Boolean).join(' · ').replace(/\s+/g, ' ');
   }
 
   /* ---------- 파워 글 ↔ 칸 ---------- */
@@ -575,7 +579,7 @@
       field(
         '자동화 구문 — 패시브',
         area('arFxPas', a.pas, '예) 상시: 보정 피해+4 대상혈흔 · 발동 단추: 임시HP 레벨 자신') +
-          tplPicker('arFxPas', [0, 1, 2, 3]) +
+          tplPicker('arFxPas', [5, 6, 2, 0, 1, 3]) +
           fxBuildHtml('arFxPas', 'pas'),
         '「상시:」 는 조건이 맞을 때 굴림에 더해지고, 그냥 적으면 패시브 탭에 발동 단추가 생겨요'
       ) +
@@ -740,6 +744,7 @@
         '',
         field('늘 켜진 효과', area('arProp', sp['Property'], '예: 저항 2(무기 공격)'), '패시브 칸에 나와요') +
           field('파워', rowsBox('arPws', powerRows(sp['Power']).map(powerRow).join(''), 'pw', '+ 파워'), '파워 카드 · 맵툴 단추가 돼요') +
+          D4EArmaGrant.group(el) +
           field('그 밖의 효과', area('arSpec', sp['Special']))
       ) +
       autoFields(el) +
@@ -854,6 +859,7 @@
       return x[0] !== 'statadd';
     });
     out.r = rowsOf(box, 'stat').map(statOf).concat(out.r);
+    D4EArmaGrant.read(box, out);
     out.pick = rowsOf(box, 'pick')
       .map(pickOf)
       .filter(function (o) {
@@ -981,7 +987,10 @@
     doc.addEventListener('keydown', box._key);
   }
   function onClick(ev, box, el, opts) {
-    var t = ev.target;
+    var t = ev.target,
+      grant = D4EArmaGrant.onEvent(ev, box);
+    if (grant === 'changed') preview(box, el);
+    if (grant) return;
     if (fxBuild(ev, box)) preview(box, el);
     else if (t === box || t.hasAttribute('data-ar-x')) closeAsk(box, el, opts);
     else if (t.hasAttribute('data-ar-del')) t.parentNode.remove();
@@ -1013,6 +1022,7 @@
       onClick(ev, box, el, opts);
     };
     box.oninput = function (ev) {
+      if (D4EArmaGrant.onEvent(ev, box)) return;
       fxBuild(ev, box);
       preview(box, el);
     };

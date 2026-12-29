@@ -2,6 +2,7 @@
  * 대형 몬스터의 부위 · 반응 카드 · 분노 눈금. 몬스터 문서의 m.wild 에 두고, 토큰으로 내보낼 때 속성 wild4e 와 「사냥 시작」 단추로 나간다.
  * wild4e 의 꼴은 맵툴 라이브러리 Lib:Wild(프로젝트 파일 4판맵툴/LibWild_… 의 wild_init · wild_save · wild_pw)와 짝이다. 바꾸면 그쪽도 같이 본다.
  * 여기는 자료(표 · 고치기 · 내보내기)만, 화면은 js/wild_ui.js, 아이콘은 js/wild_icon.js.
+ *   12-29 망령 「이런 패시브도 적용 있어야지 … 위에 몬스터 기믹도 말한거야」: 부위의 fon(성한 동안) · foff(깨진 뒤), 카드와 분노의 fx 가 자동화 구문(js/fx4e.js) 글
  *   act(m, what)         화면 단추가 하는 일 하나(아래 ACTS 의 열쇠와 점으로 나눈 인자)
  *   read(m, key, v)      글 칸 하나를 m.wild 에 적는다(mon.js readForm 이 부른다)
  *   rename(m, was, now)  파워 이름이 바뀌면 이어 둔 것도 따라 바꾼다
@@ -166,6 +167,64 @@
         return partFrom(m, f.row, f.links);
       });
   }
+  /* 자리 열쇠(p.0 부위 · c.1 카드 · r 분노) → 그 줄 */
+  function rowAt(w, place) {
+    var path = place.split('.');
+    return path[0] === 'r' ? w.rage : (path[0] === 'p' ? w.parts : w.cards)[+path[1]];
+  }
+  /* 방금 넣은 파워(맨 뒤)를 그 자리에 잇는다 */
+  function linkLast(m, place) {
+    var w = (m.wild = dataOf(m)),
+      row = rowAt(w, place),
+      i = (m.pw || []).length - 1;
+    if (!row) return;
+    if (place.charAt(0) === 'p') toggleLink(m, row, i);
+    else {
+      row.pw = '';
+      linkOne(m, row, i);
+    }
+  }
+  /* 그 자리에 이어 둔 파워 이름들 */
+  function linksOf(m, place) {
+    var row = rowAt(dataOf(m), place);
+    return (
+      place.charAt(0) === 'p'
+        ? (row.pw || []).map(function (l) {
+            return l.n;
+          })
+        : [row.pw]
+    ).filter(function (n) {
+      return linkName(m, n);
+    });
+  }
+  /* 자동화 구문 글 → { on: 늘 켜진 줄(맵툴 pm4e 와 같은 꼴), run: 그 순간 한 번 도는 줄 }. 「이어 둔 파워」 강화는 여기서 이름으로 바꿔 둔다 */
+  function compileFx(m, text, name, links) {
+    var F = window.D4EFx,
+      out = { on: [], run: [] };
+    if (!F || !String(text || '').trim()) return out;
+    F.compile(F.parse(text, false).ops, D4EMonFx.ctxOf(m)).forEach(function (q) {
+      if (q.s && q.s.me) q.s = { ns: links };
+      if (q.w === 'p') out.on.push(F.alwaysRow(q, name));
+      else out.run.push(q);
+    });
+    return out;
+  }
+  /* 「성한 동안」 칸은 늘 켜진 줄만 뜻이 있다 — 상시: 를 빼먹은 보정 · 강화 줄에 붙여 준다 */
+  function alwaysText(text) {
+    return String(text || '').replace(/^\s*(?=(?:보정|강화)(?:\s|\|))/gm, '상시: ');
+  }
+  /* 구문 글의 뜻을 사람이 읽는 말로 */
+  function fxText(m, text) {
+    var got = compileFx(m, text, '', []);
+    return joinDot(
+      got.on.concat(got.run).map(function (q) {
+        return (
+          (q.ps === 'pe' ? (q.sl ? '「' + q.sl + '」 ' : '이어 둔 파워 ') : '') +
+          (q.lab || q.t || (q.k === 'thp' ? '임시 HP ' + q.v : q.k === 'heal' ? '회복 ' + q.v : q.k === 'sv' ? '내성 굴림' : ''))
+        );
+      })
+    );
+  }
   function shortText(t) {
     var one = String(t || '')
       .replace(/\s+/g, ' ')
@@ -328,7 +387,8 @@
         .map(function (p, i) {
           var name = String(p.n || '').trim();
           if (!name) return null;
-          var z = p.z || 'f';
+          var z = p.z || 'f',
+            broken = compileFx(m, p.foff, name + ' 파괴', linksOf(m, 'p.' + i));
           return {
             k: 'p' + i,
             n: name,
@@ -344,13 +404,17 @@
             mv: Math.max(0, parseInt(p.mv, 10) || 0),
             pw: (p.pw || []).filter(function (l) {
               return has(m, String(l.n).trim());
-            })
+            }),
+            ps: compileFx(m, alwaysText(p.fon), name, linksOf(m, 'p.' + i)).on,
+            bps: broken.on,
+            bfx: broken.run
           };
         })
         .filter(Boolean),
       cards = w.cards
-        .map(function (c) {
-          var name = String(c.n || '').trim();
+        .map(function (c, i) {
+          var name = String(c.n || '').trim(),
+            fx = compileFx(m, c.fx, name, linksOf(m, 'c.' + i));
           return name
             ? {
                 n: name,
@@ -358,17 +422,26 @@
                 w: c.tr ? '' : String(c.w || '').trim(),
                 t: String(c.t || '').trim(),
                 st: parseInt(c.st, 10) || 0,
-                pw: linkName(m, c.pw)
+                pw: linkName(m, c.pw),
+                fx: fx.run
               }
             : null;
         })
         .filter(Boolean);
     if (!parts.length && !cards.length) return null;
+    var boom = compileFx(m, w.rage.fx, '격노', linksOf(m, 'r'));
     return {
       v: 1,
       parts: parts,
       cards: cards,
-      rage: { max: parseInt(w.rage.max, 10) || 0, n: String(w.rage.n || '').trim(), t: String(w.rage.t || '').trim(), pw: linkName(m, w.rage.pw) },
+      rage: {
+        max: parseInt(w.rage.max, 10) || 0,
+        n: String(w.rage.n || '').trim(),
+        t: String(w.rage.t || '').trim(),
+        pw: linkName(m, w.rage.pw),
+        fx: boom.run,
+        ps: boom.on
+      },
       mats: String(w.mats || '')
         .split(',')
         .map(function (x) {
@@ -400,19 +473,27 @@
   function blockHtml(m) {
     var d = pack(m);
     if (!d) return '';
+    var w = dataOf(m);
     var parts = d.parts.map(function (p) {
-      var on = joinDot([guardText(p), p.on]),
-        off = joinDot([p.pw.map(linkText).join(', '), slowText(p), p.off]);
+      var raw = w.parts[+p.k.slice(1)],
+        on = joinDot([guardText(p), p.on || fxText(m, alwaysText(raw.fon))]),
+        off = joinDot([p.pw.map(linkText).join(', '), slowText(p), p.off || fxText(m, raw.foff)]);
       var more = joinDot([p.cut && '바로 깨기: ' + p.cut, on && '성한 동안: ' + on, off && '깨진 뒤: ' + off, p.mat && '재료: ' + p.mat]);
       return blockLine('부위 · ' + p.n, labelOf(ZONES, p.z) + ' · 내구 ' + p.max + (more ? ' — ' + more : ''));
     });
+    var fxOfCard = function (c) {
+      var raw = w.cards.filter(function (x) {
+        return String(x.n || '').trim() === c.n && (x.tr || '') === c.tr;
+      })[0];
+      return raw ? fxText(m, raw.fx) : '';
+    };
     var cards = d.cards.map(function (c) {
       return blockLine(
         '반응 · ' + c.n,
-        (c.w || (c.tr && labelOf(TRIGGERS, c.tr)) || '조건 없음') + ' → ' + c.t + (c.st ? ' (' + c.st + '태세)' : '')
+        (c.w || (c.tr && labelOf(TRIGGERS, c.tr)) || '조건 없음') + ' → ' + (c.t || fxOfCard(c)) + (c.st ? ' (' + c.st + '태세)' : '')
       );
     });
-    var rage = d.rage.max ? blockLine('분노 ' + d.rage.max + '칸', joinDot([d.rage.n, d.rage.t])) : '';
+    var rage = d.rage.max ? blockLine('분노 ' + d.rage.max + '칸', joinDot([d.rage.n, d.rage.t || fxText(m, w.rage.fx)])) : '';
     return parts.join('') + cards.join('') + rage;
   }
 
@@ -420,6 +501,10 @@
     act: act,
     read: read,
     rename: rename,
+    linkLast: linkLast,
+    linksOf: linksOf,
+    fxText: fxText,
+    alwaysText: alwaysText,
     pack: pack,
     macro: macro,
     blockHtml: blockHtml,

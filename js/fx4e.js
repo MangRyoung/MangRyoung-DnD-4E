@@ -9,6 +9,13 @@
  *          피해전환 (원기 1 소모 · 반죽음이 될 만큼 피해를 받고, 그 피해 + 서지값만큼 임시 HP)
  *          아군사용 간략 5칸 (이 파워를 아군에게도 쓸 수 있다 — 누르면 나 · 아군을 묻고, 아군이면 이 행동 · 거리로)
  *          밀기 N | 당기기 N | 미끄러뜨리기 N | 순간이동 N | 시프트 N | 넘어뜨리기 | 메모 글
+ *          이동 2배 | 이동 이동력+2 (맵툴이 그 토큰의 이동력 · 감속 · 고정을 보고 몇 칸인지 셈한다)
+ *          막기 AC+4,반사+4 (방금 나를 맞힌 공격 하나를 다시 견줘, 빗나감이 되면 피해 · 효과를 되돌린다)
+ *          횟수 2 (조우 · 일일 파워를 몇 번 쓰면 다 쓴 것으로 치는지)
+ *   늘 켜진 능력(상시: 는 안 적어도 된다) : 험지무시 [물·늪] | 밀림감소 2 | 내성보너스 +5 [지속피해 | 감속,고정] | 저항 2 [화염] [무기공격] [중첩] | 취약 5 [화염] | 재생 5 | 이동력 +2 | 면역 넘어짐,감속
+ *   강화 고를것 | 바꿀 것 | 바꿀 것 …  — 이미 있는 파워를 세게 하거나 바꾼다. 상시: 를 붙이면 늘, 안 붙이면 다음에 쓰는 그런 파워 하나만
+ *     고를 것 : 모든 | 근접 원거리 근거리 범위 상시 조우 일일 간략 … (+ 로 묶음) | 분류:비약 | 파워 이름
+ *     바꿀 것 : 명중+1,피해+3 | 주사위+1 | 행동 자유 | 거리 근접 2 | 횟수+1 | 속성 화염 | 아군모두 2칸 | 덧붙일 구문 한 줄(명중: 밀기 2)
  *   대상 : 대상(기본) | 자신
  *   지속 : 내성 | 내다음턴끝 | 내다음턴시작 | 대상다음턴끝 | 대상다음턴시작 | 내턴끝 | 조우
  *   식   : 숫자 · 주사위 · 능력 이름(근력 건강 민첩 지능 지혜 매력) · 레벨 · 반레벨 을 + - 로 이은 것
@@ -262,7 +269,7 @@
   function stKey(n) {
     return ST_KEY[n];
   }
-  /* 내성굴림 [+N] [상태,상태] */
+  /* 내성굴림 [+N] [상태,상태 | 지속피해] [지속피해+5] — 지속피해+5 는 지속 피해를 끝내려는 굴림에만 더하는 보너스 */
   function saveOp(op, tk, to) {
     op.k = 'sv';
     op.b = 0;
@@ -272,6 +279,12 @@
         op.b = parseInt(x, 10);
         return true;
       }
+      var og = /^지속피해([+\-]\d+)?$/.exec(x);
+      if (og) {
+        if (og[1]) op.bo = parseInt(og[1], 10);
+        else op.og = 1;
+        return true;
+      }
       op.s = x.split(',').map(function (n) {
         return ST_ALIAS[n] || n;
       });
@@ -279,6 +292,339 @@
     });
     return ok ? op : null;
   }
+  /* ---------- 12-29 망령 「험지 무시, 밀림 줄임, 지속 피해 내성 +5, 이동력 두 배는 글로만 있고 … 이런 패시브도 적용 있어야지」 ---------- */
+  function nums(t) {
+    return isExpr(t) && !/d/i.test(t) ? t : '';
+  }
+  function typeKo(t) {
+    return Object.keys(EN_TY).some(function (k) {
+      return EN_TY[k] === t;
+    });
+  }
+  function stateNames(t) {
+    return String(t)
+      .split(/[,，]/)
+      .filter(Boolean)
+      .map(function (n) {
+        return ST_ALIAS[n] || n;
+      });
+  }
+  /* 「저항 2 화염 무기공격 중첩」 → { v, ty, wp, stk } */
+  function readResist(tk) {
+    var out = { v: nums(tk.shift() || ''), ty: '', wp: 0, stk: 0 },
+      ok = tk.every(function (x) {
+        if (x === '무기공격') return (out.wp = 1);
+        if (x === '중첩') return (out.stk = 1);
+        out.ty = x;
+        return x.split(/[,，]/).every(typeKo);
+      });
+    return out.v && ok ? out : null;
+  }
+  function resistLabel(word) {
+    return function (o) {
+      return (o.ty ? o.ty.replace(/,/g, ' · ') + ' ' : '') + word + ' ' + o.v + (o.wp ? '(무기 공격)' : '') + (o.stk ? '(중첩)' : '');
+    };
+  }
+  /* 「내성보너스 +5 지속피해」 → { v, og } · 「내성보너스 +2 감속,고정」 → { v, st } */
+  function readSaveBonus(tk) {
+    var out = { v: tk[0] && /^[+\-]\d+$/.test(tk[0]) ? tk[0] : '' };
+    if (tk[1] === '지속피해') out.og = 1;
+    else if (tk[1]) out.st = stateNames(tk[1]);
+    return out.v && tk.length < 3 && (out.st || []).every(stKey) ? out : null;
+  }
+  function readNumber(tk) {
+    var v = nums(tk.join('').replace(/칸$/, ''));
+    return v ? { v: v } : null;
+  }
+  /* 늘 켜진 능력의 표: 구문 머리말 → 맵툴 열쇠(Lib:4E ps_* 와 짝) · 인자 읽기 · 보이는 글 · 틀렸을 때의 안내 */
+  var PASSIVE = {
+    '험지무시': {
+      ps: 'terr',
+      read: function (tk) {
+        return { t: tk.join(' ') };
+      },
+      lab: function (o) {
+        return '험지 무시' + (o.t ? '(' + o.t + ')' : '');
+      }
+    },
+    '밀림감소': {
+      ps: 'push',
+      read: readNumber,
+      lab: function (o) {
+        return '밀림 · 당김 · 미끄러짐 −' + o.v + '칸';
+      },
+      bad: '밀림감소 뒤에는 줄일 칸 수가 와요 (밀림감소 2)'
+    },
+    '내성보너스': {
+      ps: 'save',
+      read: readSaveBonus,
+      lab: function (o) {
+        return (o.og ? '지속 피해 ' : o.st ? o.st.join(' · ') + ' ' : '') + '내성 굴림 ' + o.v;
+      },
+      bad: '내성보너스 뒤에는 +5 같은 수, 그다음 지속피해나 상태 이름이 와요'
+    },
+    '저항': { ps: 'res', read: readResist, lab: resistLabel('저항'), bad: '저항 뒤에는 수, 그다음 속성 · 무기공격 · 중첩이 와요 (저항 5 화염)' },
+    '취약': { ps: 'vul', read: readResist, lab: resistLabel('취약'), bad: '취약 뒤에는 수, 그다음 속성이 와요 (취약 5 냉기)' },
+    '재생': {
+      ps: 'regen',
+      read: readNumber,
+      lab: function (o) {
+        return '재생 ' + o.v;
+      },
+      bad: '재생 뒤에는 회복할 양이 와요 (재생 5)'
+    },
+    '이동력': {
+      ps: 'mov',
+      read: function (tk) {
+        return /^[+\-]\d+$/.test(tk.join('')) ? { v: tk.join('') } : null;
+      },
+      lab: function (o) {
+        return '이동력 ' + o.v;
+      },
+      bad: '이동력 뒤에는 +2 같은 수가 와요'
+    },
+    '면역': {
+      ps: 'imm',
+      read: function (tk) {
+        var st = stateNames(tk.join(''));
+        return st.length && st.every(stKey) ? { st: st } : null;
+      },
+      lab: function (o) {
+        return o.st.join(' · ') + ' 면역';
+      },
+      bad: '면역 뒤에는 상태 이름이 와요 (면역 넘어짐,감속)'
+    }
+  };
+  function passiveOp(head, tk, err) {
+    var row = PASSIVE[head],
+      got = row.read(tk.slice());
+    if (!got) return err(row.bad);
+    return Object.assign({ w: 'p', k: 'ps', to: 's', head: head, raw: (head + ' ' + tk.join(' ')).trim() }, got);
+  }
+  function passiveOut(o, ctx) {
+    var row = PASSIVE[o.head],
+      out = { w: 'p', k: 'ps', ps: row.ps, lab: row.lab(o.v && !/^[+\-]/.test(o.v) ? Object.assign({}, o, { v: calc(o.v, ctx) }) : o) };
+    if (o.v) out.v = parseInt(calc(o.v, ctx), 10) || 0;
+    if (o.ty) out.ty = o.ty;
+    if (o.wp) out.wp = 1;
+    if (o.stk) out.stk = 1;
+    if (o.og) out.og = 1;
+    if (o.t) out.t = o.t;
+    if (o.st) out.o = o.st.map(stKey);
+    return out;
+  }
+
+  /* ---------- 12-29 망령 「기존 파워의 강화나 변형도 있어야지」: 강화 고를것 | 바꿀 것 … ---------- */
+  /* 고를 것: 낱말 → 맵툴 파워 줄(pw4e)에서 견줄 칸과 값(Lib:4E pw_mod 와 짝) */
+  var SELECT = {
+    '근접': { kd: 'm' },
+    '원거리': { kd: 'r' },
+    '근거리': { kd: 'c' },
+    '범위': { kd: 'a' },
+    '상시': { u: 0 },
+    '조우': { u: 1 },
+    '일일': { u: 2 },
+    '일반': { act: '일반' },
+    '이동': { act: '이동' },
+    '간략': { act: '간략' },
+    '공격': { atk: 1 }
+  };
+  function readSelect(t) {
+    if (!t || /^모든(\s*(공격|파워))?$/.test(t)) return t && /파워/.test(t) ? {} : t ? { atk: 1 } : { me: 1 };
+    var parts = t.split('+').map(function (x) {
+        return x.trim();
+      }),
+      known = parts.every(function (x) {
+        return SELECT[x] || /^분류[:：]./.test(x);
+      });
+    if (!known) return { n: t };
+    return parts.reduce(function (sel, x) {
+      return Object.assign(sel, SELECT[x] || { c: x.replace(/^분류[:：]\s*/, '') });
+    }, {});
+  }
+  /* 바꿀 것의 표: [정규식, 맵툴 열쇠, 값 읽기(m)] */
+  var CHANGE = [
+    [
+      /^주사위\s*([+\-]\d+)$/,
+      'dice',
+      function (m) {
+        return parseInt(m[1], 10);
+      }
+    ],
+    [
+      /^횟수\s*\+\s*(\d+)$/,
+      'use',
+      function (m) {
+        return +m[1];
+      }
+    ],
+    [
+      /^행동\s+(일반|이동|간략|자유|즉각 반응|즉각 개입|기회)(?:\s*행동)?$/,
+      'act',
+      function (m) {
+        return m[1];
+      }
+    ],
+    [
+      /^거리\s+(.+)$/,
+      'rng',
+      function (m) {
+        return m[1];
+      }
+    ],
+    [
+      /^아군모두\s*(\d+)\s*칸?$/,
+      'all',
+      function (m) {
+        return +m[1];
+      }
+    ],
+    [
+      /^속성\s+(\S+)$/,
+      'ty',
+      function (m) {
+        return typeKo(m[1]) ? m[1] : null;
+      }
+    ]
+  ];
+  function readChange(t, op) {
+    var pm = parseMods(t.replace(/\s+/g, ''));
+    if (
+      !pm.bad &&
+      pm.list.length &&
+      pm.list.every(function (x) {
+        return x[0] === '명중' || x[0] === '피해';
+      })
+    ) {
+      pm.list.forEach(function (x) {
+        op.ch[MODK[x[0]]] = x[1];
+      });
+      return '';
+    }
+    var row = CHANGE.filter(function (r) {
+      return r[0].test(t);
+    })[0];
+    if (row) {
+      var v = row[2](row[0].exec(t));
+      if (v == null) return '모르는 속성: ' + t;
+      op.ch[row[1]] = v;
+      return '';
+    }
+    var line = parseLine(t, true);
+    if (!line || line.err) return (line && line.err) || '빈 칸';
+    if (line.w === 'p') return '강화 안에는 늘 켜진 능력을 못 넣어요: ' + t;
+    op.add.push(line);
+    return '';
+  }
+  function boostOp(text, w, err) {
+    var parts = text.split('|').map(function (x) {
+        return x.trim();
+      }),
+      op = {
+        w: w === 'p' ? 'p' : 'e',
+        k: 'pe',
+        to: 's',
+        sel: readSelect(parts[0]),
+        selT: parts[0],
+        ch: {},
+        add: [],
+        raw: '강화 ' + parts.join(' | ').trim()
+      };
+    if (parts.length < 2) return err('강화 뒤에 고를 파워 | 바꿀 것 을 적어요 (강화 근접 | 명중: 밀기 2)');
+    for (var i = 1; i < parts.length; i++) {
+      var bad = readChange(parts[i], op);
+      if (bad) return err('강화 — ' + bad);
+    }
+    return op;
+  }
+  var CHANGE_KO = {
+    hit: function (v) {
+      return '명중 ' + sign(v);
+    },
+    dmg: function (v) {
+      return '피해 ' + sign(v);
+    },
+    dice: function (v) {
+      return '피해 주사위 ' + sign(v);
+    },
+    act: function (v) {
+      return v + ' 행동으로';
+    },
+    rng: function (v) {
+      return '거리 ' + v;
+    },
+    use: function (v) {
+      return '횟수 +' + v;
+    },
+    ty: function (v) {
+      return v + ' 피해';
+    },
+    all: function (v) {
+      return '나와 ' + v + '칸 안 아군 모두에게';
+    }
+  };
+  function sign(n) {
+    return (n < 0 ? '' : '+') + n;
+  }
+  function boostLabel(o) {
+    var ch = Object.keys(CHANGE_KO)
+      .filter(function (k) {
+        return o.ch[k] != null;
+      })
+      .map(function (k) {
+        return CHANGE_KO[k](o.ch[k]);
+      });
+    return ch
+      .concat(
+        o.add.map(function (x) {
+          return strOp(x, true);
+        })
+      )
+      .join(' · ');
+  }
+  /* 맵툴 줄의 hit · dmg 는 늘 붙는 보정(pm_mods)이 읽으므로 강화의 명중 · 피해는 다른 열쇠로 */
+  var BOOST_KEY = { hit: 'ph', dmg: 'pd' };
+  function boostOut(o, ctx) {
+    var out = { w: o.w, to: 's', k: o.w === 'p' ? 'ps' : 'pe', ps: 'pe', s: o.sel, lab: boostLabel(o) };
+    Object.keys(o.ch).forEach(function (k) {
+      out[BOOST_KEY[k] || k] = o.ch[k];
+    });
+    if (o.selT) out.sl = o.selT;
+    if (o.add.length) out.fx = compile(o.add, ctx);
+    return out;
+  }
+
+  /* 막기 AC+4,반사+4 */
+  function blockOp(op, tk) {
+    var pm = parseMods(tk.join('')),
+      ok =
+        !pm.bad &&
+        pm.list.length &&
+        pm.list.every(function (x) {
+          return /^(AC|인내|반사|의지|모든방어)$/.test(x[0]);
+        });
+    return ok ? Object.assign(op, { k: 'block', to: 's', m: pm.list }) : null;
+  }
+  /* 이동 2배 · 이동 이동력+2 */
+  function walkOp(op, tk, to) {
+    var m = /^(?:(\d+)배|이동력([+\-]\d+)?)$/.exec(tk.join(''));
+    return m ? Object.assign(op, { k: 'walk', to: to || 's', x: +(m[1] || 1), p: parseInt(m[2], 10) || 0 }) : null;
+  }
+  function walkText(o) {
+    return '이동력' + (o.x > 1 ? '의 ' + o.x + '배' : '') + (o.p ? sign(o.p) : '') + '만큼 이동';
+  }
+  /* 표에 없는 세 동작: 머리말 → [읽기, 틀렸을 때의 안내] */
+  var ACT_MORE = {
+    '막기': [blockOp, '막기 뒤에는 AC+4,반사+4 처럼 방어와 수가 와요'],
+    '이동': [walkOp, '이동 뒤에는 2배 · 이동력+2 가 와요'],
+    '횟수': [
+      function (op, tk) {
+        return /^[2-9]$/.test(tk.join('')) ? Object.assign(op, { w: 'e', k: 'uses', to: 's', n: +tk.join('') }) : null;
+      },
+      '횟수 뒤에는 2~9 가 와요'
+    ]
+  };
+
   /* 12-22 망령 「페퍼민트 연무제 파생 효과」: 아군사용 행동 거리 — 비약의 「간략 / ①의 파워를 5칸 내의 한 아군에게 사용」 */
   var ALLY_ACT = { '간략': '간략 행동', '보조': '간략 행동', '이동': '이동 행동', '자유': '자유 행동', '표준': '표준 행동' };
   function allyOp(op, tk) {
@@ -300,6 +646,10 @@
       w = WHEN[m[1]];
       line = line.slice(m[0].length);
     }
+    if (/^강화(\s|\||$)/.test(line))
+      return boostOp(line.slice(2).trim(), w, function (t) {
+        return { err: t, raw: raw };
+      });
     /* 걸림:이름 — 내게 그 이름의 상태가 걸려 있을 때만 (이름에 띄어쓰기가 있어도 됨) */
     var hasC = '',
       hm = /\s걸림\s*[:：]\s*(.+)$/.exec(line);
@@ -365,6 +715,7 @@
       op.raw = '무기 ' + tk.join(' ');
       return op;
     }
+    if (PASSIVE[head]) return passiveOp(head, tk, err);
     if (head === '아군사용') return allyOp(op, tk) || err('아군사용 뒤에 행동이 와요 — 간략 · 이동 · 자유 · 표준, 그다음 거리(5칸 · 인접)');
     /* 뒤에서부터 대상 · 지속 낱말을 떼어 낸다 */
     if (hasC && (head !== '보정' || w !== 'p')) return err('걸림: 조건은 「상시: 보정 …」 줄에만 써요');
@@ -412,8 +763,9 @@
       return op;
     }
     if (head === '내성굴림') {
-      return saveOp(op, tk, to) || err('내성굴림 뒤에는 +2 같은 보정이나 감속,고정 같은 상태 이름만 와요');
+      return saveOp(op, tk, to) || err('내성굴림 뒤에는 +2 같은 보정, 지속피해+5, 감속,고정 같은 상태 이름만 와요');
     }
+    if (ACT_MORE[head]) return ACT_MORE[head][0](op, tk, to) || err(ACT_MORE[head][1]);
     if (head === '피해전환') {
       op.k = 'trade';
       op.to = to || 's';
@@ -512,8 +864,17 @@
       });
     return { ops: ops, errs: errs };
   }
+  function modText(list) {
+    return list
+      .map(function (x) {
+        return x[0] + sign(x[1]);
+      })
+      .join(',');
+  }
   function strOp(o, isAtk) {
     if (o.raw && (o.k === 'stat' || o.k === 'grant' || o.k === 'gear' || o.k === 'morph')) return o.raw;
+    if (o.k === 'ps' || o.k === 'pe') return (o.w === 'p' ? '상시: ' : '') + o.raw;
+    if (o.k === 'uses') return '횟수 ' + o.n;
     var def = isAtk === false ? 'e' : 'h',
       pre = o.k === 'half' ? '빗나감: ' : o.w === def ? '' : WHEN_KO[o.w] + ': ',
       t = '';
@@ -527,19 +888,18 @@
       t = '부여 ' + o.n + (o.slot ? ' 칸:' + o.slot : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== (sdef(o.n).d || '내다음턴끝') ? ' ' + o.d : '');
     else if (o.k === 'etc') t = '기타 ' + o.t + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
     else if (o.k === 'sv')
-      t = '내성굴림' + (o.b ? ' ' + (o.b > 0 ? '+' : '') + o.b : '') + (o.s ? ' ' + o.s.join(',') : '') + (o.to === 't' ? ' 대상' : '');
+      t =
+        '내성굴림' +
+        (o.b ? ' ' + sign(o.b) : '') +
+        (o.bo ? ' 지속피해' + sign(o.bo) : '') +
+        (o.og ? ' 지속피해' : '') +
+        (o.s ? ' ' + o.s.join(',') : '') +
+        (o.to === 't' ? ' 대상' : '');
+    else if (o.k === 'block') t = '막기 ' + modText(o.m);
+    else if (o.k === 'walk') t = '이동 ' + (o.x > 1 ? o.x + '배' : '이동력' + (o.p ? sign(o.p) : '')) + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'trade') t = '피해전환' + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'mod')
-      t =
-        '보정 ' +
-        o.m
-          .map(function (x) {
-            return x[0] + (x[1] >= 0 ? '+' : '') + x[1];
-          })
-          .join(',') +
-        (o.c ? ' ' + cko(o.c) : '') +
-        (o.to === 's' ? ' 자신' : '') +
-        (o.d !== '내다음턴끝' ? ' ' + o.d : '');
+      t = '보정 ' + modText(o.m) + (o.c ? ' ' + cko(o.c) : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
     else if (o.k === 'og') t = '지속피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내성' ? ' ' + o.d : '');
     else if (o.k === 'thp') t = '임시HP ' + o.v + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'heal') t = '회복 ' + (o.sg ? (o.ns ? '서지값' : '서지') + (o.v ? '+' + o.v : '') : o.v) + (o.to === 't' ? ' 대상' : '');
@@ -563,6 +923,48 @@
     });
   }
 
+  /* 상시 보정. 방어는 있을 때만 싣는다(맵툴 fx_mods 가 읽음 — 몬스터 부위의 「성한 동안 AC +2」 같은 것) */
+  function alwaysMod(md, c, lab) {
+    var x = { w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: c || '', lab: (c ? cl(c) + ' ' : '') + lab.join(' · ') };
+    ['AC', 'Fort', 'Reflex', 'Will'].forEach(function (k) {
+      if (md[k]) x[k] = md[k];
+    });
+    return x;
+  }
+  /* 밀기 · 당기기 …: 맵툴이 대상의 「밀림감소」를 빼려면 종류(mv)와 칸 수(n)가 따로 있어야 한다 */
+  function moveOut(kind, n) {
+    var x = { k: 'note', t: kind + (n ? ' ' + n + '칸' : '') };
+    if (/^\d+$/.test(n)) Object.assign(x, { mv: kind, n: +n });
+    return x;
+  }
+  /* 막기 줄이 더해 줄 방어 { AC, Fort, Reflex, Will } */
+  function defenseSum(list) {
+    var md = { AC: 0, Fort: 0, Reflex: 0, Will: 0 };
+    list.forEach(function (x) {
+      (MODK[x[0]] === 'all' ? Object.keys(md) : [MODK[x[0]]]).forEach(function (k) {
+        md[k] += x[1];
+      });
+    });
+    return md;
+  }
+  /* 12-29 에 늘어난 동작을 맵툴 꼴로: { 동작 열쇠: 만들기(o, 바탕, ctx) } */
+  var OUT_MORE = {
+    ps: function (o, b, ctx) {
+      return passiveOut(o, ctx);
+    },
+    pe: function (o, b, ctx) {
+      return boostOut(o, ctx);
+    },
+    block: function (o, b) {
+      return Object.assign(b, { k: 'block', t: modText(o.m).replace(/,/g, ' · ') }, defenseSum(o.m));
+    },
+    walk: function (o, b) {
+      return Object.assign(b, { k: 'note', t: walkText(o), wx: o.x, wp: o.p });
+    },
+    uses: function (o, b) {
+      return Object.assign(b, { k: 'uses', n: o.n });
+    }
+  };
   /* 맵툴이 실행할 꼴로. 상태는 하나씩 나눈다. */
   function compile(ops, ctx) {
     var out = [];
@@ -580,7 +982,8 @@
           }
           return x;
         };
-      if (o.k === 'half') out.push({ w: 'm', to: 't', k: 'half' });
+      if (OUT_MORE[o.k]) out.push(OUT_MORE[o.k](o, b, ctx));
+      else if (o.k === 'half') out.push({ w: 'm', to: 't', k: 'half' });
       else if (o.k === 'note') out.push(Object.assign(b, { k: 'note', t: o.t }));
       else if (o.k === 'st')
         o.s.forEach(function (n) {
@@ -602,7 +1005,8 @@
             })
           )
         );
-      else if (o.k === 'sv') out.push(Object.assign(b, { k: 'sv', b: o.b || 0 }, o.s ? { o: o.s.map(stKey) } : {}));
+      else if (o.k === 'sv')
+        out.push(Object.assign(b, { k: 'sv', b: o.b || 0 }, o.bo ? { bo: o.bo } : {}, o.og ? { og: 1 } : {}, o.s ? { o: o.s.map(stKey) } : {}));
       else if (o.k === 'trade') out.push(Object.assign(b, { k: 'trade' }));
       else if (o.k === 'ally') out.push({ w: 'e', to: 's', k: 'ally', act: ALLY_ACT[o.a], rng: o.r });
       else if (o.k === 'mod') {
@@ -619,14 +1023,14 @@
         });
         if (o.c) md.c = o.c;
         if (o.w === 'p') {
-          out.push({ w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: o.c || '', lab: (o.c ? cl(o.c) + ' ' : '') + lab.join(' · ') });
+          out.push(alwaysMod(md, o.c, lab));
           return;
         }
         out.push(D(Object.assign(b, { k: 'fx', lab: (o.c ? cl(o.c) + ' ' : '') + lab.join(' · '), st: '', og: 0, ogt: '', mod: md })));
       } else if (o.k === 'og') out.push(D(Object.assign(b, { k: 'fx', lab: '', st: '', og: o.n, ogt: o.ty || '' })));
       else if (o.k === 'thp') out.push(Object.assign(b, { k: 'thp', v: calc(o.v, ctx) }));
       else if (o.k === 'heal') out.push(Object.assign(b, { k: 'heal', v: o.v ? calc(o.v, ctx) : '0', sg: o.sg ? 1 : 0, ns: o.ns ? 1 : 0 }));
-      else if (o.k === 'mv') out.push(Object.assign(b, { k: 'note', t: o.m + (o.v ? ' ' + calc(o.v, ctx) + '칸' : '') }));
+      else if (o.k === 'mv') out.push(Object.assign(b, moveOut(o.m, o.v ? calc(o.v, ctx) : '')));
     });
     return out;
   }
@@ -947,7 +1351,28 @@
     });
     return r;
   }
+  /* 늘 켜진 줄(w 'p') 하나를 토큰 속성 pm4e 의 한 칸으로. 능력(k 'ps')의 c 'ps' 는 어느 조건에도 안 맞는 말 — 굴림 보정을 세는 옛 pm_mods 가 지나치게 한다 */
+  function alwaysRow(q, name) {
+    var x = Object.assign({ n: name, hit: 0, dmg: 0, c: q.k === 'ps' ? 'ps' : '' }, q);
+    delete x.w;
+    delete x.to;
+    if (q.k === 'pm') delete x.k;
+    return x;
+  }
+  /* 때를 기다리는 줄(반죽음: · 우선권:)을 토큰 속성 tr4e 의 한 칸으로. 상태 · 보정(k 'fx')이 아니면 kk 에 종류를 싣는다(Lib:4E tr_run) */
+  var TRIGGER_LAB = { thp: '임시 HP ', heal: '회복 ', sv: '내성 굴림' };
+  function triggerRow(q, name) {
+    var fx = JSON.parse(JSON.stringify(q)),
+      kind = q.k;
+    delete fx.w;
+    delete fx.to;
+    delete fx.k;
+    if (kind !== 'fx') Object.assign(fx, { kk: kind, lab: fx.lab || (TRIGGER_LAB[kind] || '') + (fx.v == null ? '' : fx.v) || fx.t || '효과' });
+    return { tr: q.w === 'b' ? 'bl' : 'init', n: name, fx: fx };
+  }
   root.D4EFx = {
+    alwaysRow: alwaysRow,
+    triggerRow: triggerRow,
     condLabel: function (c) {
       return String(c || '')
         .split('+')
@@ -992,6 +1417,8 @@
       return k !== 'ac';
     }),
     moves: Object.keys(MOVE),
+    passives: Object.keys(PASSIVE),
+    selects: ['모든'].concat(Object.keys(SELECT)),
     statKeys: Object.keys(STATK).filter(function (k) {
       return k !== '이동력' && k !== '속도';
     }),

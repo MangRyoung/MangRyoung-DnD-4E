@@ -208,6 +208,7 @@
     D4EArma.powersKo(sp['Power']).forEach(function (p) {
       a.push({ k: p.useKo + ' · ' + p.actKo, t: p.text });
     });
+    if (D4EArmaGrant.idsOf(e).length) a.push({ k: '붙은 파워', t: D4EArmaGrant.namesOf(e).join(' · ') });
     if (sp['Special']) a.push({ k: '그 밖', t: sp['Special'] });
     return a;
   }

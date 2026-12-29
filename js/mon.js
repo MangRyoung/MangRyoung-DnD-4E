@@ -1184,7 +1184,8 @@
     return h;
   }
   /* 다른 몬스터의 파워 가져오기 (찾기 표 · 문장은 js/mon_pw.js) */
-  var borrow = { open: false, q: '', fit: true, found: [] };
+  /* at: 사냥 칸에서 연 것이면 그 자리(p.0 부위 · c.1 반응 카드 · r 분노) — 가져온 파워를 거기에 바로 잇는다 */
+  var borrow = { open: false, at: '', q: '', fit: true, found: [] };
   var borrowIndex = null;
   function borrowFind() {
     if (!borrowIndex)
@@ -1201,8 +1202,9 @@
     });
     return D4EMonPw.borrowRows(borrow.found);
   }
-  function borrowBox() {
-    if (!borrow.open) return '<div class="pw-bor"><button class="mini ghost" data-mact="borrow">다른 몬스터의 파워 가져오기…</button></div>';
+  function borrowBox(at) {
+    if (!borrow.open || borrow.at !== at)
+      return at ? '' : '<div class="pw-bor"><button class="mini ghost" data-mact="borrow">다른 몬스터의 파워 가져오기…</button></div>';
     return (
       '<div class="pw-bor on"><div class="pw-borh"><input type="text" id="pwBorrowQ" placeholder="몬스터 이름이나 파워 이름 (예: 놀, 브레스)" value="' +
       esc(borrow.q) +
@@ -1220,6 +1222,23 @@
       delta = borrow.fit ? (+editing.lv || 1) - (+f.mon.lv || 1) : 0;
     p.t = D4EMonPw.rescale(p.t, delta, dice);
     editing.pw.push(p);
+    if (borrow.at) D4EWild.linkLast(editing, borrow.at);
+  }
+  /* 12-29 망령 「파워 첨부도 있어야 되고 … 위에 몬스터 기믹도」: 사냥 칸의 자리에 파워 붙이기. preset 이 있으면 새로 만들고, 없으면 다른 몬스터에서 찾는 칸을 여닫는다 */
+  function wildAttach(place, preset) {
+    if (!editing) return;
+    readForm();
+    if (preset) {
+      editing.pw.push(D4EMonPw.make(preset, editing, math(editing.lv, roleOf(editing), editing.tier), dice));
+      D4EWild.linkLast(editing, place);
+    } else {
+      borrow.open = !(borrow.open && borrow.at === place);
+      borrow.at = place;
+      borrowIndex = null;
+    }
+    renderView();
+    var q = $('pwBorrowQ');
+    if (q && !preset) q.focus();
   }
   /* 파워가 많은 몬스터는 접어서 연다(한눈에 보이게). 새로 넣는 파워는 펴져 있다 */
   function foldInit(m) {
@@ -1360,7 +1379,7 @@
         : '') +
       '<span class="sp"></span><button class="mini" data-madd="m">+ 기본 공격</button><button class="mini" data-madd="r">+ 원거리</button><button class="mini" data-madd="lim">+ 조우 일격</button><button class="mini" data-madd="C">+ 근거리</button><button class="mini" data-madd="A">+ 범위</button><button class="mini ghost" data-madd="trait">+ 특성</button><button class="mini ghost" data-madd="aura">+ 오라</button></div>' +
       D4EMonPw.presetBar() +
-      borrowBox();
+      borrowBox('');
     h +=
       (m.pw || [])
         .map(function (p, i) {
@@ -1666,11 +1685,13 @@
         if (bl) bl.innerHTML = borrowFind();
       } else if (t.closest('.mform') && editing) {
         previewNow();
-        if (t.closest('.wild-sec')) D4EWildUi.repaint(t.closest('.mform'), editing);
-        else if (t.getAttribute('data-mf') === 'pw.n') D4EWildUi.redraw(t.closest('.mform'), editing);
+        if (t.closest('.wild-sec')) {
+          D4EWildUi.typing(editing, t);
+          D4EWildUi.repaint(t.closest('.mform'), editing);
+        } else if (t.getAttribute('data-mf') === 'pw.n') D4EWildUi.redraw(t.closest('.mform'), editing);
       }
     });
-    D4EWildUi.bind(root, wildAct);
+    D4EWildUi.bind(root, wildAct, wildAttach);
     root.addEventListener('change', function (ev) {
       var t = ev.target;
       if (fxBuildEvent(ev)) return;
@@ -2009,7 +2030,8 @@
         }
       } else if (a === 'borrow' && editing) {
         readForm();
-        borrow.open = !borrow.open;
+        borrow.open = !borrow.open || (borrow.at !== '' && !act.closest('.wild-sec'));
+        borrow.at = '';
         borrowIndex = null;
         renderView();
         var bq = $('pwBorrowQ');
@@ -2765,6 +2787,7 @@
   }
   wirePaste();
   window.D4EMon = {
+    borrowAt: borrowBox,
     readImg: readImg,
     imgFail: imgFail,
     urlImg: urlImg,
