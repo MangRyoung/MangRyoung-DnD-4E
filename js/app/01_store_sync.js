@@ -358,6 +358,7 @@
         cut: ch.cut || '',
         hidePw: ch.hidePw || [],
         fx: ch.fx || {},
+        sumImg: ch.sumImg || {},
         level: ch.level,
         abilities: ch.abilities,
         choices: ch.choices,
@@ -407,6 +408,7 @@
     n.st = JSON.parse(JSON.stringify(d.st || []));
     n.pg = JSON.parse(JSON.stringify(d.pg || {}));
     n.fx = JSON.parse(JSON.stringify(d.fx || {}));
+    n.sumImg = Object.assign({}, d.sumImg);
     n.bio = JSON.parse(JSON.stringify(d.bio || {}));
     n.vers = JSON.parse(JSON.stringify(d.vers || []));
     n.owner = d.owner || '';

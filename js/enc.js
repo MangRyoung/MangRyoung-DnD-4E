@@ -1288,6 +1288,19 @@
       addAsset(mapHash, mb, (enc.name || '조우') + ' 맵', ext);
     }
     var parts = [];
+    /* 소환 그림 보관 토큰(PC · 몬스터): 토큰과 그 그림들. 같은 몬스터가 여럿이면 한 번만 */
+    function addKeeper(k) {
+      if (
+        parts.some(function (x) {
+          return x.name === k.name;
+        })
+      )
+        return;
+      k.assets.forEach(function (a) {
+        addAsset(a.hash, a.bytes, a.name, 'png');
+      });
+      parts.push(k);
+    }
     for (var i = 0; i < enc.toks.length; i++) {
       var t = enc.toks[i],
         m = enc.mons[t.m];
@@ -1302,6 +1315,7 @@
       });
       addAsset(p.hash, p.bytes, p.name, 'png');
       parts.push(p);
+      p.sumKeepers.forEach(addKeeper);
     }
     /* 일행: 제작기 시트에서 바로 뽑은 PC 토큰(파워 · 구문 포함)을 놓은 자리에 */
     for (var pi = 0; pi < (enc.pcs || []).length; pi++) {
@@ -1315,6 +1329,7 @@
         parts.push(pp);
         if (pp.keeper) parts.push(pp.keeper);
         if (pp.formKeeper) parts.push(pp.formKeeper);
+        pp.sumKeepers.forEach(addKeeper);
       } catch (pe) {
         pcFail.push(pc.n + ': ' + pe.message);
       }

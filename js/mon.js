@@ -987,6 +987,18 @@
       '<option value="__">직접 적기…</option>'
     );
   }
+  /* 파워 · 사냥 칸의 소환 줄에 넣는 그림(js/sum_ui.js)은 고치는 중인 몬스터에 */
+  D4ESumUi.addStore({
+    has: function (input) {
+      return !!editing && !!input.closest('#tab-mon');
+    },
+    get: function () {
+      return editing.sumImg;
+    },
+    set: function (pics) {
+      editing.sumImg = pics;
+    }
+  });
   /* 자동화 칸의 「단추로 조합」(js/fx_build.js): 조합기 것이면 처리하고 true. 넣은 줄은 그 파워의 구문 칸 끝에 붙는다 */
   function fxBuildEvent(ev) {
     var box = ev.target.closest && ev.target.closest('.mfx');
@@ -2344,6 +2356,7 @@
     var keep = clean(m);
     delete keep.id;
     delete keep.img;
+    delete keep.sumImg;
     delete keep.by;
     delete keep.fold;
     delete keep.own;
@@ -2485,6 +2498,7 @@
   /* 12-14 망령 「보스 같은 적만 골라 오른쪽 오버레이에」: 조우 판에서 체크한 토큰은 속성 ov4e = 1 (Lib:4E pov_card 가 읽음) */
   function monTokenXml(m, img, hash, o) {
     var d = monTokenData(m);
+    if (m._pics && m._pics !== '{}') d.props.sum_pics = m._pics;
     if (o && o.ov) {
       d.props.ov4e = '1';
       if (o.ovsz) d.props.ov4esz = o.ovsz;
@@ -2650,20 +2664,30 @@
     var mm = nameAs ? Object.assign({}, m, { n: nameAs }) : m,
       img = await monImage(m),
       hash = U.md5(img.bytes),
+      sa = await U.sumAssets(m.sumImg),
       id = U.guid();
     return {
       id: id,
       hash: hash,
       bytes: img.bytes,
       name: mm.n,
-      xml: monTokenXml(mm, img, hash, { id: id, x: o.x, y: o.y, z: o.z, size: o.size, ov: o.ov, ovsz: o.ovsz })
+      xml: monTokenXml(Object.assign({}, mm, { _pics: U.sumPics(sa) }), img, hash, {
+        id: id,
+        x: o.x,
+        y: o.y,
+        z: o.z,
+        size: o.size,
+        ov: o.ov,
+        ovsz: o.ovsz
+      }),
+      sumKeepers: await U.sumKeeperParts(m.n, sa, { x: o.x, y: o.y, z: 2000 + o.z })
     };
   }
   async function monTokenBlob(m, nameAs, size, ov, ovsz) {
     var U = window.D4EMt;
     if (!window.D4E_MONT || !U) throw new Error('토큰 본을 읽지 못했어요.');
     await U.loadZip();
-    var mm = nameAs ? Object.assign({}, m, { n: nameAs }) : m,
+    var mm = Object.assign({}, m, { _pics: U.sumPics(await U.sumAssets(m.sumImg)) }, nameAs ? { n: nameAs } : {}),
       img = await monImage(m),
       hash = U.md5(img.bytes),
       zip = new window.JSZip(),
@@ -2692,6 +2716,7 @@
   var download = D4EUtil.download;
   async function saveMonToken(m) {
     download(await monTokenBlob(m), fileName(m.n) + '.rptok');
+    await window.D4EMt.saveSumKeepers(m.n, m.sumImg);
   }
   /* 끌어다 놓은 것에서 그림 얻기: 파일이 먼저, 없으면 다른 창에서 끌어온 그림 주소 */
   function dragOk(ev) {

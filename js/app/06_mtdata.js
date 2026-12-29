@@ -118,6 +118,25 @@
       return PAS_HIT[q.w];
     });
   }
+  /* 12-30: 소환수의 공격은 부른 사람의 명중 · 피해로 굴린다 — 「공격 물기 지혜 vs 반사 피해 1d8+지혜」 를 그 파워의 기구 공격으로 셈해 숫자로 */
+  function summonHitter(p, ctx) {
+    var AB_EN = { '근력': 'Strength', '건강': 'Constitution', '민첩': 'Dexterity', '지능': 'Intelligence', '지혜': 'Wisdom', '매력': 'Charisma' },
+      DEF_EN = { 'AC': 'AC', '인내': 'Fortitude', '반사': 'Reflex', '의지': 'Will' };
+    return function (a) {
+      var hit = a.v.replace(/근력|건강|민첩|지능|지혜|매력/g, function (w) {
+          return AB_EN[w] + ' modifier';
+        }),
+        sp = Object.assign({}, p.sp, { 'Attack': AB_EN[a.b] + ' vs. ' + DEF_EN[a.vs.toUpperCase()], 'Hit': hit.replace(/\+/g, ' + ') + ' damage' }),
+        info = attackInfo(Object.assign({}, p, { sp: sp }), ctx),
+        m = info && info.main;
+      if (!m) return null;
+      var dice = m.terms.map(function (x) {
+          return x.w ? x.w * +m.die.split('d')[0] + 'd' + m.die.split('d')[1] : x.n + 'd' + x.d;
+        }),
+        flat = m.dbonus ? (m.dbonus > 0 && dice.length ? '+' : '') + m.dbonus : '';
+      return { am: m.atk, v: a.v ? dice.join('+') + flat : '' };
+    };
+  }
   /* 똑같은 효과(예: 원래 감속을 거는 파워에 또 감속)는 한 번만 */
   function addNewOps(list, more) {
     var seen = list.map(function (q) {
@@ -325,8 +344,11 @@
       var fxT = (ch.fx || {})[p.id] || MK.fx(p.n),
         fxAll = m ? (ch.fx || {})['*'] || MK.all : '',
         fxHit = m && m.isW ? pasHit : [];
+      fxT = withSummon(p, fxT);
       if ((fxT || fxAll || fxHit.length) && window.D4EFx) {
-        var fxO = D4EFx.compile(D4EFx.parse(fxT || '', !!m).ops, fxC).concat(fxAll ? D4EFx.compile(D4EFx.parse(fxAll, true).ops, fxC) : []);
+        var fxO = D4EFx.compile(D4EFx.parse(fxT || '', !!m).ops, Object.assign({}, fxC, { hit: summonHitter(p, ctx) })).concat(
+          fxAll ? D4EFx.compile(D4EFx.parse(fxAll, true).ops, fxC) : []
+        );
         fxO = addNewOps(fxO, fxHit);
         if (fxO.length) a.fx = fxO;
       }
@@ -492,6 +514,7 @@
       face: ch.face || '',
       stand: ch.stand || '',
       cut: ch.cut || '',
+      sums: ch.sumImg || {},
       forms: D4EForms.list(ch),
       formBase: D4EForms.base(ch),
       props: P,

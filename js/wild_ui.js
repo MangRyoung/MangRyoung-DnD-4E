@@ -18,7 +18,8 @@
     ['0', '언제나'],
     ['1', '1태세'],
     ['2', '2태세'],
-    ['3', '3태세']
+    ['3', '3태세'],
+    ['-2', '2태세부터']
   ];
   /* 그림이 없을 때 세워 둘 짐승 윤곽(왼쪽이 머리) */
   var BEAST =
@@ -245,9 +246,9 @@
   /* 칸 종류마다: 안내 글 · 자주 쓰는 줄 묶음(js/fx_ko.js TPL 번호) */
   var FX_CELL = {
     on: ['성한 동안 늘 걸려 있어요', [6, 5, 2]],
-    off: ['「상시:」 는 깨진 뒤로 계속, 나머지는 깨지는 순간 한 번', [5, 6, 1, 0, 7]],
-    card: ['발동하면 조건을 채운 사람(대상)이나 몬스터(자신)에게 한 번', [1, 0, 6, 7]],
-    rage: ['터질 때 어그로를 쥔 사람(대상)이나 몬스터(자신)에게 한 번, 「상시:」 는 격노하는 동안', [5, 6, 1, 0, 7]]
+    off: ['「상시:」 는 깨진 뒤로 계속, 나머지는 깨지는 순간 한 번', [5, 6, 1, 0, 7, 8]],
+    card: ['발동하면 조건을 채운 사람(대상)이나 몬스터(자신)에게 한 번', [1, 0, 6, 7, 8]],
+    rage: ['터질 때 위에서 고른 사람(대상)이나 몬스터(자신)에게 한 번, 「상시:」 는 격노하는 동안 · 그 태세부터 계속', [8, 7, 5, 6, 1, 0]]
   };
   /* 단추로 조합을 펴 둔 칸의 열쇠 */
   var building = '';
@@ -454,7 +455,7 @@
             '" data-wpick="card.' +
             i +
             '">' +
-            (+c.st ? '<span class="sta">' + c.st + '태세</span>' : '') +
+            (+c.st ? '<span class="sta">' + W.stanceName(c.st) + '</span>' : '') +
             '<div class="ic">' +
             icon(c.tr, 40) +
             '</div><div class="tr">' +
@@ -510,7 +511,7 @@
       ) +
       block(
         '나오는 태세',
-        'HP ⅔ · ⅓ 에서 바뀜',
+        '아래 「태세 전환」 의 문턱에서 바뀜',
         '<div>' +
           STANCES.map(function (s) {
             return button('st.' + i + '.' + s[0], 'wild-seg', s[1], '', String(c.st || '0') === s[0]);
@@ -523,7 +524,96 @@
     );
   }
 
+  /* ---------- 분출 (12-30 망령 「보스가 추가 행동을 얻거나, 강화 버프를 얻거나, 주변에 대미지나 상태이상을 걸거나(혹은 그를 유발하는 스킬체크를 시키거나)」) ---------- */
+  /* 분노(place r)와 태세(h.0 · h.1)가 같이 쓰는 칸: 누구에게 · 판정 · 추가 행동 · 파워 · 구문 */
+  function burstHtml(m, place, r) {
+    var at = place.replace('.', '-'),
+      ck = W.checksOf(r.ck);
+    return (
+      '<div class="wild-edh wild-burst">' +
+      field(
+        '누구에게',
+        '<select data-mf="w.' +
+          place +
+          '.who">' +
+          W.BURST_WHO.map(function (o) {
+            return '<option value="' + o[0] + '"' + ((r.who || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') +
+          '</select>'
+      ) +
+      field(
+        '판정으로 피하기 (실패하면 효과를 받음)' + (r.ck && !ck.length ? ' <b class="bad">못 읽었어요</b>' : ''),
+        input(place + '.ck', r.ck, '운동 20 / 곡예 20'),
+        'w'
+      ) +
+      button('bact.' + at, 'wild-seg', '추가 행동 하나', '이 몬스터가 그 자리에서 표준 행동을 하나 더 해요', !!r.act) +
+      '</div>' +
+      powerChips(
+        W.powers(m).filter(function (p) {
+          return p.use;
+        }),
+        'bpw.' + at,
+        function (n) {
+          return n === r.pw;
+        }
+      ) +
+      attachBar(place) +
+      fxCell(m, place, 'fx', 'rage', r.fx, r.t)
+    );
+  }
+  /* 태세 전환: HP 막대 위의 문턱 둘과, 태세마다 한 칸 */
+  function stanceHtml(m) {
+    var ph = W.dataOf(m).ph,
+      at = ph.map(function (p, i) {
+        return p.at == null || p.at === '' ? W.STANCE_AT[i] : Math.max(0, Math.min(99, parseInt(p.at, 10) || 0));
+      });
+    return (
+      '<div class="wild-hpbar" aria-hidden="true">' +
+      at
+        .map(function (v, i) {
+          return v ? '<i style="left:' + v + '%"><b>' + (i + 2) + '태세 ' + v + '%</b></i>' : '';
+        })
+        .join('') +
+      '</div><div class="wild-two">' +
+      ph
+        .map(function (p, i) {
+          var k = 'h.' + i;
+          return (
+            '<div class="wild-b wild-stance"><h6>' +
+            (i + 2) +
+            '태세<small>' +
+            (at[i] ? 'HP ' + at[i] + '% 아래로 내려가면' : '안 씀') +
+            '</small></h6><div class="wild-edh">' +
+            field('HP % (0 = 없음)', input(k + '.at', p.at, String(W.STANCE_AT[i])), 'n') +
+            field('이름', input(k + '.n', p.n, i ? '피의 광란' : '깨어난 포식자')) +
+            '</div>' +
+            field('모두에게 뜨는 글', input(k + '.t', p.t, '비늘이 붉게 달아오른다')) +
+            '<div class="wild-cuts"><small>대미지컷</small>' +
+            W.DAMAGE_CUTS.map(function (c) {
+              return button('dcut.' + i + '.' + c[0], 'wild-seg', c[1], c[2], W.damageCut(m, p) === c[0]);
+            }).join('') +
+            '</div><details' +
+            (p.fx || p.pw || p.ck || p.act ? ' open' : '') +
+            '><summary>바뀌면서 터지는 것 · 이 태세부터 강해지는 것</summary>' +
+            burstHtml(m, k, p) +
+            '</details></div>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+
   /* ---------- 분노 · 재료 ---------- */
+  /* 12-30 망령 「분노 최대치 갯수조절이 안되는건 아니지?? 몹마다 분출 빈도가 다를 수도 있잖아」: 고른 칸 수가 얼마나 잦은지 풀어 준다 */
+  function paceHtml(max) {
+    if (!max) return '';
+    return (
+      '<p class="wild-pace">' +
+      (max === 1 ? '몬스터 턴마다 터져요.' : '아무 일 없어도 몬스터 턴 ' + max + '번마다 한 번, 부위가 깨지거나 반응이 겹치면 더 빨리 터져요.') +
+      ' 몬스터마다 따로 정해요.</p>'
+    );
+  }
   function rageHtml(m) {
     var r = W.dataOf(m).rage,
       max = Math.min(W.MAX_RAGE, parseInt(r.max, 10) || 0),
@@ -536,27 +626,20 @@
       icon('round', 20) +
       '몬스터 턴마다 <b>+1</b></span><span>' +
       icon('brk', 20) +
-      '부위가 깨질 때 <b>+1</b></span></div><div class="fl">' +
+      '부위가 깨질 때 <b>+1</b></span><span>' +
+      icon('twice', 20) +
+      '반응을 이미 썼는데 조건이 또 맞으면 <b>+1</b></span></div><div class="fl">' +
       flames +
       '<span class="cnt">' +
       (max ? max + '칸이 차면' : '불꽃을 눌러 칸 수를 정해요') +
       '</span></div>' +
+      paceHtml(max) +
       (max
         ? '<div class="boom"><div class="wild-edh">' +
           field('터지는 공격', input('r.n', r.n, '짓밟기')) +
           field('하는 일', input('r.t', r.t, '폭발 3 의 모두에게 3d10+8, 넘어뜨림'), 'w') +
           '</div>' +
-          powerChips(
-            W.powers(m).filter(function (p) {
-              return p.use;
-            }),
-            'rpw',
-            function (n) {
-              return n === r.pw;
-            }
-          ) +
-          attachBar('r') +
-          fxCell(m, 'r', 'fx', 'rage', r.fx, r.t) +
+          burstHtml(m, 'r', r) +
           '</div>'
         : '') +
       '</div>'
@@ -568,7 +651,8 @@
       '<div class="wild-edh">' +
       field(icon('mat', 13) + ' 잡으면 얻는 공통 재료 (쉼표로)', input('mats', w.mats, '질긴 비늘, 큰 뼈'), 'w') +
       field('발밑 고리 칸 수 (0 = 숨김)', input('reach', w.reach, '2')) +
-      field('라운드당 반응 (장)', input('cap', w.cap, m.tier === 'Solo' ? '2' : '1')) +
+      field('라운드당 반응 (장)', input('cap', w.cap, '1')) +
+      field('버티기 (밀림 −칸)', input('hold', w.hold, m.tier === 'Solo' ? '2' : '1')) +
       '</div>'
     );
   }
@@ -595,11 +679,18 @@
       '</div>' +
       stageTools(m) +
       partEditor(m) +
-      '<h5>반응 카드 <small>판에 세 장이 펼쳐져 PL 도 봐요. 쓴 카드는 몬스터의 다음 차례까지 쉬어요. 멍하면 한 라운드에 한 장, 기절하면 못 내요</small></h5><div class="wild-hand">' +
+      '<h5>반응 카드 <small>판에 세 장이 펼쳐져 PL 도 봐요. 한 라운드에 한 장. 그 뒤로 조건이 또 맞으면 몬스터의 다음 차례까지 분노가 1씩 차요</small></h5><div class="wild-hand">' +
       handInner(m) +
       '</div>' +
       cardEditor(m) +
-      (any ? '<h5>분노 <small>다 차면 큰 공격을 하고 0 으로 돌아가요</small></h5>' + rageHtml(m) + '<h5>그 밖</h5>' + restHtml(m) : '')
+      (any
+        ? '<h5>분노 <small>다 차면 분출하고 0 으로 돌아가요</small></h5>' +
+          rageHtml(m) +
+          '<h5>태세 전환 <small>문턱을 넘으면 화면에 띠가 뜨고 반응 카드가 새로 펴져요</small></h5>' +
+          stanceHtml(m) +
+          '<h5>그 밖</h5>' +
+          restHtml(m)
+        : '')
     );
   }
   /* 정예 · 단독이거나 이미 적은 것이 있으면 펴 둔다 */

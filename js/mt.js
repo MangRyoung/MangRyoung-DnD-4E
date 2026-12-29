@@ -833,6 +833,62 @@
     ).replace(/^<\?xml[^>]*\?>\s*/, '');
     return { id: (/<baGUID>([^<]+)<\/baGUID>/.exec(xml) || [])[1], name: formKeeperName(d.name), xml: xml, assets: fa };
   }
+  /* 12-30 망령 「(소환물) 이미지도 넣을 수 있겠지」: 불러내는 것의 그림(sums = { 이름: 그림 }). 부르는 토큰에는 속성 sum_pics(이름 → 그림 주소)만 적고,
+   * 그림은 보관 토큰 「소환 그림 · 이름」 의 토큰 · 초상 · 스탠딩 세 자리에 셋씩 싣는다. 짝은 Lib:4E sum_make. PC · 몬스터가 같이 쓴다 */
+  async function sumAssets(sums) {
+    var out = [],
+      names = Object.keys(sums || {});
+    for (var i = 0; i < names.length; i++) {
+      var by = await pngOf(sums[names[i]]);
+      if (by) out.push({ n: names[i], hash: md5(by), bytes: by, name: names[i] });
+    }
+    return out;
+  }
+  function sumPics(sa) {
+    var map = {};
+    sa.forEach(function (a) {
+      map[a.n] = 'asset://' + a.hash;
+    });
+    return JSON.stringify(map);
+  }
+  function withSumProp(d, sa) {
+    return sa.length ? Object.assign({}, d, { props: Object.assign({}, d.props, { sum_pics: sumPics(sa) }) }) : d;
+  }
+  async function sumKeeperParts(owner, sa, o) {
+    var out = [];
+    for (var i = 0; i < sa.length; i += 3) {
+      var set = sa.slice(i, i + 3),
+        name = '소환 그림 · ' + owner + (i ? ' ' + (i / 3 + 1) : ''),
+        k = { name: name, hash: set[0].hash, face: set[1] && set[1].hash, stand: set[2] && set[2].hash };
+      k.note =
+        '「' +
+        owner +
+        '」 가 불러내는 것들의 그림을 캠페인에 담아 두는 토큰이에요(제작기가 만듦). 지우면 부를 때 그림이 안 보일 수 있으니 맵에 두세요.';
+      var xml = keeperXml(k, await imageSize(set[0].bytes), o && { x: o.x, y: o.y, z: o.z + i }).replace(/^<\?xml[^>]*\?>\s*/, '');
+      out.push({ id: (/<baGUID>([^<]+)<\/baGUID>/.exec(xml) || [])[1], name: name, xml: xml, assets: set });
+    }
+    return out;
+  }
+  /* 소환 그림 토큰(.rptok) 받기. 그림이 없으면 빈 목록 */
+  async function saveSumKeepers(owner, sums) {
+    await loadZip();
+    var parts = await sumKeeperParts(owner, await sumAssets(sums), null);
+    for (var i = 0; i < parts.length; i++) downloadBlob(await keeperZip(parts[i]), parts[i].name + '.rptok');
+    return parts.map(function (p) {
+      return p.name;
+    });
+  }
+  /* 보관 토큰 하나(그림 셋까지) → 토큰 파일 */
+  function keeperZip(part) {
+    var zip = new window.JSZip(),
+      first = part.assets[0];
+    rptokZip(zip, '<?xml version="1.0" encoding="UTF-8"?>\n' + part.xml, first.hash, first.bytes, part.name);
+    part.assets.slice(1).forEach(function (f) {
+      zip.file('assets/' + f.hash, assetMeta(f.hash, f.name));
+      zip.file('assets/' + f.hash + '.png', f.bytes);
+    });
+    return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+  }
   /* 조우 맵 파일에 넣을 PC 토큰 한 장: { id, name, xml, assets:[{hash,bytes,name}], keeper } */
   async function pcPart(d, o) {
     await loadZip();
@@ -853,7 +909,8 @@
       d.props.cut_img = 'asset://' + extra.cut;
     }
     var fa = await formAssets(d);
-    d = withFormProp(d, hash, fa);
+    var sa = await sumAssets(d.sums);
+    d = withSumProp(withFormProp(d, hash, fa), sa);
     assets = assets.concat(fa);
     var xml = tokenXml(d, img, hash, extra).replace(/^<\?xml[^>]*\?>\s*/, ''),
       id = (/<baGUID>([^<]+)<\/baGUID>/.exec(xml) || [])[1];
@@ -869,7 +926,15 @@
       keeper = await keeperPart(d, extra, cb.bytes, { x: o.x, y: o.y, z: o.z + 1000 });
     }
     var formKeeper = await formKeeperPart(d, fa, { x: o.x, y: o.y, z: o.z + 1001 });
-    return { id: id, name: d.name, xml: xml, assets: assets, keeper: keeper, formKeeper: formKeeper };
+    return {
+      id: id,
+      name: d.name,
+      xml: xml,
+      assets: assets,
+      keeper: keeper,
+      formKeeper: formKeeper,
+      sumKeepers: await sumKeeperParts(d.name, sa, { x: o.x, y: o.y, z: o.z + 1002 })
+    };
   }
   function assetMeta(hash, name) {
     return (
@@ -921,13 +986,7 @@
     var fa = await formAssets(d),
       part = await formKeeperPart(d, fa, null);
     if (!part) return null;
-    var zip = new window.JSZip();
-    rptokZip(zip, '<?xml version="1.0" encoding="UTF-8"?>\n' + part.xml, fa[0].hash, fa[0].bytes, part.name);
-    fa.slice(1).forEach(function (f) {
-      zip.file('assets/' + f.hash, assetMeta(f.hash, f.name));
-      zip.file('assets/' + f.hash + '.png', f.bytes);
-    });
-    downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), part.name + '.rptok');
+    downloadBlob(await keeperZip(part), part.name + '.rptok');
     return part.name;
   }
   async function saveToken() {
@@ -950,7 +1009,7 @@
       d.props = Object.assign({}, d.props);
       d.props.cut_img = 'asset://' + extra.cut;
     }
-    d = withFormProp(d, hash, await formAssets(d));
+    d = withSumProp(withFormProp(d, hash, await formAssets(d)), await sumAssets(d.sums));
     zip.file('content.xml', tokenXml(d, img, hash, extra));
     zip.file('properties.xml', '<map>\n  <entry>\n    <string>version</string>\n    <string>' + T().version + '</string>\n  </entry>\n</map>');
     zip.file('assets/' + hash, assetMeta(hash, d.name));
@@ -1245,6 +1304,9 @@
       ((d.forms || []).length
         ? ' <button data-mt="formkeeper" class="ghost" title="폼 그림은 토큰 파일에 같이 못 실어요. 이 토큰을 PC 토큰과 같은 맵에 놓고 「폼 바꾸기」 를 한 번 누르면 그림이 캠페인에 담겨요">폼 보관 토큰 받기</button>'
         : '') +
+      (Object.keys(d.sums || {}).length
+        ? ' <button data-mt="sumkeeper" class="ghost" title="소환물 그림은 토큰 파일에 같이 못 실어요. 이 토큰을 소환을 쓸 맵에 놓아두면 부를 때 그 그림으로 나와요">소환 그림 토큰 받기</button>'
+        : '') +
       (d.cut
         ? ' <button data-mt="keeper" class="ghost" title="맵툴 1.18 은 컷신 그림을 토큰 파일에서 읽지 않아요. 이 토큰을 GM 층(아무 맵)에 한 번 놓아 두면 캠페인 파일에 같이 저장돼요">컷신 보관 토큰 받기</button>'
         : '') +
@@ -1349,6 +1411,20 @@
             msg('만들지 못했어요: ' + er.message);
           }
         );
+      } else if (k === 'sumkeeper') {
+        msg('만드는 중…');
+        saveSumKeepers(A().mtData().name, A().mtData().sums).then(
+          function (names) {
+            msg(
+              names.length
+                ? '「' + names.join('」 · 「') + '」 토큰을 받았어요. 소환을 쓸 맵(또는 아무 맵)에 놓아두면 부를 때 그 그림으로 나와요.'
+                : '넣어 둔 소환물 그림이 없어요.'
+            );
+          },
+          function (er) {
+            msg('만들지 못했어요: ' + er.message);
+          }
+        );
       } else if (k === 'keeper') {
         msg('만드는 중…');
         saveKeeper().then(
@@ -1390,6 +1466,10 @@
     uuid: uuid,
     packText: packText,
     loadZip: loadZip,
+    sumAssets: sumAssets,
+    sumPics: sumPics,
+    sumKeeperParts: sumKeeperParts,
+    saveSumKeepers: saveSumKeepers,
     xe: xe,
     md5: md5,
     powerMacro: powerMacro,

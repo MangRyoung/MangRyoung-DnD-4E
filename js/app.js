@@ -614,6 +614,7 @@
         cut: ch.cut || '',
         hidePw: ch.hidePw || [],
         fx: ch.fx || {},
+        sumImg: ch.sumImg || {},
         level: ch.level,
         abilities: ch.abilities,
         choices: ch.choices,
@@ -663,6 +664,7 @@
     n.st = JSON.parse(JSON.stringify(d.st || []));
     n.pg = JSON.parse(JSON.stringify(d.pg || {}));
     n.fx = JSON.parse(JSON.stringify(d.fx || {}));
+    n.sumImg = Object.assign({}, d.sumImg);
     n.bio = JSON.parse(JSON.stringify(d.bio || {}));
     n.vers = JSON.parse(JSON.stringify(d.vers || []));
     n.owner = d.owner || '';
@@ -2798,6 +2800,25 @@
       return PAS_HIT[q.w];
     });
   }
+  /* 12-30: 소환수의 공격은 부른 사람의 명중 · 피해로 굴린다 — 「공격 물기 지혜 vs 반사 피해 1d8+지혜」 를 그 파워의 기구 공격으로 셈해 숫자로 */
+  function summonHitter(p, ctx) {
+    var AB_EN = { '근력': 'Strength', '건강': 'Constitution', '민첩': 'Dexterity', '지능': 'Intelligence', '지혜': 'Wisdom', '매력': 'Charisma' },
+      DEF_EN = { 'AC': 'AC', '인내': 'Fortitude', '반사': 'Reflex', '의지': 'Will' };
+    return function (a) {
+      var hit = a.v.replace(/근력|건강|민첩|지능|지혜|매력/g, function (w) {
+          return AB_EN[w] + ' modifier';
+        }),
+        sp = Object.assign({}, p.sp, { 'Attack': AB_EN[a.b] + ' vs. ' + DEF_EN[a.vs.toUpperCase()], 'Hit': hit.replace(/\+/g, ' + ') + ' damage' }),
+        info = attackInfo(Object.assign({}, p, { sp: sp }), ctx),
+        m = info && info.main;
+      if (!m) return null;
+      var dice = m.terms.map(function (x) {
+          return x.w ? x.w * +m.die.split('d')[0] + 'd' + m.die.split('d')[1] : x.n + 'd' + x.d;
+        }),
+        flat = m.dbonus ? (m.dbonus > 0 && dice.length ? '+' : '') + m.dbonus : '';
+      return { am: m.atk, v: a.v ? dice.join('+') + flat : '' };
+    };
+  }
   /* 똑같은 효과(예: 원래 감속을 거는 파워에 또 감속)는 한 번만 */
   function addNewOps(list, more) {
     var seen = list.map(function (q) {
@@ -3005,8 +3026,11 @@
       var fxT = (ch.fx || {})[p.id] || MK.fx(p.n),
         fxAll = m ? (ch.fx || {})['*'] || MK.all : '',
         fxHit = m && m.isW ? pasHit : [];
+      fxT = withSummon(p, fxT);
       if ((fxT || fxAll || fxHit.length) && window.D4EFx) {
-        var fxO = D4EFx.compile(D4EFx.parse(fxT || '', !!m).ops, fxC).concat(fxAll ? D4EFx.compile(D4EFx.parse(fxAll, true).ops, fxC) : []);
+        var fxO = D4EFx.compile(D4EFx.parse(fxT || '', !!m).ops, Object.assign({}, fxC, { hit: summonHitter(p, ctx) })).concat(
+          fxAll ? D4EFx.compile(D4EFx.parse(fxAll, true).ops, fxC) : []
+        );
         fxO = addNewOps(fxO, fxHit);
         if (fxO.length) a.fx = fxO;
       }
@@ -3172,6 +3196,7 @@
       face: ch.face || '',
       stand: ch.stand || '',
       cut: ch.cut || '',
+      sums: ch.sumImg || {},
       forms: D4EForms.list(ch),
       formBase: D4EForms.base(ch),
       props: P,
@@ -4165,7 +4190,7 @@
   /* ---------- 자동화 구문 탭 (2026-11-24) ----------
    * ch.fx = { 파워 id: 구문 글 }. 추천은 영어 원문을 읽어 보여 주기만 하고, 「추천 넣기」 를 눌러야 시트에 들어간다. 내보낼 때는 시트 구문만 나간다. */
   /* 12-21 망령 「구문 추천기 … 개선하고 추가」: 추천 줄 — 영어 원문은 D4EFx.suggest, 한글로 적은 글(홈브류 · 직접 만든 파워)은 D4EFxKo 가 읽는다 */
-  function fxSuggest(sp, isAtk, name) {
+  function fxSuggest(sp, isAtk, name, el) {
     var zone = D4EFxZone.read(
         [
           sp['Hit'],
@@ -4178,10 +4203,44 @@
           .join('. '),
         name
       ),
-      en = D4EFx.suggest(sp, isAtk).concat(zone || []);
-    if (en.length > (zone ? 1 : 0) || !D4EFxKo.hasKo(sp)) return en;
+      sum = summonLine(el || { sp: sp, n: name }),
+      en = D4EFx.suggest(sp, isAtk).concat(zone || [], sum || []);
+    if (en.length > (zone ? 1 : 0) + (sum ? 1 : 0) || !D4EFxKo.hasKo(sp)) return en;
     return D4EFxKo.power(sp, isAtk, name);
   }
+  /* 12-30 망령 「드루이드 같은 소환물은 관리가 현재 안되는가 보더라」: 소환 파워의 글에서 읽은 소환수 한 줄(js/fx_sum.js). 이름의 「소환」 은 뗀다 */
+  function summonLine(p) {
+    var t = TR(p) || {},
+      ko = t.f || {},
+      sp = Object.assign({}, p.sp);
+    if (!/\bsummoning\b/i.test(sp['Keywords'] || '')) return '';
+    ['Instinctive Effect', 'Intrinsic Nature'].forEach(function (k) {
+      if (ko[k]) sp[k] = ko[k];
+    });
+    return D4EFxSum.read(
+      sp,
+      String(t.n || p.n || '')
+        .replace(/^Summon\s+|\s*소환$|^소환\s+/i, '')
+        .trim()
+    );
+  }
+  /* 맵툴로 내보낼 구문: 소환 파워인데 불러내는 줄이 없으면 글에서 읽은 줄을 저절로 붙인다(다른 줄만 적어 둔 시트도 소환수가 나오게) */
+  function withSummon(p, text) {
+    var line = D4ESumUi.namesIn(text).length ? '' : summonLine(p);
+    return [text, line].filter(Boolean).join('\n');
+  }
+  D4ESumUi.addStore({
+    has: function (input) {
+      return !!cur && input.hasAttribute('data-fx');
+    },
+    get: function () {
+      return cur.sumImg;
+    },
+    set: function (pics) {
+      cur.sumImg = pics;
+      saveChars();
+    }
+  });
   function fxPowers() {
     var out = [];
     ownedOf(res, 'Power')
@@ -4244,7 +4303,7 @@
             isAtk = !!attackInfo(p, actx),
             have = cur.fx[p.id] || '',
             mk = MK.fx(p0.n),
-            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk, nm(p0))),
+            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk, nm(p0), p0)),
             pr = F.parse(have, isAtk),
             u = usageClass(p),
             same = have && sug.join('\n') === F.str(pr.ops, isAtk);

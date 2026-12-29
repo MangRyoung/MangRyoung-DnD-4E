@@ -69,7 +69,14 @@
           ['note', '메모(글만 찍기)', '메모', 0, 'pw pas off card rage']
         ]
       ],
-      ['맵에 남기기', [['zone', '영역 전개', '영역', 0, 'pw pas off card rage']]],
+      [
+        '맵에 남기기',
+        [
+          ['zone', '영역 전개', '영역', 0, 'pw pas off card rage'],
+          /* 12-30 망령 「오브젝트를 배치하던가, 미니언 같은 적을 전투에 부르기」: 이름 · 수 · HP 만 고르고, 넣은 뒤 스펙 칸(js/sum_ui.js)에서 마저 고친다 */
+          ['sum', '불러내기(미니언 · 소환수 · 오브젝트)', '', 0, 'pw pas off card rage']
+        ]
+      ],
       [
         '늘 켜진 능력',
         [
@@ -130,7 +137,8 @@
       ['시작', '안에서 턴을 시작하면'],
       ['끝', '안에서 턴을 마치면'],
       ['진입·끝', '들어오거나 안에서 턴을 마치면'],
-      ['진입', '들어오면']
+      ['진입', '들어오면'],
+      ['걷힐 때', '영역이 걷힐 때(예고했다가 터짐)']
     ],
     /* 영역이 하는 일의 보기 */
     ZONE_LINES = ['피해 5 화염', '피해 1d6+지혜 광휘', '상태 감속', '지속피해 5 독', '밀기 1', '임시HP 5', '회복 서지'],
@@ -330,11 +338,23 @@
           ['', '유지 없음']
         ) +
         sel('zColor', F.zoneColors, '색', ['', '색: 알아서']) +
-        '<label><input type="checkbox" data-fb="zTerr">험지</label><label><input type="checkbox" data-fb="zFol">나를 따라 움직임</label>' +
+        '<label><input type="checkbox" data-fb="zAt">대상 발밑에</label><label><input type="checkbox" data-fb="zTerr">험지</label><label><input type="checkbox" data-fb="zFol">나를 따라 움직임</label>' +
         '<i class="fxb-br">안에서</i>' +
         sel('zOn', ZONE_WHEN, '언제') +
         hintInput('zFx', id, ZONE_LINES, '피해 5 화염', '그때 생기는 일') +
         hintInput('zIn', id + '-i', ZONE_INSIDE, '안에 있는 동안: 보정 명중-2', '안에 있는 동안')
+    );
+  }
+  function summonParts() {
+    return part(
+      'sum',
+      '<input type="text" data-fb="sName" placeholder="이름 (사막 전갈)" aria-label="불러낼 것의 이름">' +
+        numIn('sN', 1, '몇', 1) +
+        sel('sKind', ['미니언', ['', '적 · 알아서'], '소환수', '오브젝트'], '무엇') +
+        '<label>HP<input type="number" data-fb="sHp" min="1" placeholder="1"></label>' +
+        '<i class="fxb-br">방어 · 공격 · 그림은 ' +
+        (window.D4ESumUi ? '넣은 뒤 펴지는 스펙 칸에서' : '불러낸 뒤 그 토큰의 「고치기」 에서') +
+        '</i>'
     );
   }
   function html(target, kind, names) {
@@ -386,6 +406,7 @@
       abilityParts(F) +
       boostParts(F, target, kind, names) +
       zoneParts(F, target) +
+      summonParts() +
       part('etc note give grant gear morph', '<input type="text" data-fb="text" placeholder="글 · 상태 이름" aria-label="글">') +
       part(
         'ally',
@@ -441,6 +462,7 @@
       (v('zName') + ' ' + v('zDur')).trim(),
       v('zShape') && v('zShape') + ' ' + n('zSize'),
       v('zWho'),
+      ticked(root, 'zAt').length && '대상 발밑',
       ticked(root, 'zTerr').length && '험지',
       v('zKeep') && '유지 ' + v('zKeep'),
       ticked(root, 'zFol').length && '따라감',
@@ -494,6 +516,16 @@
     },
     boost: boostBody,
     zone: zoneBody,
+    sum: function (v, n) {
+      var object = v('sKind') === '오브젝트';
+      return [
+        ((object ? '오브젝트 ' : '소환 ') + v('sName') + (n('sN') > 1 ? ' ' + n('sN') : '')).trim(),
+        !object && v('sKind'),
+        n('sHp') && 'HP ' + n('sHp')
+      ]
+        .filter(Boolean)
+        .join(' | ');
+    },
     dmg: function (v) {
       return v('expr') + ' ' + v('dmgTy');
     }

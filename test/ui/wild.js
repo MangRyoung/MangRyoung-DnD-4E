@@ -69,7 +69,17 @@ const H = require('./h');
   await set('c.1.n', '귀 기울이기');
   await act('st.1.2');
   await act('rage.4');
-  await act('rpw.2');
+  await act('bpw.r.2');
+  /* 12-30: 분출(누구에게 · 판정 · 추가 행동) · 태세 · 버티기 */
+  await p.selectOption('[data-mf="w.r.who"]', 'in');
+  await set('r.ck', '운동 20 / 곡예 22');
+  await act('bact.r');
+  await set('h.0.at', '60');
+  await set('h.0.n', '깨어난 포식자');
+  await act('dcut.1.stop');
+  await p.click('.wild-stance:nth-child(1) summary');
+  await set('h.0.fx', '효과: 피해 10 화염\n상시: 보정 피해+3');
+  await set('hold', '3');
   await set('mats', '질긴 비늘, 큰 뼈');
   await set('reach', '3');
   await shot('filled');

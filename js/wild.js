@@ -3,6 +3,8 @@
  * wild4e 의 꼴은 맵툴 라이브러리 Lib:Wild(프로젝트 파일 4판맵툴/LibWild_… 의 wild_init · wild_save · wild_pw)와 짝이다. 바꾸면 그쪽도 같이 본다.
  * 여기는 자료(표 · 고치기 · 내보내기)만, 화면은 js/wild_ui.js, 아이콘은 js/wild_icon.js.
  *   12-29 망령 「이런 패시브도 적용 있어야지 … 위에 몬스터 기믹도 말한거야」: 부위의 fon(성한 동안) · foff(깨진 뒤), 카드와 분노의 fx 가 자동화 구문(js/fx4e.js) 글
+ *   12-30 망령 「1~2칸 이동으론 쉽게 무력화 당하지 않아야함 · 특정 구간 대미지컷 · 페이즈 전환으로 인한 연출과 기믹 추가 or 강화 · 분노가 다차면 분출」:
+ *     hold 버티기(밀림 −N칸) · ph 두 칸(2태세 · 3태세: at HP% · cut 대미지컷 · n 이름 · t 알림 · fx · pw · who · ck · act) · 분노의 who · ck · act. 짝은 Lib:Wild wild_ph · wild_gate · wild_shift · wild_burst
  *   act(m, what)         화면 단추가 하는 일 하나(아래 ACTS 의 열쇠와 점으로 나눈 인자)
  *   read(m, key, v)      글 칸 하나를 m.wild 에 적는다(mon.js readForm 이 부른다)
  *   rename(m, was, now)  파워 이름이 바뀌면 이어 둔 것도 따라 바꾼다
@@ -79,14 +81,36 @@
     ['날개', 's', 'prone', /날개|비행|날아|wing|fly/i, [74, 26], [54, 30]]
   ];
 
+  /* 태세의 문턱(HP%) — 비워 두면 이 값. Lib:Wild wild_ph 와 같다 */
+  var STANCE_AT = [67, 33];
+  /* 대미지컷: 태세 문턱에서 한 번에 내려가지 못하게 */
+  var DAMAGE_CUTS = [
+    ['half', '멈추고 한 라운드 절반', '문턱에서 피해가 멈추고, 다음 몬스터 턴까지 본체가 받는 피해가 절반이에요(부위 내구는 온전히 깎임)'],
+    ['stop', '문턱에서 멈춤', '한 방에 문턱을 넘지 못해요'],
+    ['', '없음', '피해가 그대로 들어가요']
+  ];
+  /* 분출이 닿는 사람 — Lib:Wild wild_tgs */
+  var BURST_WHO = [
+    ['', '어그로를 가진 사람'],
+    ['in', '발밑 고리 안 모두'],
+    ['near', '붙어 선 모두'],
+    ['f', '머리 구역 모두'],
+    ['s', '측면 구역 모두'],
+    ['r', '후면 구역 모두'],
+    ['all', '맵의 PC 모두']
+  ];
+
   function blank() {
-    return { parts: [], cards: [], rage: { max: '', n: '', t: '' }, mats: '', reach: '', cap: '' };
+    return { parts: [], cards: [], rage: { max: '', n: '', t: '' }, ph: [{}, {}], mats: '', reach: '', cap: '', hold: '' };
   }
   function dataOf(m) {
     var w = m.wild || blank();
     w.parts = w.parts || [];
     w.cards = w.cards || [];
     w.rage = w.rage || { max: '', n: '', t: '' };
+    w.ph = [0, 1].map(function (i) {
+      return (w.ph && w.ph[i]) || {};
+    });
     w.parts.forEach(function (p) {
       placePart(m, p);
     });
@@ -116,10 +140,28 @@
   function partHp(m) {
     return Math.max(10, Math.round((parseInt(m.hp, 10) || 240) / 8));
   }
-  /* 12-30 망령 「먼저 고칠 여섯 가지」: 한 라운드에 낼 수 있는 반응 카드 — 단독 2 · 그 밖은 1. Lib:Wild wild_cap 이 읽고, 멍하면 1 · 기절이면 0 으로 줄인다 */
+  /* 12-30 망령 「1번 효과 발동한 다음엔 보스턴이 오기전까진 분노+1」: 한 라운드에 낼 수 있는 반응 카드는 누구나 1(앞서는 단독 2). 다 쓴 뒤 조건이 또 맞으면 분노 +1. Lib:Wild wild_cap 이 읽고, 기절이면 0 */
   function cardCap(m) {
     var n = parseInt(dataOf(m).cap, 10);
-    return n >= 0 ? Math.min(6, n) : m.tier === 'Solo' ? 2 : 1;
+    return n >= 0 ? Math.min(6, n) : 1;
+  }
+  /* 밀기 · 당기기 · 미끄러뜨리기를 몇 칸 줄이나 — 비우면 단독 2 · 그 밖 1 */
+  function holdOf(m) {
+    var n = parseInt(dataOf(m).hold, 10);
+    return n >= 0 ? Math.min(10, n) : m.tier === 'Solo' ? 2 : 1;
+  }
+  function damageCut(m, p) {
+    return p.cut == null ? (m.tier === 'Solo' ? 'half' : 'stop') : p.cut;
+  }
+  /* 「운동 20 / 곡예 22」 → [['운동', 20], ['곡예', 22]] */
+  function checksOf(text) {
+    return String(text || '')
+      .split(/[\/,]/)
+      .map(function (t) {
+        var c = /^\s*([가-힣]+)\s*(?:DC\s*)?(\d+)\s*$/i.exec(t);
+        return c && [c[1], +c[2]];
+      })
+      .filter(Boolean);
   }
   /* 이어 붙일 수 있는 이 몬스터의 파워: [{ i, n, t, use(단추로 쓸 수 있는지), atk(공격 굴림이 있는지) }] */
   function powers(m) {
@@ -173,10 +215,10 @@
         return partFrom(m, f.row, f.links);
       });
   }
-  /* 자리 열쇠(p.0 부위 · c.1 카드 · r 분노) → 그 줄 */
+  /* 자리 열쇠(p.0 부위 · c.1 카드 · h.0 2태세 · r 분노) → 그 줄 */
   function rowAt(w, place) {
     var path = place.split('.');
-    return path[0] === 'r' ? w.rage : (path[0] === 'p' ? w.parts : w.cards)[+path[1]];
+    return path[0] === 'r' ? w.rage : { p: w.parts, c: w.cards, h: w.ph }[path[0]][+path[1]];
   }
   /* 방금 넣은 파워(맨 뒤)를 그 자리에 잇는다 */
   function linkLast(m, place) {
@@ -336,8 +378,16 @@
     rage: function (m, w, n) {
       w.rage.max = String(Math.min(MAX_RAGE, +n));
     },
-    rpw: function (m, w, pw) {
-      linkOne(m, w.rage, pw);
+    /* 분출(분노 r · 태세 h.0): 파워 잇기 · 누구에게 · 추가 행동 */
+    bpw: function (m, w, place, pw) {
+      linkOne(m, rowAt(w, place.replace('-', '.')), pw);
+    },
+    bact: function (m, w, place) {
+      var row = rowAt(w, place.replace('-', '.'));
+      row.act = row.act ? '' : 1;
+    },
+    dcut: function (m, w, i, key) {
+      w.ph[i].cut = key;
     }
   };
   /* 단추 하나를 한다. 다 빼면 m.wild 도 없앤다 */
@@ -355,8 +405,7 @@
     if (path.length === 1) w[key] = value;
     else if (path[0] === 'r') w.rage[path[1]] = value;
     else {
-      var list = path[0] === 'p' ? w.parts : w.cards,
-        row = list[+path[1]];
+      var row = rowAt(w, key);
       if (row) row[path[2]] = value;
     }
   }
@@ -368,7 +417,7 @@
         if (l.n === was) l.n = now;
       });
     });
-    w.cards.concat(w.rage).forEach(function (row) {
+    w.cards.concat(w.rage, w.ph).forEach(function (row) {
       if (row.pw === was) row.pw = now;
     });
   }
@@ -387,6 +436,22 @@
   /* 이어 둔 파워 한 줄: 「꼬리 휩쓸기 못 씀」 */
   function linkText(l) {
     return l.n + (l.e ? ' ' + labelOf(EFFECTS, l.e) : '');
+  }
+  /* 분출 하나(분노 · 태세) → 맵툴 자료 { n, t, pw, who, ck, act, fx, ps } 가운데 적은 것만 */
+  function packBurst(m, row, place, name) {
+    var fx = compileFx(m, row.fx, name, linksOf(m, place)),
+      out = { n: String(row.n || '').trim(), t: String(row.t || '').trim(), pw: linkName(m, row.pw), fx: fx.run, ps: fx.on },
+      ck = checksOf(row.ck);
+    if (row.who) out.who = row.who;
+    if (ck.length) out.ck = ck;
+    if (row.act) out.act = 1;
+    return out;
+  }
+  function packStance(m, p, i) {
+    var out = packBurst(m, p, 'h.' + i, i + 2 + '태세');
+    out.cut = damageCut(m, p);
+    out.at = String(p.at || '').trim() === '' ? STANCE_AT[i] : Math.max(0, Math.min(99, parseInt(p.at, 10) || 0));
+    return out;
   }
   /* 토큰 속성 wild4e 로 나갈 객체. 부위도 카드도 없으면 null */
   function pack(m) {
@@ -437,19 +502,15 @@
         })
         .filter(Boolean);
     if (!parts.length && !cards.length) return null;
-    var boom = compileFx(m, w.rage.fx, '격노', linksOf(m, 'r'));
     return {
       v: 1,
       parts: parts,
       cards: cards,
-      rage: {
-        max: parseInt(w.rage.max, 10) || 0,
-        n: String(w.rage.n || '').trim(),
-        t: String(w.rage.t || '').trim(),
-        pw: linkName(m, w.rage.pw),
-        fx: boom.run,
-        ps: boom.on
-      },
+      rage: Object.assign({ max: parseInt(w.rage.max, 10) || 0 }, packBurst(m, w.rage, 'r', '격노')),
+      ph: w.ph.map(function (p, i) {
+        return packStance(m, p, i);
+      }),
+      hold: holdOf(m),
       mats: String(w.mats || '')
         .split(',')
         .map(function (x) {
@@ -472,11 +533,38 @@
       command: '[h, macro("wild_init@Lib:Wild"): currentToken()]'
     };
   }
+  /* 카드가 나오는 태세: 2 = 2태세에서만, -2 = 2태세부터(Lib:Wild wild_deal) */
+  function stanceName(st) {
+    return +st < 0 ? -st + '태세부터' : st + '태세';
+  }
   function blockLine(head, text) {
     return '<div class="mb-l"><b>' + esc(head) + '</b> ' + esc(text) + '</div>';
   }
   function joinDot(list) {
     return list.filter(Boolean).join(' · ');
+  }
+  /* 분출이 하는 일: 「발밑 고리 안 모두 · 운동 DC 20 · 피해 10」 */
+  function burstText(m, row) {
+    var ck = checksOf(row.ck);
+    return joinDot([
+      row.t,
+      linkName(m, row.pw) && '「' + row.pw + '」',
+      row.act && '추가 행동',
+      row.who && labelOf(BURST_WHO, row.who),
+      ck.length &&
+        '판정 ' +
+          ck
+            .map(function (c) {
+              return c[0] + ' DC ' + c[1];
+            })
+            .join(' / '),
+      fxText(m, row.fx)
+    ]);
+  }
+  function stanceLine(m, p, d, i) {
+    if (!d.at) return '';
+    var body = joinDot([d.cut && '대미지컷(' + labelOf(DAMAGE_CUTS, d.cut) + ')', p.n, burstText(m, p)]);
+    return blockLine(i + 2 + '태세 · HP ' + d.at + '%', body || '반응 카드를 새로 폄');
   }
   /* 스탯 블록 끝에 붙는 줄 */
   function blockHtml(m) {
@@ -499,11 +587,14 @@
     var cards = d.cards.map(function (c) {
       return blockLine(
         '반응 · ' + c.n,
-        (c.w || (c.tr && labelOf(TRIGGERS, c.tr)) || '조건 없음') + ' → ' + (c.t || fxOfCard(c)) + (c.st ? ' (' + c.st + '태세)' : '')
+        (c.w || (c.tr && labelOf(TRIGGERS, c.tr)) || '조건 없음') + ' → ' + (c.t || fxOfCard(c)) + (c.st ? ' (' + stanceName(c.st) + ')' : '')
       );
     });
-    var rage = d.rage.max ? blockLine('분노 ' + d.rage.max + '칸', joinDot([d.rage.n, d.rage.t || fxText(m, w.rage.fx)])) : '';
-    return parts.join('') + cards.join('') + rage;
+    var rage = d.rage.max ? blockLine('분노 ' + d.rage.max + '칸', joinDot([d.rage.n, burstText(m, w.rage)])) : '',
+      stances = w.ph.map(function (p, i) {
+        return stanceLine(m, p, d.ph[i], i);
+      });
+    return parts.join('') + cards.join('') + rage + blockLine('버티기', '밀기 · 당기기 · 미끄러뜨리기 −' + d.hold + '칸') + stances.join('');
   }
 
   window.D4EWild = {
@@ -520,6 +611,13 @@
     dataOf: dataOf,
     partHp: partHp,
     cardCap: cardCap,
+    holdOf: holdOf,
+    damageCut: damageCut,
+    checksOf: checksOf,
+    stanceName: stanceName,
+    STANCE_AT: STANCE_AT,
+    DAMAGE_CUTS: DAMAGE_CUTS,
+    BURST_WHO: BURST_WHO,
     powers: powers,
     cutText: cutText,
     guardText: guardText,

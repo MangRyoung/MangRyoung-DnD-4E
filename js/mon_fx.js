@@ -190,10 +190,11 @@
   function isAtk(p) {
     return !!p.k && p.k !== 'aura' && !(window.D4EMon.pwSplit(p) || {}).noatk;
   }
-  /* 12-30 망령 「광역으로 영역전개 하는 파워라던가도」: 글이 영역을 만들면 「영역 …」 줄 하나(js/fx_zone.js) */
+  /* 12-30 망령 「광역으로 영역전개 하는 파워라던가도」 · 「미니언 같은 적을 전투에 부르기」: 글이 영역을 만들면 「영역 …」(js/fx_zone.js), 무언가를 부르면 「소환 …」(js/fx_sum.js) */
   function zoneOf(p, text) {
     var line = window.D4EFxZone.read(text, p.nk || p.n);
-    return line ? [line] : [];
+    var sum = window.D4EFxSum.fromText(text);
+    return [line, sum].filter(Boolean);
   }
   /* 추천: 줄 배열 */
   function suggest(m, p) {

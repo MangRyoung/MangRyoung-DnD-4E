@@ -20,7 +20,13 @@
  *   영역 이름 [지속] | 폭발 2 | 적 | 험지 물 | 유지 간략 | 따라감 | 색 빨강 | 진입·시작: 피해 5 화염 | 끝: 상태 감속 | 안: 보정 AC+2
  *     맵에 판이 남는 파워. 크기를 안 적으면 파워의 거리(근거리 폭발 N · 범위 폭발 N · 분사 N · 벽 N)를 쓴다. 적 · 아군 · 나빼고 를 안 적으면 모두에게
  *     진입 · 시작 · 끝 = 들어올 때 · 안에서 턴을 시작할 때 · 마칠 때(· 로 묶으면 한 턴에 한 번), 안 = 안에 있는 동안만 드는 상태 · 보정 · 저항 …
- *     따라감 = 쓴 사람이 움직이면 판도 같이
+ *     따라감 = 쓴 사람이 움직이면 판도 같이 · 대상 발밑 = 대상마다 그 자리에(크기를 꼭 적는다) · 걷힐 때: 피해 15 = 예고해 두었다가 사라지는 순간 안에 있는 토큰에게
+ *   소환 이름 3 | 미니언 | HP 1 | 방어 AC 18,인내 16 | 크기 2 | 이동력 6 | 공격 할퀴기 +12 vs AC 피해 7 화염 | 거리 3 | 대상 곁 | 있는 동안: 저항 5 | 쓰러지면 2칸: 피해 10
+ *   오브젝트 이름 2 | HP 20 | 방어 AC 5 | 부서지면 2칸: 피해 10 화염 | 있는 동안: 저항 5
+ *     맵에 토큰을 불러낸다. 같은 이름의 토큰(「소환 보관 · 이름」)이 어느 맵에든 있으면 그것을 베끼고, 없으면 적은 수치로 만든다
+ *     공격의 명중을 +12 대신 능력(지혜)으로 적으면 부른 사람의 시트로 센다: 공격 물기 지혜 vs 반사 피해 1d8+지혜 (근접 3) → 당기기 2 → 상태 감속
+ *     명령 이름: 글 = 굴림 없는 명령 단추 · 몸: 저항 5 화염 = 불러낸 것 자신의 늘 켜진 능력
+ *     안 적은 자리는 쓴 사람 곁. 소환수 = PC 가 부리는 것(HP 는 내 반죽음 수치 · 방어는 나와 같고 방어 AC+2 처럼 더함 · 쓰러지면 원기 1), 명령 없으면: 글 = 명령을 못 받은 턴에 하는 일
  *   대상 : 대상(기본) | 자신
  *   지속 : 내성 | 내다음턴끝 | 내다음턴시작 | 대상다음턴끝 | 대상다음턴시작 | 내턴끝 | 조우
  *   식   : 숫자 · 주사위 · 능력 이름(근력 건강 민첩 지능 지혜 매력) · 레벨 · 반레벨 을 + - 로 이은 것
@@ -602,7 +608,7 @@
   /* ---------- 12-30 망령 「광역으로 영역전개 하는 파워라던가도」: 영역 이름 [지속] | 크기 | 누구 | 험지 | 유지 | 때: 구문 | 안: 능력 ---------- */
   var ZONE_SHAPE = { '폭발': 'burst', '분사': 'blast', '벽': 'wallh' },
     ZONE_SIDE = { '적': 1, '아군': 2, '모두': 3, '나빼고': 4 },
-    ZONE_WHEN = { '진입': 'i', '시작': 's', '끝': 'e' },
+    ZONE_WHEN = { '진입': 'i', '시작': 's', '끝': 'e', '걷힐 때': 'x' },
     ZONE_COLOR = { '빨강': 'r', '파랑': 'b', '초록': 'g', '보라': 'p', '금색': 'y', '하늘': 'c', '회색': 'w' },
     ZONE_TINT = {
       '화염': 'r',
@@ -656,7 +662,14 @@
       }
     ],
     [/^안\s*[:：]\s*(.+)$/, zoneInside],
-    [/^((?:진입|시작|끝)(?:\s*[·,]\s*(?:진입|시작|끝))*)\s*[:：]\s*(.+)$/, zoneEvent]
+    /* 12-30 망령 「기믹으로 특정 지역이나 영역을 생성하던가」: 대상이 선 자리에 예고해 두었다가 걷힐 때 터지는 바닥 */
+    [
+      /^대상\s*발밑$/,
+      function (op) {
+        op.to = 't';
+      }
+    ],
+    [/^((?:진입|시작|끝)(?:\s*[·,]\s*(?:진입|시작|끝))*|걷힐 때)\s*[:：]\s*(.+)$/, zoneEvent]
   ];
   function zoneInside(op, m) {
     var line = parseLine('상시: ' + m[1], false);
@@ -668,7 +681,7 @@
   function zoneEvent(op, m) {
     var line = parseLine(m[2], false);
     if (line.err) return line.err;
-    if (line.w !== 'e' || /^(zone|pe|uses|ally|half)$/.test(line.k)) return '영역 안에서는 못 쓰는 줄이에요: ' + m[2];
+    if (line.w !== 'e' || /^(zone|sum|pe|uses|ally|half)$/.test(line.k)) return '영역 안에서는 못 쓰는 줄이에요: ' + m[2];
     line.to = 't';
     op.ev.push({ on: m[1].split(/\s*[·,]\s*/), op: line });
   }
@@ -684,17 +697,221 @@
     if (!op.n) return err('영역 뒤에 이름을 적어요 (영역 불바다 | 진입·시작: 피해 5 화염)');
     if (/^(내성|대상)/.test(op.d)) return err('영역의 지속은 내다음턴끝 · 내다음턴시작 · 내턴끝 · 조우 가운데 하나예요');
     for (var i = 1; i < parts.length; i++) {
-      var bad = zonePart(op, parts[i]);
+      var bad = readPart(ZONE_PART, op, parts[i]);
       if (bad) return err('영역 — ' + bad);
     }
+    if (op.to === 't' && !(op.size && op.size[0] === '폭발')) return err('영역 — 「대상 발밑」 에는 크기를 같이 적어요 (폭발 1)');
     return op;
   }
-  function zonePart(op, t) {
-    var row = ZONE_PART.filter(function (r) {
+  /* 「 | 」 로 나눈 칸 하나를 표에서 찾아 읽는다. 틀리면 까닭 */
+  function readPart(table, op, t) {
+    var row = table.filter(function (r) {
       return r[0].test(t);
     })[0];
     return row ? row[1](op, row[0].exec(t)) : t ? '모르는 칸: ' + t : '빈 칸';
   }
+  /* ---------- 12-30 망령 「오브젝트를 배치하던가, 미니언 같은 적을 전투에 부르기 · 미니언 소환은 그 외에도 쓸 곳이 많을듯 · 드루이드 같은 소환물」:
+   * 소환 이름 [수] | 무엇 | 수치 | 자리 | 있는 동안: … | 쓰러지면 N칸: …  — 맵툴 짝은 Lib:4E 의 sum_put · sum_make · sum_stat · sum_die · sum_sync ---------- */
+  var DEF_KEY = { 'AC': 'AC', '인내': 'Fort', '반사': 'Reflex', '의지': 'Will' },
+    VS_KEY = { 'AC': 'AC', '인내': 'Fort', '반사': 'Ref', '의지': 'Will' };
+  function setter(k, i) {
+    return function (op, m) {
+      op[k] = i ? m[i] : 1;
+    };
+  }
+  /* 방어 AC 18,인내+2 — 띄고 적은 수는 그 값, +N 은 부른 사람의 방어에 더하기 */
+  function summonDefense(op, m) {
+    var bad = '';
+    m[1].split(/[,，]/).forEach(function (x) {
+      var d = /^\s*(AC|인내|반사|의지|모든방어)\s*([+\-])?\s*(\d+)\s*$/.exec(x);
+      if (!d) {
+        bad = bad || x;
+        return;
+      }
+      (d[1] === '모든방어' ? Object.keys(DEF_KEY) : [d[1]]).forEach(function (k) {
+        (d[2] ? op.dm : op.df)[DEF_KEY[k]] = d[2] ? +(d[2] + d[3]) : +d[3];
+      });
+    });
+    return bad ? '방어를 못 읽었어요: ' + bad + ' (방어 AC 18,인내 16 또는 방어 AC+2)' : '';
+  }
+  function summonAttack(op, m) {
+    var a = { n: m[1] || '공격', b: m[2], vs: m[3], v: '', ty: '', rng: '근접 1', fx: [] },
+      bits = (m[4] || '').split(/\s*→\s*/),
+      rng = /\(([^()]+)\)\s*$/.exec(bits[0]),
+      dmg = /^피해\s+(\S+)(?:\s+(\S+))?$/.exec(bits[0].replace(/\([^()]+\)\s*$/, '').trim());
+    if (rng) a.rng = rng[1].trim();
+    if (dmg) {
+      a.v = dmg[1];
+      a.ty = dmg[2] || '';
+    } else if (bits[0].replace(/\([^()]+\)\s*$/, '').trim())
+      return '공격을 못 읽었어요: ' + bits[0] + ' (공격 물기 +12 vs AC 피해 1d8+4 화염 (근접 1))';
+    if (a.v && !isExpr(a.v)) return '공격의 피해를 못 읽었어요: ' + a.v;
+    if (a.ty && !a.ty.split(/[,，]/).every(typeKo)) return '모르는 속성: ' + a.ty;
+    for (var i = 1; i < bits.length; i++) {
+      var line = parseLine(bits[i], true);
+      if (line.err) return line.err;
+      if (!/^[hmce]$/.test(line.w) || /^(zone|sum|ps|pe|uses|ally)$/.test(line.k)) return '공격에 붙일 수 없는 줄이에요: ' + bits[i];
+      a.fx.push(line);
+    }
+    op.atk.push(a);
+  }
+  /* 「있는 동안: 저항 5」(부른 쪽이 받는 것 · on) · 「몸: 저항 5 화염」(불러낸 것 자신 · own) */
+  function summonAlways(key) {
+    return function (op, m) {
+      var line = parseLine('상시: ' + m[1], false);
+      if (line.err) return line.err;
+      if (!/^(ps|mod)$/.test(line.k)) return '여기에는 보정 · 저항 · 재생 · 밀림감소 같은 늘 켜진 능력만 와요: ' + m[1];
+      op[key].push(line);
+    };
+  }
+  function summonDeath(op, m) {
+    var line = parseLine(m[3], false);
+    if (line.err) return line.err;
+    if (line.w !== 'e' || /^(zone|sum|ps|pe|uses|ally|half)$/.test(line.k)) return '「쓰러지면:」 에는 못 쓰는 줄이에요: ' + m[3];
+    if (m[1]) op.dr = +m[1];
+    if (m[2]) op.dw = m[2];
+    op.die.push(line);
+  }
+  var SUMMON_PART = [
+    [/^(미니언|소환수)$/, setter('kind', 1)],
+    [
+      /^HP\s*(\S+)$/i,
+      function (op, m) {
+        op.hp = m[1];
+        return isExpr(m[1]) ? '' : 'HP 를 못 읽었어요: ' + m[1];
+      }
+    ],
+    [/^방어\s*(.+)$/, summonDefense],
+    [/^크기\s*([1-6])$/, setter('sz', 1)],
+    [/^이동력?\s*(\d+)$/, setter('mv', 1)],
+    [/^거리\s*(\d+)$/, setter('far', 1)],
+    [/^대상\s*곁$/, setter('by')],
+    [/^원기\s*그대로$/, setter('free')],
+    [/^공격\s+(?:(.+?)\s+)?([+\-]\d+|근력|건강|민첩|지능|지혜|매력)\s*vs\s*(AC|인내|반사|의지)(?:\s+(.*))?$/i, summonAttack],
+    [
+      /^명령\s+(?!없으면)([^\s:：][^:：]*?)\s*[:：]\s*(.+)$/,
+      function (op, m) {
+        op.cmd.push({ n: m[1], t: m[2] });
+      }
+    ],
+    [/^몸\s*[:：]\s*(.+)$/, summonAlways('own')],
+    [/^있는\s*동안\s*[:：]\s*(.+)$/, summonAlways('on')],
+    [/^(?:쓰러지면|부서지면)(?:\s*(\d+)칸)?(?:\s*(적|아군|모두))?\s*[:：]\s*(.+)$/, summonDeath],
+    [/^명령\s*없으면\s*[:：]\s*(.+)$/, setter('ins', 1)]
+  ];
+  function summonOp(word, text, w, err) {
+    var parts = text.split('|').map(function (x) {
+        return x.trim();
+      }),
+      head = /^(.*?)(?:\s+(\d+)(?:마리|개)?)?$/.exec(parts[0]),
+      op = { w: w, k: 'sum', to: 's', n: head[1], q: +(head[2] || 1), kind: '', df: {}, dm: {}, atk: [], cmd: [], on: [], own: [], die: [] };
+    op.raw = (word + ' ' + parts.join(' | ')).trim();
+    if (word === '오브젝트') op.kind = '오브젝트';
+    if (!op.n) return err(word + ' 뒤에 이름을 적어요 (소환 사막 전갈 3 | 미니언)');
+    if (op.q > 12) return err('한 번에 열둘까지 부를 수 있어요');
+    for (var i = 1; i < parts.length; i++) {
+      var bad = readPart(SUMMON_PART, op, parts[i]);
+      if (bad) return err(word + ' — ' + bad);
+    }
+    if (op.by) op.to = 't';
+    return op;
+  }
+  /* 명중을 능력으로 적은 공격: 시트가 셈해 주면(ctx.hit — js/app/06_mtdata.js) 그것, 아니면 수정치 + 반레벨 */
+  function summonHit(a, ctx) {
+    if (/^[+\-]/.test(a.b)) return { am: +a.b, v: a.v && calc(a.v, ctx) };
+    return (ctx.hit && ctx.hit(a)) || { am: (ctx[AB[a.b]] || 0) + Math.floor((ctx.lv || 1) / 2), v: a.v && calc(a.v, ctx) };
+  }
+  function summonAct(n) {
+    return /기회/.test(n) ? '기회 행동' : /개입/.test(n) ? '즉각 개입' : /반응/.test(n) ? '즉각 반응' : /간략/.test(n) ? '간략 행동' : '일반 행동';
+  }
+  function summonRow(n) {
+    var row = { n: n, k: '', kw: '', u: 0, act: summonAct(n), rng: '', trg: '', tgt: '', eff: '', spc: '', hit: '', miss: '' };
+    return Object.assign(row, { vs: '', dm: 0, half: 0, dty: '', mob: 1 });
+  }
+  function summonTarget(rng) {
+    if (!/폭발|분사|범위|벽/.test(rng)) return '한 개체';
+    return /적/.test(rng) ? '범위 안의 모든 적' : '범위 안의 모든 개체';
+  }
+  /* 적은 공격 · 명령 → 맵툴 파워 자료 한 칸(js/mon_mt.js 가 몬스터 파워로 내보내는 꼴) */
+  function summonPower(a, ctx) {
+    var h = summonHit(a, ctx),
+      d = /^(\d+)(d.*)$/i.exec(h.v || ''),
+      row = Object.assign(summonRow(a.n), {
+        rng: a.rng,
+        tgt: summonTarget(a.rng),
+        vs: VS_KEY[a.vs.toUpperCase()] || VS_KEY[a.vs],
+        dty: a.ty,
+        am: h.am,
+        ah: 'mhit',
+        dt: d ? +d[1] : +(h.v || 0),
+        dd: d ? d[2] : h.v ? 'd1' : ''
+      });
+    if (a.fx.length) row.fx = compile(a.fx, ctx);
+    if (
+      a.fx.some(function (x) {
+        return x.k === 'half';
+      })
+    )
+      row.half = 1;
+    return row;
+  }
+  function summonCommand(c) {
+    return Object.assign(summonRow(c.n), { eff: c.t });
+  }
+  function summonLabel(o, ctx) {
+    return [
+      o.hp && 'HP ' + calc(o.hp, ctx),
+      o.atk
+        .map(function (a) {
+          return a.n + ' ' + sign(summonHit(a, ctx).am) + ' vs ' + a.vs;
+        })
+        .join(', '),
+      o.on.length &&
+        '있는 동안 ' +
+          o.on
+            .map(function (x) {
+              return strOp(x, false).replace(/^상시: (보정 )?/, '');
+            })
+            .join(', '),
+      o.die.length &&
+        (o.kind === '오브젝트' ? '부서지면 ' : '쓰러지면 ') +
+          o.die
+            .map(function (x) {
+              return zoneLine(x, ctx);
+            })
+            .join(', ')
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  var SUMMON_KIND = { '미니언': 'm', '소환수': 's', '오브젝트': 'o' };
+  function summonOut(o, b, ctx) {
+    var hp = o.hp ? +calc(o.hp, ctx) : o.kind === '미니언' ? 1 : 0,
+      out = Object.assign(b, { k: 'sum', n: o.n, q: o.q, kd: SUMMON_KIND[o.kind] || '', lab: summonLabel(o, ctx) });
+    if (hp) out.hp = hp;
+    if (Object.keys(o.df).length) out.df = o.df;
+    if (Object.keys(o.dm).length) out.dm = o.dm;
+    if (o.sz) out.sz = +o.sz;
+    if (o.mv) out.mv = +o.mv;
+    if (o.far) out.r = +o.far;
+    if (o.ins) out.ins = o.ins;
+    if (o.free) out.fre = 1;
+    if (o.atk.length + o.cmd.length)
+      out.pw = o.atk
+        .map(function (a) {
+          return summonPower(a, ctx);
+        })
+        .concat(o.cmd.map(summonCommand));
+    ['on', 'own'].forEach(function (k) {
+      if (!o[k].length) return;
+      out[k] = compile(o[k], ctx).map(function (q) {
+        return alwaysRow(q, o.n);
+      });
+    });
+    if (o.die.length) out.die = { r: o.dr || 1, sd: ZONE_SIDE[o.dw] || 3, fx: compile(o.die, ctx) };
+    return out;
+  }
+
   /* 색을 안 골랐으면 안의 피해 속성으로, 아군만 받는 영역이면 초록 */
   function zoneColor(o) {
     var ty = o.ev
@@ -722,6 +939,7 @@
           return '안에서 ' + (x.k === 'st' ? x.s.join(' · ') : strOp(x, false).replace(/^상시: (보정 )?/, ''));
         })
         .join(' · '),
+      o.to === 't' && '대상 발밑',
       o.fol && '같이 움직임',
       o.keep && o.keep + ' 행동으로 유지'
     ]
@@ -832,6 +1050,11 @@
     }
     if (/^강화(\s|\||$)/.test(line))
       return boostOp(line.slice(2).trim(), w, function (t) {
+        return { err: t, raw: raw };
+      });
+    var call = /^(소환|오브젝트)(?=\s|\||$)/.exec(line);
+    if (call)
+      return summonOp(call[1], line.slice(call[1].length).trim(), m ? w : 'e', function (t) {
         return { err: t, raw: raw };
       });
     if (/^영역(\s|\||$)/.test(line))
@@ -1062,7 +1285,7 @@
   function strOp(o, isAtk) {
     if (o.raw && (o.k === 'stat' || o.k === 'grant' || o.k === 'gear' || o.k === 'morph')) return o.raw;
     if (o.k === 'ps' || o.k === 'pe') return (o.w === 'p' ? '상시: ' : '') + o.raw;
-    if (o.k === 'zone') return (o.w === 'e' ? '' : WHEN_KO[o.w] + ': ') + o.raw;
+    if (o.k === 'zone' || o.k === 'sum') return (o.w === 'e' ? '' : WHEN_KO[o.w] + ': ') + o.raw;
     if (o.k === 'uses') return '횟수 ' + o.n;
     var def = isAtk === false ? 'e' : 'h',
       pre = o.k === 'half' ? '빗나감: ' : o.w === def ? '' : WHEN_KO[o.w] + ': ',
@@ -1146,6 +1369,7 @@
       return boostOut(o, ctx);
     },
     zone: zoneOut,
+    sum: summonOut,
     dmg: function (o, b, ctx) {
       return Object.assign(b, { k: 'dmg', v: calc(o.v, ctx), ty: o.ty });
     },

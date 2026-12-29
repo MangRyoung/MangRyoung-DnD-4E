@@ -2,7 +2,7 @@
   /* ---------- 자동화 구문 탭 (2026-11-24) ----------
    * ch.fx = { 파워 id: 구문 글 }. 추천은 영어 원문을 읽어 보여 주기만 하고, 「추천 넣기」 를 눌러야 시트에 들어간다. 내보낼 때는 시트 구문만 나간다. */
   /* 12-21 망령 「구문 추천기 … 개선하고 추가」: 추천 줄 — 영어 원문은 D4EFx.suggest, 한글로 적은 글(홈브류 · 직접 만든 파워)은 D4EFxKo 가 읽는다 */
-  function fxSuggest(sp, isAtk, name) {
+  function fxSuggest(sp, isAtk, name, el) {
     var zone = D4EFxZone.read(
         [
           sp['Hit'],
@@ -15,10 +15,44 @@
           .join('. '),
         name
       ),
-      en = D4EFx.suggest(sp, isAtk).concat(zone || []);
-    if (en.length > (zone ? 1 : 0) || !D4EFxKo.hasKo(sp)) return en;
+      sum = summonLine(el || { sp: sp, n: name }),
+      en = D4EFx.suggest(sp, isAtk).concat(zone || [], sum || []);
+    if (en.length > (zone ? 1 : 0) + (sum ? 1 : 0) || !D4EFxKo.hasKo(sp)) return en;
     return D4EFxKo.power(sp, isAtk, name);
   }
+  /* 12-30 망령 「드루이드 같은 소환물은 관리가 현재 안되는가 보더라」: 소환 파워의 글에서 읽은 소환수 한 줄(js/fx_sum.js). 이름의 「소환」 은 뗀다 */
+  function summonLine(p) {
+    var t = TR(p) || {},
+      ko = t.f || {},
+      sp = Object.assign({}, p.sp);
+    if (!/\bsummoning\b/i.test(sp['Keywords'] || '')) return '';
+    ['Instinctive Effect', 'Intrinsic Nature'].forEach(function (k) {
+      if (ko[k]) sp[k] = ko[k];
+    });
+    return D4EFxSum.read(
+      sp,
+      String(t.n || p.n || '')
+        .replace(/^Summon\s+|\s*소환$|^소환\s+/i, '')
+        .trim()
+    );
+  }
+  /* 맵툴로 내보낼 구문: 소환 파워인데 불러내는 줄이 없으면 글에서 읽은 줄을 저절로 붙인다(다른 줄만 적어 둔 시트도 소환수가 나오게) */
+  function withSummon(p, text) {
+    var line = D4ESumUi.namesIn(text).length ? '' : summonLine(p);
+    return [text, line].filter(Boolean).join('\n');
+  }
+  D4ESumUi.addStore({
+    has: function (input) {
+      return !!cur && input.hasAttribute('data-fx');
+    },
+    get: function () {
+      return cur.sumImg;
+    },
+    set: function (pics) {
+      cur.sumImg = pics;
+      saveChars();
+    }
+  });
   function fxPowers() {
     var out = [];
     ownedOf(res, 'Power')
@@ -81,7 +115,7 @@
             isAtk = !!attackInfo(p, actx),
             have = cur.fx[p.id] || '',
             mk = MK.fx(p0.n),
-            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk, nm(p0))),
+            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk, nm(p0), p0)),
             pr = F.parse(have, isAtk),
             u = usageClass(p),
             same = have && sug.join('\n') === F.str(pr.ops, isAtk);
