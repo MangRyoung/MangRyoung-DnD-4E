@@ -179,7 +179,7 @@
       await D4EShare.put(id, d);
       noteArmaLocal(id, d);
     }
-    return { can: can, model: armaModel(teamBuilt(row).ch), sum: d.sum };
+    return { can: can, model: armaModel(teamBuilt(row).ch, trusted), sum: d.sum };
   }
   function sleepTick(ok) {
     setTimeout(ok, 500);

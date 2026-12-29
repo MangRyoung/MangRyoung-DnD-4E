@@ -72,6 +72,7 @@
       ];
     if (D4EArma.addOf(e)) t.push('<span class="arc-up">끼면 슬롯 ' + (D4EArma.addOf(e) > 0 ? '+' : '') + D4EArma.addOf(e) + '</span>');
     if (+sp['Level']) t.push('<span>' + esc(sp['Level']) + '레벨부터</span>');
+    if (D4EArma.isReward(e)) t.push('<span class="arc-up">보상 전용</span>');
     if (o.set) t.push('<span class="arc-set">' + esc(o.set) + '</span>');
     return '<div class="arc-tags">' + t.join('') + '</div>';
   }

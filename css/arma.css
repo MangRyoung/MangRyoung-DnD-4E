@@ -34,6 +34,7 @@
 .ar-ed-top{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--a-line)}
 .ar-ed-top h3{margin:0;padding:0;border:0;font-size:17px}.ar-ed-top .mtx{position:static;margin-left:4px}
 .ar-common{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--a-sub);cursor:pointer}
+.ar-rw{display:block;margin-top:8px;font-size:13px;cursor:pointer}
 .ar-ed-cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);overflow:hidden}
 .ar-ed-prev{overflow:auto;padding:16px;background:color-mix(in srgb,var(--a-sub) 7%,var(--a-card));border-right:1px solid var(--a-line)}
 .ar-ed-prev>p{margin:8px 2px 0;font-size:12px;color:var(--a-sub)}

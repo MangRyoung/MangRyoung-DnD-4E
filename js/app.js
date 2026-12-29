@@ -6050,10 +6050,16 @@
       return a.n < b.n ? -1 : 1;
     });
   }
+  /* 12-29 망령 「마을 성장 보상은 아르마 강화/추가로 할 것 같아」: 보상 전용(D4EArma.isReward)은 GM 이 주거나 세션 노트의 대장간에서 만들어야 가방에 들어간다 — 고르기 목록 · 맵툴 가방에는 가진 사람에게만 */
+  function armaFree(gm) {
+    return armaAll().filter(function (e) {
+      return gm || !D4EArma.isReward(e);
+    });
+  }
   /* 이 세팅에 아르마가 하나도 없으면 칸을 숨긴다(GM 은 첫 아르마를 만들 수 있게 보인다).
      12-22 망령 「웹툴에서 슬롯 조절은 왜 안되고」: 팀 시트에서도 주인 · GM(ch.can)이면 낀 것이 없어도 보인다 */
   function armaShown(ch) {
-    return armaWorn(ch).length > 0 || (armaCan(ch) && (armaAll().length > 0 || isGM('house')));
+    return armaWorn(ch).length > 0 || (armaCan(ch) && (armaFree().length > 0 || armaBag(ch).length > 0 || isGM('house')));
   }
   function armaCan(ch) {
     return ch === cur || !!ch.can;
@@ -6096,7 +6102,7 @@
     armaRedraw();
   }
   /* 12-19 망령 「물론 제작기 창으로 보내버리면 안되는거 알지?」: 아르마 칸을 고치는 일은 이 표 한 벌 — 제작기 화면(cur)과 세션 노트(20_from_notes noteArma)가 같이 쓴다.
-     x = {k 할 일(on · off · swap · bag · drop · pick · slots), id 아르마, i 고른 번호, d 슬롯 ±}. 못 하면 까닭 글을 돌려준다 */
+     x = {k 할 일(on · off · swap · bag · drop · up · pick · slots), id 아르마, from 강화 전 아르마, i 고른 번호, d 슬롯 ±}. 못 하면 까닭 글을 돌려준다 */
   var ARMA_OPS = {
     on: function (ch, q, x) {
       var e = db.byId[x.id],
@@ -6132,6 +6138,21 @@
     drop: function (ch, q, x) {
       armaBagSet(q, x.id, false);
       if (q.armaPick) delete q.armaPick[x.id];
+    },
+    /* 12-29: 강화 — 가진 것(from)을 강화판(id)으로 바꾼다. 끼고 있었으면 그 자리에 끼운 채로, 고른 번호도 물려준다 */
+    up: function (ch, q, x) {
+      var e = db.byId[x.id],
+        worn = (q.arma || []).indexOf(x.from),
+        picks = q.armaPick || {};
+      if (!e) return D4EArmaKind.term('없는 아르마예요');
+      if (worn < 0 && (q.armaBag || []).indexOf(x.from) < 0) return D4EArmaKind.term('강화할 아르마를 가지고 있지 않아요');
+      if (picks[x.from] != null) {
+        picks[x.id] = picks[x.from];
+        delete picks[x.from];
+      }
+      armaBagSet(q, x.from, false);
+      if (worn >= 0) q.arma[worn] = x.id;
+      else armaBagSet(q, x.id, true);
     },
     pick: function (ch, q, x) {
       (q.armaPick = q.armaPick || {})[x.id] = +x.i;
@@ -6315,7 +6336,7 @@
   function armaRest() {
     var worn = armaWorn(cur),
       bag = armaBag(cur);
-    return armaAll().filter(function (e) {
+    return armaFree(isGM('house')).filter(function (e) {
       return worn.indexOf(e) < 0 && bag.indexOf(e) < 0;
     });
   }
@@ -6742,7 +6763,7 @@
         return e.id;
       });
     return bag.concat(
-      D4EArmaPack.filter(ch.team, armaAll()).filter(function (e) {
+      D4EArmaPack.filter(ch.team, armaFree()).filter(function (e) {
         return worn.indexOf(e.id) < 0 && have.indexOf(e.id) < 0;
       })
     );
@@ -6838,7 +6859,7 @@
     };
   }
   /* 세션 노트가 자기 화면에 그리는 아르마 칸 — 낀 것 · 가방 · 낄 수 있는 것(못 끼면 까닭), 슬롯 */
-  function armaModel(ch) {
+  function armaModel(ch, gm) {
     var worn = armaWorn(ch),
       bag = armaBag(ch),
       card = function (e) {
@@ -6870,7 +6891,7 @@
         return o;
       }),
       bag: bag.map(withWhy),
-      shelf: armaAll()
+      shelf: armaFree(gm)
         .filter(function (e) {
           return worn.indexOf(e) < 0 && bag.indexOf(e) < 0;
         })
@@ -11370,7 +11391,7 @@
       await D4EShare.put(id, d);
       noteArmaLocal(id, d);
     }
-    return { can: can, model: armaModel(teamBuilt(row).ch), sum: d.sum };
+    return { can: can, model: armaModel(teamBuilt(row).ch, trusted), sum: d.sum };
   }
   function sleepTick(ok) {
     setTimeout(ok, 500);

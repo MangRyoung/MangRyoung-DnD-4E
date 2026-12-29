@@ -64,6 +64,10 @@
       return p.atk;
     });
   }
+  /* 12-29: 마을 성장 · 사냥 재료로 얻는 것 — sp['얻는 길'] = '보상' */
+  function isReward(e) {
+    return (e.sp || {})['얻는 길'] === '보상';
+  }
   function costOf(e) {
     var s = String((e.sp || {})['슬롯'] || '').trim();
     return s === '' ? 1 : Math.max(0, +s || 0);
@@ -189,6 +193,7 @@
     if (costOf(e) !== 1) a.push('슬롯 ' + costOf(e));
     if (addOf(e)) a.push('슬롯 ' + (addOf(e) > 0 ? '+' : '') + addOf(e) + ' 늘림');
     if ((e.sp || {})['장비 조건']) a.push('조건: ' + e.sp['장비 조건']);
+    if (isReward(e)) a.push('보상 전용');
     return a.join(' · ');
   }
 
@@ -719,7 +724,10 @@
         '',
         field('같이 못 끼는 부위', partTags('arBan', sp['착용 불가 부위'], true, '직접 적기 — 쉼표로 여럿')) +
           field('둘까지 낄 수 있게 하는 부위', partTags('arTwo', sp['부위 2개'], true, '직접 적기'), '예: 결전의 종 — 공격성') +
-          field('장비 조건', text('arC', sp['장비 조건'], '글로 — GM 이 보고 판단'), '레벨 조건은 위 「최소 레벨」')
+          field('장비 조건', text('arC', sp['장비 조건'], '글로 — GM 이 보고 판단'), '레벨 조건은 위 「최소 레벨」') +
+          '<label class="ar-rw"><input type="checkbox" id="arRw"' +
+          (isReward(el) ? ' checked' : '') +
+          '> 보상 전용 <span class="hint">마을 성장 · 사냥 재료로 얻는 것. PL 의 고르기 목록에 안 나오고, GM 이 주거나 노트의 대장간에서 만들면 가방에 들어가요</span></label>'
       ) +
       group('수치', '시트에 바로 더해져요', rowsBox('arStats', statRows(el.r), 'stat', '+ 수치')) +
       group(
@@ -834,6 +842,7 @@
     setSp(sp, '착용 불가 부위', find(box, 'arBan').value.trim());
     setSp(sp, '부위 2개', find(box, 'arTwo').value.trim());
     setSp(sp, '장비 조건', find(box, 'arC').value.trim());
+    setSp(sp, '얻는 길', find(box, 'arRw').checked ? '보상' : '');
     setSp(sp, 'Level', +find(box, 'arL').value > 0 ? String(+find(box, 'arL').value) : '');
     setSp(sp, 'Property', find(box, 'arProp').value.trim());
     setSp(sp, 'Special', find(box, 'arSpec').value.trim());
@@ -927,7 +936,7 @@
   }
   function nextBlank(out) {
     var el = blank();
-    ['부위', '분류'].forEach(function (k) {
+    ['부위', '분류', '얻는 길'].forEach(function (k) {
       setSp(el.sp, k, out.sp[k]);
     });
     return el;
@@ -1084,6 +1093,7 @@
     kindColor: D4EArmaKind.color,
     hasPower: hasPower,
     hasAttack: hasAttack,
+    isReward: isReward,
     costOf: costOf,
     slotsFor: slotsFor,
     maxOf: maxOf,

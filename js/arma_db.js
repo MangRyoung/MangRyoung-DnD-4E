@@ -19,7 +19,7 @@
   /* ---------- 자료 ---------- */
   function rows() {
     return D4EHouse.all().filter(function (d) {
-      return !d.off && D4EArma.is(d.el);
+      return !d.off && D4EArma.is(d.el) && (gm() || !D4EArma.isReward(d.el));
     });
   }
   function setName(id) {
