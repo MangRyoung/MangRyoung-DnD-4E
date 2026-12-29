@@ -69,13 +69,12 @@
       types = Object.keys(D4EFx.types).map(function (k) {
         return D4EFx.types[k];
       });
-    if (!hit) return null;
+    var sure = !hit && /(?:확정|자동)(?:으로)?\s*명중/.test(text);
+    if (!hit && !sure) return null;
     var ty = dmg && types.indexOf(dmg[2]) >= 0 ? ' ' + dmg[2] : '';
     return D4EArmaAtk.split(
       '공격: 고정 ' +
-        hit[1].replace(/\s/g, '') +
-        ' vs ' +
-        hit[2] +
+        (sure ? '확정 명중' : hit[1].replace(/\s/g, '') + ' vs ' + hit[2]) +
         (dmg ? ' · 피해 ' + dmg[1].replace(/\s/g, '') + ty : '') +
         (/빗나가(?:도|면)[^.]*절반/.test(text) ? ' · 빗나가면 절반' : '')
     ).atk;
@@ -215,7 +214,7 @@
   }
   /* 글에서 읽은 구문 가운데 칸에 아직 없는 줄 */
   function fxSuggestions(g) {
-    return D4EFxKo.lines(g.s, { loose: true }).filter(function (l) {
+    return D4EFxKo.lines(g.s, { loose: true, name: g.t }).filter(function (l) {
       return g.fx.indexOf(l) < 0;
     });
   }
@@ -280,13 +279,15 @@
     },
     'data-ghit': function (box) {
       var a = atkOrBlank(box);
+      /* 「명중 추천」 을 누른 것은 굴리겠다는 뜻 — 확정이었으면 반사로 돌린다 */
+      if (D4EArmaAtk.isSure(a)) a.vs = 'Reflex';
       a.hit = hitOf(lvOf(box), a.vs);
       setAtk(box, a);
     },
     'data-gdmg': function (box, v) {
       var a = atkOrBlank(box),
         ty = (/\s+[가-힣].*$/.exec(a.dmg || '') || [''])[0];
-      if (!a.hit) a.hit = hitOf(lvOf(box), a.vs);
+      if (!a.hit && !D4EArmaAtk.isSure(a)) a.hit = hitOf(lvOf(box), a.vs);
       a.dmg = v + ty;
       setAtk(box, a);
     },
@@ -318,7 +319,7 @@
       });
     if (ev.type === 'click' && t === ev.currentTarget) return close();
     if (ev.type === 'click' && !fxb && t.closest('button')) return onClick(box, t.closest('button'));
-    if (ev.type === 'change' && t.matches('[data-k="aMode"]')) D4EArmaAtk.modeShow(t);
+    if (ev.type === 'change') D4EArmaAtk.modeShow(t);
     if (ev.type === 'change' && t.matches('[data-g="lv"]')) {
       q(box, '[data-gdcs]').innerHTML = dcButtons(lvOf(box));
       q(box, '[data-gatks]').innerHTML = atkButtons(lvOf(box));

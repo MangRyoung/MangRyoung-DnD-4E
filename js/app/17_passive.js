@@ -340,6 +340,7 @@
     if (o.k === 'mv') return o.m + ' ' + (o.v || '') + '칸 (' + who + ')';
     if (o.k === 'og') return who + ' 지속 피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + d;
     if (o.k === 'note') return '메모: ' + o.t;
+    if (o.k === 'dmg') return who + '에게 피해 ' + o.v + (o.ty ? ' ' + o.ty : '') + ' (굴림 없이)';
     if (o.k === 'stat') return '시트 수치 ' + (o.raw || '').replace(/^수치\s*/, '');
     if (o.k === 'grant') return '시트에 얻기: ' + (db.get(o.id) ? nm(db.get(o.id)) : o.id);
     if (o.k === 'gear') return '고를 때 주 무기를 ' + o.id + ' 로';

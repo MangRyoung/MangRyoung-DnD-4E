@@ -54,6 +54,7 @@
         [
           ['st', '상태 걸기', '상태', 1, 'pw pas off card rage'],
           ['og', '지속 피해', '지속피해', 1, 'pw pas off card rage'],
+          ['dmg', '바로 피해(굴림 없이)', '피해', 1, 'pw pas off card rage'],
           ['mod', '보정(명중 · 피해 · 방어)', '보정', 1],
           ['give', '이름 붙은 상태 부여', '부여', 1, 'pw pas off card rage'],
           ['thp', '임시 HP', '임시HP', 1, 'pw pas off card rage'],
@@ -68,6 +69,7 @@
           ['note', '메모(글만 찍기)', '메모', 0, 'pw pas off card rage']
         ]
       ],
+      ['맵에 남기기', [['zone', '영역 전개', '영역', 0, 'pw pas off card rage']]],
       [
         '늘 켜진 능력',
         [
@@ -123,6 +125,16 @@
       '치명타: 상태 멍함',
       '효과: 시프트 1 자신'
     ],
+    ZONE_WHEN = [
+      ['진입·시작', '들어오거나 안에서 턴을 시작하면'],
+      ['시작', '안에서 턴을 시작하면'],
+      ['끝', '안에서 턴을 마치면'],
+      ['진입·끝', '들어오거나 안에서 턴을 마치면'],
+      ['진입', '들어오면']
+    ],
+    /* 영역이 하는 일의 보기 */
+    ZONE_LINES = ['피해 5 화염', '피해 1d6+지혜 광휘', '상태 감속', '지속피해 5 독', '밀기 1', '임시HP 5', '회복 서지'],
+    ZONE_INSIDE = ['상태 실명', '상태 전투불리', '보정 명중-2', '보정 AC+2,반사+2', '저항 5 화염', '취약 5 냉기', '재생 5'],
     /* 글 칸의 안내: 동작마다 무엇을 적는지 */
     TEXT_HINT = {
       grant: '얻을 요소 이름이나 id (파워 · 숙련 · 재주)',
@@ -273,6 +285,58 @@
         '</datalist>'
     );
   }
+  function hintInput(k, id, list, hint, label) {
+    return (
+      '<input type="text" data-fb="' +
+      k +
+      '" list="' +
+      id +
+      '" placeholder="' +
+      hint +
+      '" aria-label="' +
+      label +
+      '"><datalist id="' +
+      id +
+      '">' +
+      opts(list) +
+      '</datalist>'
+    );
+  }
+  /* 12-30 망령 「광역으로 영역전개 하는 파워라던가도」: 영역 이름 · 크기 · 누구 · 지속 · 유지와, 안에서 무슨 일이 생기는지. 비워 둔 칸은 안 적는다 */
+  function zoneParts(F, target) {
+    var id = 'fxbz-' + target.replace(/[^\w-]/g, '_');
+    return part(
+      'zone',
+      '<input type="text" data-fb="zName" placeholder="영역 이름 (불바다)" aria-label="영역 이름">' +
+        sel('zShape', ['폭발', '분사', '벽'], '크기', ['', '크기: 파워의 범위대로']) +
+        numIn('zSize', 2, '몇 칸', 1) +
+        sel(
+          'zWho',
+          [
+            ['적', '적에게만'],
+            ['아군', '아군에게만'],
+            ['나빼고', '쓴 사람만 빼고']
+          ],
+          '누구에게',
+          ['', '모두에게']
+        ) +
+        sel('zDur', ['내다음턴시작', '내턴끝', '조우'], '지속', ['', '내 다음 턴 끝까지']) +
+        sel(
+          'zKeep',
+          ['간략', '이동', '일반'].map(function (a) {
+            return [a, a + ' 행동으로 유지'];
+          }),
+          '유지',
+          ['', '유지 없음']
+        ) +
+        sel('zColor', F.zoneColors, '색', ['', '색: 알아서']) +
+        '<label><input type="checkbox" data-fb="zTerr">험지</label><label><input type="checkbox" data-fb="zFol">나를 따라 움직임</label>' +
+        '<i class="fxb-br">안에서</i>' +
+        sel('zOn', ZONE_WHEN, '언제') +
+        hintInput('zFx', id, ZONE_LINES, '피해 5 화염', '그때 생기는 일') +
+        hintInput('zIn', id + '-i', ZONE_INSIDE, '안에 있는 동안: 보정 명중-2', '안에 있는 동안')
+    );
+  }
   function html(target, kind, names) {
     var F = window.D4EFx,
       who = WHO[kind] || ['대상', '자신'];
@@ -307,12 +371,13 @@
       ) +
       part('heal', sel('healK', HEAL, '회복 방식')) +
       part(
-        'thp heal',
+        'thp heal dmg',
         '<input type="text" data-fb="expr" placeholder="1d6+레벨" aria-label="양(식)">' +
           EXPR.map(function (t) {
             return '<button type="button" data-fxb-tok="' + t + '">' + t + '</button>';
           }).join('')
       ) +
+      part('dmg', sel('dmgTy', typeNames(), '피해 속성', ['', '속성 없음'])) +
       part('mv', sel('mvK', F.moves, '이동 종류') + '<input type="number" data-fb="mvN" value="1" min="1" aria-label="칸 수">칸') +
       part(
         'save',
@@ -320,6 +385,7 @@
       ) +
       abilityParts(F) +
       boostParts(F, target, kind, names) +
+      zoneParts(F, target) +
       part('etc note give grant gear morph', '<input type="text" data-fb="text" placeholder="글 · 상태 이름" aria-label="글">') +
       part(
         'ally',
@@ -369,6 +435,24 @@
       })
       .join(' | ');
   }
+  /* 영역 줄: 이름 [지속] | 크기 | 누구 | … */
+  function zoneBody(v, n, root) {
+    return [
+      (v('zName') + ' ' + v('zDur')).trim(),
+      v('zShape') && v('zShape') + ' ' + n('zSize'),
+      v('zWho'),
+      ticked(root, 'zTerr').length && '험지',
+      v('zKeep') && '유지 ' + v('zKeep'),
+      ticked(root, 'zFol').length && '따라감',
+      v('zColor') && '색 ' + v('zColor'),
+      v('zFx') && v('zOn') + ': ' + v('zFx'),
+      v('zIn') && '안: ' + v('zIn')
+    ]
+      .filter(function (x, i) {
+        return !i || x;
+      })
+      .join(' | ');
+  }
   /* 12-29 에 늘어난 동작의 인자: 동작 키 → 글(v 칸 값, n 수, root) */
   var BODY_MORE = {
     terr: function (v) {
@@ -408,7 +492,11 @@
     uses: function (v, n) {
       return n('useN');
     },
-    boost: boostBody
+    boost: boostBody,
+    zone: zoneBody,
+    dmg: function (v) {
+      return v('expr') + ' ' + v('dmgTy');
+    }
   };
   /* 조합기에 고른 것 → 구문 한 줄 */
   function lineOf(root) {
@@ -489,6 +577,7 @@
     });
     root.querySelector('.fxb-tail').hidden = !act[3];
     root.querySelector('[data-fb="when"]').hidden = ALWAYS.split(' ').indexOf(key) >= 0;
+    root.querySelector('[data-fb="zSize"]').hidden = !root.querySelector('[data-fb="zShape"]').value;
     root.querySelector('[data-fb="bName"]').hidden = root.querySelector('[data-fb="bSel"]').value !== 'name';
     root.querySelector('[data-fb="text"]').placeholder = TEXT_HINT[key] || '';
   }

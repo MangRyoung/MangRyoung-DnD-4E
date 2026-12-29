@@ -426,10 +426,12 @@
     return [twice && '횟수 ' + ({ '두': 2, '세': 3 }[twice[1]] || twice[1]), all && '강화 분류:비약 | 아군모두 ' + all[1] + '칸'].filter(Boolean);
   }
   /* 효과 글 → 구문 줄들(파워 단추 · 발동 단추). 문법에 안 맞는 줄은 버린다 */
-  function lines(text, opt) {
+  function lines(full, opt) {
     opt = opt || {};
     var M = root.D4EMonFx,
-      out = uniq(tableLines(text, opt).concat(M ? M.suggestKo(String(text || ''), '') : [], wholeLines(text)));
+      Z = root.D4EFxZone,
+      text = Z ? Z.strip(full) : full /* 세션 노트가 fx_zone.js 없이 이 파일만 부를 때 */,
+      out = uniq(tableLines(text, opt).concat(M ? M.suggestKo(String(text || ''), '') : [], wholeLines(text), Z ? Z.read(full, opt.name) : ''));
     if (SAVE_ONGOING.test(text)) out = out.map(saveOngoing(text));
     /* 표가 「밀기 2」 + 메모를 냈는데 몬스터 추천기가 같은 밀기를 다른 칸 수로 또 내면 표 쪽만 */
     return out.filter(function (l, i) {
@@ -563,21 +565,21 @@
     return uniq(out);
   }
   /* 한글로 적은 파워(홈브류): 명중 · 빗나감 · 효과 칸마다 읽어 때를 붙인다 */
-  function power(sp, isAtk) {
+  function power(sp, isAtk, name) {
     sp = sp || {};
     var pre = function (list, when, base) {
         return list.map(function (l) {
-          return /^[^ ]+: /.test(l) || when === base ? l : when + ': ' + l;
+          return /^([^ ]+: |영역 )/.test(l) || when === base ? l : when + ': ' + l;
         });
       },
       base = isAtk ? '명중' : '효과',
       out = [];
     if (isAtk) {
-      out = out.concat(pre(lines(sp['Hit']), '명중', base));
+      out = out.concat(pre(lines(sp['Hit'], { name: name }), '명중', base));
       if (/절반|반감/.test(String(sp['Miss'] || ''))) out.push('빗나감: 반감');
       out = out.concat(pre(lines(String(sp['Miss'] || '').replace(/[^.,]*(?:절반|반감)[^.,]*[.,]?/, '')), '빗나감', base));
     }
-    return uniq(out.concat(pre(lines(sp['Effect']), '효과', base)));
+    return uniq(out.concat(pre(lines(sp['Effect'], { name: name }), '효과', base)));
   }
   function hasKo(sp) {
     return /[가-힣]/.test([sp['Hit'], sp['Miss'], sp['Effect']].join(' '));
@@ -696,6 +698,17 @@
         ['간략 비약을 자유 행동으로', '상시: 강화 분류:비약+간략 | 행동 자유'],
         ['다음 비약은 2칸 안 아군 모두에게도', '강화 분류:비약 | 아군모두 2칸'],
         ['다음 근접 공격 피해 +5 (한 번)', '강화 근접 | 피해+5']
+      ]
+    ],
+    [
+      '영역 전개 (맵에 판이 남음)',
+      [
+        ['들어오거나 안에서 턴을 시작하면 화염 피해 5', '영역 불바다 | 진입·시작: 피해 5 화염'],
+        ['적만, 안에서 턴을 마치면 피해 (조우 끝까지)', '영역 가시밭 조우 | 적 | 험지 | 끝: 피해 5'],
+        ['아군만, 안에 있으면 AC +2 (간략 행동으로 유지)', '영역 성역 | 아군 | 유지 간략 | 안: 보정 AC+2'],
+        ['안에 있는 적은 명중 -2 (나를 따라 움직임)', '영역 위압 | 적 | 따라감 | 안: 보정 명중-2'],
+        ['안에 있으면 실명 (쓴 사람은 빼고)', '영역 어둠 | 나빼고 | 안: 상태 실명'],
+        ['험지만 남기기', '영역 진창 | 험지 진흙']
       ]
     ]
   );

@@ -9,7 +9,7 @@
   function fixedAttack(a, d) {
     var dice = d && d.n ? d.n + 'd' + d.die : '',
       flat = d ? d.flat : 0;
-    return {
+    return asSure({
       fixed: 1,
       fixedBuf: a.buf ? 1 : 0,
       terms: dice ? [{ n: d.n, d: d.die }] : [],
@@ -22,14 +22,14 @@
       vs: a.vs,
       dmg: dice ? dice + (flat ? (flat > 0 ? '+' : '') + flat : '') : d ? String(flat) : '',
       crit: dice ? String(d.n * d.die + flat) : '',
-      tool: a.buf ? '고정 명중 · 버프 적용' : '고정 명중',
+      tool: (D4EArmaAtk.isSure(a) ? '고정 피해' : '고정 명중') + (a.buf ? ' · 버프 적용' : ''),
       noTool: false,
       A: [{ v: a.hit, label: '고정 명중' }],
       D: flat ? [{ v: flat, label: '고정 피해' }] : [],
       dice: dice,
       condA: [],
       condD: []
-    };
+    });
   }
   /* 사용자 명중: 낀 캐릭터의 능력 · 무기(도구)로 calcAttack 을 그대로 돌린다. 「알아서」면 무기 · 도구 중 높은 쪽([W] 피해는 무기만) */
   function userAttack(p, ctx, a, d) {
@@ -40,7 +40,7 @@
       best = null;
     (tools.length ? tools : ['능력만']).forEach(function (tool) {
       var m = userAttackWith(p, ctx, a, d, tool);
-      if (m && (!best || m.atk > best.atk)) best = m;
+      if (m && (!best || m.atk > best.atk || (m.atk === best.atk && m.dbonus > best.dbonus))) best = m;
     });
     return best;
   }

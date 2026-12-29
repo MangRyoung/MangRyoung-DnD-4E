@@ -9,7 +9,7 @@
     PUBLIC = '조우 기믹',
     HIDDEN = '조우 기믹 (GM)';
 
-  var VS_MT = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will' };
+  var VS_MT = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will', '확정': '확정' };
   /* 12-23 망령 「이 기믹은 자동화 추천 … 훨씬 쓰기 편하게」: 공격 줄 · 자동화 구문이 있는 기믹은 「발동」 자료를 같이 싣는다.
    * Lib:4E 의 gk_fire 가 atk_core 에 그대로 넘기는 꼴(pw_use 가 만드는 것과 같은 칸) — 고정 명중이라 쓰는 토큰의 수치는 안 붙는다.
    * 주사위 없는 피해(「피해 5」)는 맵툴이 주사위가 있어야 굴리므로 1d1 + (N - 1) 로. lv = 구문의 식(레벨)에 넣을 일행 레벨 */

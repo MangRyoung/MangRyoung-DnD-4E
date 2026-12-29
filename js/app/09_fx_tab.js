@@ -2,10 +2,22 @@
   /* ---------- 자동화 구문 탭 (2026-11-24) ----------
    * ch.fx = { 파워 id: 구문 글 }. 추천은 영어 원문을 읽어 보여 주기만 하고, 「추천 넣기」 를 눌러야 시트에 들어간다. 내보낼 때는 시트 구문만 나간다. */
   /* 12-21 망령 「구문 추천기 … 개선하고 추가」: 추천 줄 — 영어 원문은 D4EFx.suggest, 한글로 적은 글(홈브류 · 직접 만든 파워)은 D4EFxKo 가 읽는다 */
-  function fxSuggest(sp, isAtk) {
-    var en = D4EFx.suggest(sp, isAtk);
-    if (en.length || !D4EFxKo.hasKo(sp)) return en;
-    return D4EFxKo.power(sp, isAtk);
+  function fxSuggest(sp, isAtk, name) {
+    var zone = D4EFxZone.read(
+        [
+          sp['Hit'],
+          sp['Effect'],
+          sp['Special'],
+          sp['Sustain Minor'] && 'Sustain Minor: ' + sp['Sustain Minor'],
+          sp['Sustain Standard'] && 'Sustain Standard: zone'
+        ]
+          .filter(Boolean)
+          .join('. '),
+        name
+      ),
+      en = D4EFx.suggest(sp, isAtk).concat(zone || []);
+    if (en.length > (zone ? 1 : 0) || !D4EFxKo.hasKo(sp)) return en;
+    return D4EFxKo.power(sp, isAtk, name);
   }
   function fxPowers() {
     var out = [];
@@ -69,7 +81,7 @@
             isAtk = !!attackInfo(p, actx),
             have = cur.fx[p.id] || '',
             mk = MK.fx(p0.n),
-            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk)),
+            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk, nm(p0))),
             pr = F.parse(have, isAtk),
             u = usageClass(p),
             same = have && sug.join('\n') === F.str(pr.ops, isAtk);

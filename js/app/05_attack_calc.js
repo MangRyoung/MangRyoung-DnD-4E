@@ -161,7 +161,7 @@
       W = null;
       wsp = {};
     }
-    var am = /(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma)\s+vs\.?\s+(AC|Fortitude|Reflex|Will)/i.exec(atkText || '');
+    var am = /(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma)\s+vs\.?\s+(AC|Fortitude|Reflex|Will|확정)/i.exec(atkText || '');
     if (!am) return null;
     var kws = String(sp['Keywords'] || '')
         .split(',')
@@ -482,7 +482,7 @@
       }
       crit = mx + (ex.length ? ' ' + ex.join(' ') : '');
     }
-    return {
+    return asSure({
       terms: rawTerms,
       dbonus: dbonus,
       isW: isW,
@@ -503,7 +503,7 @@
       dice: dice,
       condA: ga.cond,
       condD: gd.cond
-    };
+    });
   }
   function attackInfo(p, ctx) {
     p = eff(p, (ctx || calcCtx || {}).ch);
@@ -518,6 +518,7 @@
       W = isW ? db.byId[q.main] : null,
       I = isI ? db.byId[q.impl] || db.byId[q.implM] || null : null,
       Im = isI ? db.byId[q.implM] || I : null;
+    if (isSureText(sp['Attack'])) return sureAttackInfo(p, ctx, W, I, isW ? db.byId[q.mainM] : Im);
     var main = calcAttack(p, ctx, W, I, isW ? db.byId[q.mainM] : Im, sp['Attack'] || sp['Primary Attack'], sp['Hit']);
     if (!main) return null;
     var out = { main: main },
@@ -546,16 +547,7 @@
       );
     };
     var block = function (x, title) {
-      var h =
-        '<div class="padc"><strong>' +
-        title +
-        ' · 공격 ' +
-        (x.atk >= 0 ? '+' : '') +
-        x.atk +
-        ' vs ' +
-        esc(gloss(x.vs === 'AC' ? 'Armor Class' : x.vs) || x.vs) +
-        '</strong>' +
-        x.A.map(line).join('');
+      var h = '<div class="padc"><strong>' + title + (x.sure ? ' · ' : ' · 공격 ') + esc(atkWords(x)) + '</strong>' + x.A.map(line).join('');
       if (x.dmg)
         h +=
           '<strong>피해 ' +

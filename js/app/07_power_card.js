@@ -283,7 +283,9 @@
       (function () {
         var a0 = attackInfo(p),
           m0 = a0 && a0.main;
-        return m0 ? '<span class="ps">' + (m0.atk >= 0 ? '+' : '') + m0.atk + (m0.dmg ? ' · ' + esc(m0.dmg) : '') + '</span>' : '';
+        return m0
+          ? '<span class="ps">' + (m0.sure ? '확정' : (m0.atk >= 0 ? '+' : '') + m0.atk) + (m0.dmg ? ' · ' + esc(m0.dmg) : '') + '</span>'
+          : '';
       })() +
       (cls.indexOf('util') >= 0 ? '<span class="pu ' + USE_CL[usageOrder(p)] + '">' + USE_NAMES[usageOrder(p)] + '</span>' : '') +
       '<span class="pd">' +
@@ -301,11 +303,8 @@
       ai = aiA && aiA.main;
     if (ai)
       h +=
-        '<div class="pa" title="누르면 보정 내역"><span>공격 <b>' +
-        (ai.atk >= 0 ? '+' : '') +
-        ai.atk +
-        '</b> vs ' +
-        esc(gloss(ai.vs === 'AC' ? 'Armor Class' : ai.vs) || ai.vs) +
+        '<div class="pa" title="누르면 보정 내역"><span>' +
+        (ai.sure ? '<b>확정 명중</b>' : '공격 <b>' + (ai.atk >= 0 ? '+' : '') + ai.atk + '</b> vs ' + esc(vsWord(ai.vs))) +
         '</span>' +
         (ai.dmg ? '<span>피해 <b>' + esc(ai.dmg) + '</b></span>' : '') +
         (ai.crit ? '<span class="cr">치명타 ' + esc(ai.crit) + '</span>' : '') +

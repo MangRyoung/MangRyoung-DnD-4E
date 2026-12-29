@@ -119,6 +119,10 @@
     if (p.src === 'item' || p.util) return '7. 아이템 · 활용 파워';
     return act[0];
   }
+  /* 12-30 확정 명중(굴림 없음): 자료의 방어 자리에 이 낱말이 온다 */
+  function isSure(vs) {
+    return vs === '확정';
+  }
   function powerMacro(p) {
     var a = p.args,
       act = ACT[a.action] || ACT['-'],
@@ -144,9 +148,9 @@
     var tip = [a.Trigger && '트리거: ' + a.Trigger, '사거리: ' + range];
     if (!p.nonatk) {
       var atk = a.Attack !== '-';
-      v.attack_entry = atk ? 1 : 0;
+      v.attack_entry = atk && !isSure(a.Attack) ? 1 : 0;
       v.hit_entry = atk ? 1 : 0;
-      v.attack_defense = atk ? a.Attack : 'AC';
+      v.attack_defense = atk && !isSure(a.Attack) ? a.Attack : 'AC';
       v.attack_modifier = a.Amod === '' ? '0' : a.Amod;
       v.no_damage_type = a.Damage ? 0 : 1;
       v.damage_roll_times = a.Damage ? a.Damage.charAt(0) : '1';
@@ -157,7 +161,7 @@
       v.Dmod = '0';
       v.hit_description = a.Description;
       v.miss_description = a.Miss;
-      tip.push(atk && '공격: vs ' + a.Attack);
+      tip.push(atk && (isSure(a.Attack) ? '확정 명중 (굴림 없음)' : '공격: vs ' + a.Attack));
     }
     tip.push(v.target_description && '대상: ' + v.target_description);
     if (!p.nonatk) tip.push(a.Damage && '피해 주사위: ' + a.Damage, a.Description && '명중시: ' + a.Description, a.Miss && '빗나감: ' + a.Miss);
@@ -241,7 +245,11 @@
         .replace(/[\[{]/g, '(')
         .replace(/[\]}]/g, ')');
     };
-    var L = ['<b>' + clean([['상시', '조우', '일일'][w.u], w.act, w.rng, w.vs ? 'vs ' + w.vs : ''].filter(Boolean).join(' / ')) + '</b>'];
+    var L = [
+      '<b>' +
+        clean([['상시', '조우', '일일'][w.u], w.act, w.rng, isSure(w.vs) ? '확정 명중' : w.vs ? 'vs ' + w.vs : ''].filter(Boolean).join(' / ')) +
+        '</b>'
+    ];
     [
       ['trg', '유발'],
       ['tgt', '대상'],
@@ -1267,7 +1275,11 @@
             '<tr><td>' +
             he(a.pname) +
             '</td><td>' +
-            (p.nonatk ? '—' : '1d20 + ' + (+a.Amod + d.props[a.AHit === 'Hit' ? 'hit' : 'Hit2']) + ' vs ' + he(a.Attack)) +
+            (p.nonatk
+              ? '—'
+              : isSure(a.Attack)
+                ? '확정 명중'
+                : '1d20 + ' + (+a.Amod + d.props[a.AHit === 'Hit' ? 'hit' : 'Hit2']) + ' vs ' + he(a.Attack)) +
             '</td><td>' +
             (p.nonatk || !a.Damage ? '—' : he(a.Damage) + ' + ' + he(a.ADM)) +
             '</td></tr>'

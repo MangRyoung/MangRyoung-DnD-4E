@@ -16,6 +16,11 @@
  *   강화 고를것 | 바꿀 것 | 바꿀 것 …  — 이미 있는 파워를 세게 하거나 바꾼다. 상시: 를 붙이면 늘, 안 붙이면 다음에 쓰는 그런 파워 하나만
  *     고를 것 : 모든 | 근접 원거리 근거리 범위 상시 조우 일일 간략 … (+ 로 묶음) | 분류:비약 | 파워 이름
  *     바꿀 것 : 명중+1,피해+3 | 주사위+1 | 행동 자유 | 거리 근접 2 | 횟수+1 | 속성 화염 | 아군모두 2칸 | 덧붙일 구문 한 줄(명중: 밀기 2)
+ *   피해 5+지혜 화염  — 굴림 없이 바로 피해(속성 저항 · 취약은 맵툴이 셈한다)
+ *   영역 이름 [지속] | 폭발 2 | 적 | 험지 물 | 유지 간략 | 따라감 | 색 빨강 | 진입·시작: 피해 5 화염 | 끝: 상태 감속 | 안: 보정 AC+2
+ *     맵에 판이 남는 파워. 크기를 안 적으면 파워의 거리(근거리 폭발 N · 범위 폭발 N · 분사 N · 벽 N)를 쓴다. 적 · 아군 · 나빼고 를 안 적으면 모두에게
+ *     진입 · 시작 · 끝 = 들어올 때 · 안에서 턴을 시작할 때 · 마칠 때(· 로 묶으면 한 턴에 한 번), 안 = 안에 있는 동안만 드는 상태 · 보정 · 저항 …
+ *     따라감 = 쓴 사람이 움직이면 판도 같이
  *   대상 : 대상(기본) | 자신
  *   지속 : 내성 | 내다음턴끝 | 내다음턴시작 | 대상다음턴끝 | 대상다음턴시작 | 내턴끝 | 조우
  *   식   : 숫자 · 주사위 · 능력 이름(근력 건강 민첩 지능 지혜 매력) · 레벨 · 반레벨 을 + - 로 이은 것
@@ -594,6 +599,184 @@
     return out;
   }
 
+  /* ---------- 12-30 망령 「광역으로 영역전개 하는 파워라던가도」: 영역 이름 [지속] | 크기 | 누구 | 험지 | 유지 | 때: 구문 | 안: 능력 ---------- */
+  var ZONE_SHAPE = { '폭발': 'burst', '분사': 'blast', '벽': 'wallh' },
+    ZONE_SIDE = { '적': 1, '아군': 2, '모두': 3, '나빼고': 4 },
+    ZONE_WHEN = { '진입': 'i', '시작': 's', '끝': 'e' },
+    ZONE_COLOR = { '빨강': 'r', '파랑': 'b', '초록': 'g', '보라': 'p', '금색': 'y', '하늘': 'c', '회색': 'w' },
+    ZONE_TINT = {
+      '화염': 'r',
+      '냉기': 'b',
+      '번개': 'b',
+      '천둥': 'b',
+      '산성': 'g',
+      '독': 'g',
+      '사령': 'p',
+      '정신': 'p',
+      '광휘': 'y',
+      '역장': 'c'
+    };
+  /* 바꿀 것의 표처럼: [정규식, 읽기(op, m) → 틀리면 까닭] */
+  var ZONE_PART = [
+    [
+      /^(폭발|분사|벽)\s*(\d+)$/,
+      function (op, m) {
+        op.size = [m[1], +m[2]];
+      }
+    ],
+    [
+      /^(적|아군|모두|나빼고)$/,
+      function (op, m) {
+        op.who = m[1];
+      }
+    ],
+    [
+      /^험지(?:\s+(.+))?$/,
+      function (op, m) {
+        op.terr = m[1] || '험지';
+      }
+    ],
+    [
+      /^유지(?:\s+(간략|이동|일반|자유))?$/,
+      function (op, m) {
+        op.keep = m[1] || '간략';
+      }
+    ],
+    [
+      /^따라감$/,
+      function (op) {
+        op.fol = 1;
+      }
+    ],
+    [
+      /^색\s+(\S+)$/,
+      function (op, m) {
+        op.color = m[1];
+        return ZONE_COLOR[m[1]] ? '' : '모르는 색: ' + m[1] + ' (' + Object.keys(ZONE_COLOR).join(' · ') + ')';
+      }
+    ],
+    [/^안\s*[:：]\s*(.+)$/, zoneInside],
+    [/^((?:진입|시작|끝)(?:\s*[·,]\s*(?:진입|시작|끝))*)\s*[:：]\s*(.+)$/, zoneEvent]
+  ];
+  function zoneInside(op, m) {
+    var line = parseLine('상시: ' + m[1], false);
+    if (line.err) return line.err;
+    if (!/^(ps|mod|st)$/.test(line.k)) return '「안:」 에는 상태 · 보정 · 저항 · 취약 · 재생만 와요. 피해는 「진입·시작:」 에 적어요';
+    op.inside.push(line);
+  }
+  /* 때마다의 줄은 모두 그때 영역 안에 있는 토큰에게 든다 */
+  function zoneEvent(op, m) {
+    var line = parseLine(m[2], false);
+    if (line.err) return line.err;
+    if (line.w !== 'e' || /^(zone|pe|uses|ally|half)$/.test(line.k)) return '영역 안에서는 못 쓰는 줄이에요: ' + m[2];
+    line.to = 't';
+    op.ev.push({ on: m[1].split(/\s*[·,]\s*/), op: line });
+  }
+  function zoneOp(text, w, err) {
+    var parts = text.split('|').map(function (x) {
+        return x.trim();
+      }),
+      head = parts[0].split(/\s+/).filter(Boolean),
+      last = head[head.length - 1],
+      op = { w: w, k: 'zone', to: 's', d: '내다음턴끝', who: '모두', inside: [], ev: [], raw: ('영역 ' + parts.join(' | ')).trim() };
+    if (DUR[DUR_ALIAS[last] || last]) op.d = DUR_ALIAS[head.pop()] || last;
+    op.n = head.join(' ');
+    if (!op.n) return err('영역 뒤에 이름을 적어요 (영역 불바다 | 진입·시작: 피해 5 화염)');
+    if (/^(내성|대상)/.test(op.d)) return err('영역의 지속은 내다음턴끝 · 내다음턴시작 · 내턴끝 · 조우 가운데 하나예요');
+    for (var i = 1; i < parts.length; i++) {
+      var bad = zonePart(op, parts[i]);
+      if (bad) return err('영역 — ' + bad);
+    }
+    return op;
+  }
+  function zonePart(op, t) {
+    var row = ZONE_PART.filter(function (r) {
+      return r[0].test(t);
+    })[0];
+    return row ? row[1](op, row[0].exec(t)) : t ? '모르는 칸: ' + t : '빈 칸';
+  }
+  /* 색을 안 골랐으면 안의 피해 속성으로, 아군만 받는 영역이면 초록 */
+  function zoneColor(o) {
+    var ty = o.ev
+      .map(function (e) {
+        return ZONE_TINT[String(e.op.ty || '').split(/[,，]/)[0]];
+      })
+      .filter(Boolean)[0];
+    return ZONE_COLOR[o.color] || ty || (o.who === '아군' ? 'g' : 'c');
+  }
+  /* 영역 안 줄을 보이는 글로 — 식은 숫자로 풀고, 받는 쪽은 늘 안에 있는 토큰이라 「대상」 을 뺀다 */
+  function zoneLine(op, ctx) {
+    return strOp(op.v && ctx ? Object.assign({}, op, { v: calc(op.v, ctx) }) : op, false).replace(/ 대상(?= |$)/, '');
+  }
+  function zoneLabel(o, ctx) {
+    return [
+      { '적': '적만', '아군': '아군만', '나빼고': '쓴 사람은 빼고' }[o.who],
+      o.terr && (o.terr === '험지' ? '험지' : '험지(' + o.terr + ')'),
+      o.ev
+        .map(function (e) {
+          return e.on.join('·') + ' ' + zoneLine(e.op, ctx);
+        })
+        .join(' · '),
+      o.inside
+        .map(function (x) {
+          return '안에서 ' + (x.k === 'st' ? x.s.join(' · ') : strOp(x, false).replace(/^상시: (보정 )?/, ''));
+        })
+        .join(' · '),
+      o.fol && '같이 움직임',
+      o.keep && o.keep + ' 행동으로 유지'
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  function insideState(n) {
+    return { s: stKey(n), l: n };
+  }
+  function zoneOut(o, b, ctx) {
+    var d = DUR[o.d],
+      out = Object.assign(b, { k: 'zone', n: o.n, lab: zoneLabel(o, ctx), end: d[0], es: 'me', sd: ZONE_SIDE[o.who], c: zoneColor(o) });
+    if (d[2]) out.ns = 1;
+    if (o.size) Object.assign(out, { sh: ZONE_SHAPE[o.size[0]], sn: o.size[1] });
+    if (o.terr) out.te = o.terr;
+    if (o.keep) out.sus = o.keep;
+    if (o.fol) out.fol = 1;
+    out.ev = o.ev.map(function (e) {
+      return {
+        on: e.on
+          .map(function (x) {
+            return ZONE_WHEN[x];
+          })
+          .join(''),
+        fx: compile([e.op], ctx)
+      };
+    });
+    out.ins = compile(
+      o.inside.filter(function (x) {
+        return x.k !== 'st';
+      }),
+      ctx
+    ).map(function (q) {
+      return alwaysRow(q, o.n);
+    });
+    out.st = [].concat.apply(
+      [],
+      o.inside.map(function (x) {
+        return x.k === 'st' ? x.s.map(insideState) : [];
+      })
+    );
+    return out;
+  }
+  /* 피해 5+지혜 화염 — 굴림 없이 바로 */
+  function damageOp(op, tk, to) {
+    var v = tk.shift() || '',
+      ty = tk.join('');
+    return isExpr(v) &&
+      ty.split(/[,，]/).every(function (x) {
+        return !x || typeKo(x);
+      })
+      ? Object.assign(op, { k: 'dmg', to: to || 't', v: v, ty: ty })
+      : null;
+  }
+
   /* 막기 AC+4,반사+4 */
   function blockOp(op, tk) {
     var pm = parseMods(tk.join('')),
@@ -617,6 +800,7 @@
   var ACT_MORE = {
     '막기': [blockOp, '막기 뒤에는 AC+4,반사+4 처럼 방어와 수가 와요'],
     '이동': [walkOp, '이동 뒤에는 2배 · 이동력+2 가 와요'],
+    '피해': [damageOp, '피해 뒤에는 양(식), 그다음 속성이 와요 (피해 5+지혜 화염)'],
     '횟수': [
       function (op, tk) {
         return /^[2-9]$/.test(tk.join('')) ? Object.assign(op, { w: 'e', k: 'uses', to: 's', n: +tk.join('') }) : null;
@@ -648,6 +832,10 @@
     }
     if (/^강화(\s|\||$)/.test(line))
       return boostOp(line.slice(2).trim(), w, function (t) {
+        return { err: t, raw: raw };
+      });
+    if (/^영역(\s|\||$)/.test(line))
+      return zoneOp(line.slice(2).trim(), m ? w : 'e', function (t) {
         return { err: t, raw: raw };
       });
     /* 걸림:이름 — 내게 그 이름의 상태가 걸려 있을 때만 (이름에 띄어쓰기가 있어도 됨) */
@@ -874,6 +1062,7 @@
   function strOp(o, isAtk) {
     if (o.raw && (o.k === 'stat' || o.k === 'grant' || o.k === 'gear' || o.k === 'morph')) return o.raw;
     if (o.k === 'ps' || o.k === 'pe') return (o.w === 'p' ? '상시: ' : '') + o.raw;
+    if (o.k === 'zone') return (o.w === 'e' ? '' : WHEN_KO[o.w] + ': ') + o.raw;
     if (o.k === 'uses') return '횟수 ' + o.n;
     var def = isAtk === false ? 'e' : 'h',
       pre = o.k === 'half' ? '빗나감: ' : o.w === def ? '' : WHEN_KO[o.w] + ': ',
@@ -896,6 +1085,7 @@
         (o.s ? ' ' + o.s.join(',') : '') +
         (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'block') t = '막기 ' + modText(o.m);
+    else if (o.k === 'dmg') t = '피해 ' + o.v + (o.ty ? ' ' + o.ty : '') + (o.to === 's' ? ' 자신' : '');
     else if (o.k === 'walk') t = '이동 ' + (o.x > 1 ? o.x + '배' : '이동력' + (o.p ? sign(o.p) : '')) + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'trade') t = '피해전환' + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'mod')
@@ -954,6 +1144,10 @@
     },
     pe: function (o, b, ctx) {
       return boostOut(o, ctx);
+    },
+    zone: zoneOut,
+    dmg: function (o, b, ctx) {
+      return Object.assign(b, { k: 'dmg', v: calc(o.v, ctx), ty: o.ty });
     },
     block: function (o, b) {
       return Object.assign(b, { k: 'block', t: modText(o.m).replace(/,/g, ' · ') }, defenseSum(o.m));
@@ -1360,7 +1554,7 @@
     return x;
   }
   /* 때를 기다리는 줄(반죽음: · 우선권:)을 토큰 속성 tr4e 의 한 칸으로. 상태 · 보정(k 'fx')이 아니면 kk 에 종류를 싣는다(Lib:4E tr_run) */
-  var TRIGGER_LAB = { thp: '임시 HP ', heal: '회복 ', sv: '내성 굴림' };
+  var TRIGGER_LAB = { dmg: '피해 ', thp: '임시 HP ', heal: '회복 ', sv: '내성 굴림' };
   function triggerRow(q, name) {
     var fx = JSON.parse(JSON.stringify(q)),
       kind = q.k;
@@ -1407,6 +1601,7 @@
     compile: compile,
     suggest: suggest,
     calc: calc,
+    enExpr: enExpr,
     types: EN_TY,
     states: ST.map(function (x) {
       return x[0];
@@ -1417,6 +1612,7 @@
       return k !== 'ac';
     }),
     moves: Object.keys(MOVE),
+    zoneColors: Object.keys(ZONE_COLOR),
     passives: Object.keys(PASSIVE),
     selects: ['모든'].concat(Object.keys(SELECT)),
     statKeys: Object.keys(STATK).filter(function (k) {

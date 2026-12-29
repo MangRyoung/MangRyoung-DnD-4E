@@ -88,6 +88,8 @@
 .ar-atk label{display:inline-flex;align-items:center;gap:5px;margin:0}.ar-atk .ar-atk-t{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 10px}
 .ar-ed .ar-atk .ar-atk-t input[type=text]{flex:1 1 90px;width:110px;min-width:0}.ar-atk small{flex:1 1 100%;font-size:12px}
 .ar-atk[data-mode=""] :is(.u,.r,small),.ar-atk[data-mode="fix"] :is(.u,.us),.ar-atk[data-mode="user"] .f{display:none}
+/* 12-30 확정 명중: 굴림에 쓰는 칸(명중 수 · vs · 빗나가면 절반 · 굴림 설명)을 숨기고 그 설명만 */
+.ar-atk[data-sure] .hit,.ar-atk[data-sure] small:not(.sure),.ar-atk:not([data-sure]) .sure{display:none}
 
 /* 12-23: 공격 칸의 여럿 고르는 단추(능력 · 피해 속성) · 구문 조합기(js/fx_build.js) */
 .ar-chips,.fxb-p{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.ar-chips>i{font-style:normal;margin-right:2px}

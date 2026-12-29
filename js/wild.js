@@ -226,7 +226,9 @@
       got.on.concat(got.run).map(function (q) {
         return (
           (q.ps === 'pe' ? (q.sl ? '「' + q.sl + '」 ' : '이어 둔 파워 ') : '') +
-          (q.lab || q.t || (q.k === 'thp' ? '임시 HP ' + q.v : q.k === 'heal' ? '회복 ' + q.v : q.k === 'sv' ? '내성 굴림' : ''))
+          (q.lab ||
+            q.t ||
+            (q.k === 'thp' ? '임시 HP ' + q.v : q.k === 'heal' ? '회복 ' + q.v : q.k === 'dmg' ? '피해 ' + q.v : q.k === 'sv' ? '내성 굴림' : ''))
         );
       })
     );

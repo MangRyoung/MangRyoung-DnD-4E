@@ -1498,15 +1498,19 @@
           '"></label></div>';
       } else if (k === 'Attack') {
         var am = /(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma)(\s*[+-]\s*\d+)?\s+vs\.?\s+(AC|Fortitude|Reflex|Will)/i.exec(v) || [];
+        var sure = isSureText(v);
         help =
-          '<div class="pbld" data-pbuild="atk"><select data-a="ab">' +
-          opt('', '공격 굴림 없음', !am[1]) +
+          '<div class="pbld" data-pbuild="atk"' +
+          (sure ? ' data-sure' : '') +
+          '><select data-a="ab">' +
+          opt('', '공격 굴림 없음', !am[1] && !sure) +
+          opt(SURE, '확정 명중 (굴림 없음)', sure) +
           AB.map(function (a) {
             return opt(a, a.slice(0, 3).toUpperCase() + ' ' + AB_KO[a], lc(am[1] || '') === lc(a));
           }).join('') +
-          '</select><label>보정 <input type="number" min="-10" max="10" data-a="mod" value="' +
+          '</select><label class="hitonly">보정 <input type="number" min="-10" max="10" data-a="mod" value="' +
           esc((am[2] || '').replace(/\s/g, '')) +
-          '"></label><span>vs</span><select data-a="def">' +
+          '"></label><span class="hitonly">vs</span><select class="hitonly" data-a="def">' +
           ['AC', 'Fortitude', 'Reflex', 'Will']
             .map(function (d) {
               return opt(d, d === 'AC' ? 'AC' : d.slice(0, 4).replace('Refl', 'Ref').replace('Will', 'Will'), lc(am[3] || 'AC') === lc(d));
@@ -1616,7 +1620,9 @@
       if (kind === 'atk') {
         var ab = g('a', 'ab'),
           md = +g('a', 'mod') || 0;
-        fld(form, 'Attack').value = ab ? ab + (md ? ' ' + (md > 0 ? '+ ' : '- ') + Math.abs(md) : '') + ' vs. ' + g('a', 'def') : '';
+        bx.toggleAttribute('data-sure', ab === SURE);
+        fld(form, 'Attack').value =
+          ab === SURE ? '확정 명중' : ab ? ab + (md ? ' ' + (md > 0 ? '+ ' : '- ') + Math.abs(md) : '') + ' vs. ' + g('a', 'def') : '';
       }
       if (kind === 'range') {
         var rk = g('r', 'k'),
@@ -2104,7 +2110,7 @@
       W = null;
       wsp = {};
     }
-    var am = /(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma)\s+vs\.?\s+(AC|Fortitude|Reflex|Will)/i.exec(atkText || '');
+    var am = /(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma)\s+vs\.?\s+(AC|Fortitude|Reflex|Will|확정)/i.exec(atkText || '');
     if (!am) return null;
     var kws = String(sp['Keywords'] || '')
         .split(',')
@@ -2425,7 +2431,7 @@
       }
       crit = mx + (ex.length ? ' ' + ex.join(' ') : '');
     }
-    return {
+    return asSure({
       terms: rawTerms,
       dbonus: dbonus,
       isW: isW,
@@ -2446,7 +2452,7 @@
       dice: dice,
       condA: ga.cond,
       condD: gd.cond
-    };
+    });
   }
   function attackInfo(p, ctx) {
     p = eff(p, (ctx || calcCtx || {}).ch);
@@ -2461,6 +2467,7 @@
       W = isW ? db.byId[q.main] : null,
       I = isI ? db.byId[q.impl] || db.byId[q.implM] || null : null,
       Im = isI ? db.byId[q.implM] || I : null;
+    if (isSureText(sp['Attack'])) return sureAttackInfo(p, ctx, W, I, isW ? db.byId[q.mainM] : Im);
     var main = calcAttack(p, ctx, W, I, isW ? db.byId[q.mainM] : Im, sp['Attack'] || sp['Primary Attack'], sp['Hit']);
     if (!main) return null;
     var out = { main: main },
@@ -2489,16 +2496,7 @@
       );
     };
     var block = function (x, title) {
-      var h =
-        '<div class="padc"><strong>' +
-        title +
-        ' · 공격 ' +
-        (x.atk >= 0 ? '+' : '') +
-        x.atk +
-        ' vs ' +
-        esc(gloss(x.vs === 'AC' ? 'Armor Class' : x.vs) || x.vs) +
-        '</strong>' +
-        x.A.map(line).join('');
+      var h = '<div class="padc"><strong>' + title + (x.sure ? ' · ' : ' · 공격 ') + esc(atkWords(x)) + '</strong>' + x.A.map(line).join('');
       if (x.dmg)
         h +=
           '<strong>피해 ' +
@@ -2567,7 +2565,7 @@
   function fixedAttack(a, d) {
     var dice = d && d.n ? d.n + 'd' + d.die : '',
       flat = d ? d.flat : 0;
-    return {
+    return asSure({
       fixed: 1,
       fixedBuf: a.buf ? 1 : 0,
       terms: dice ? [{ n: d.n, d: d.die }] : [],
@@ -2580,14 +2578,14 @@
       vs: a.vs,
       dmg: dice ? dice + (flat ? (flat > 0 ? '+' : '') + flat : '') : d ? String(flat) : '',
       crit: dice ? String(d.n * d.die + flat) : '',
-      tool: a.buf ? '고정 명중 · 버프 적용' : '고정 명중',
+      tool: (D4EArmaAtk.isSure(a) ? '고정 피해' : '고정 명중') + (a.buf ? ' · 버프 적용' : ''),
       noTool: false,
       A: [{ v: a.hit, label: '고정 명중' }],
       D: flat ? [{ v: flat, label: '고정 피해' }] : [],
       dice: dice,
       condA: [],
       condD: []
-    };
+    });
   }
   /* 사용자 명중: 낀 캐릭터의 능력 · 무기(도구)로 calcAttack 을 그대로 돌린다. 「알아서」면 무기 · 도구 중 높은 쪽([W] 피해는 무기만) */
   function userAttack(p, ctx, a, d) {
@@ -2598,7 +2596,7 @@
       best = null;
     (tools.length ? tools : ['능력만']).forEach(function (tool) {
       var m = userAttackWith(p, ctx, a, d, tool);
-      if (m && (!best || m.atk > best.atk)) best = m;
+      if (m && (!best || m.atk > best.atk || (m.atk === best.atk && m.dbonus > best.dbonus))) best = m;
     });
     return best;
   }
@@ -2641,6 +2639,44 @@
       return String(rng || '').indexOf(x[0]) >= 0;
     })[0];
     return m ? m[1] : '';
+  }
+  /* ── 조각 05_sure_attack.js — 확정 명중(굴림 없는 공격)의 계산과 보이는 글 ── */
+  /* 12-30 망령 「원거리 광역기로 표시는 뜨는데 명중굴림을 안하는 기능도 있으면 좋을것 같거든요 · 확정명중류들」:
+   * 파워의 Attack 칸이 「확정 명중」 이면 거리 · 범위 · 피해는 공격 그대로이고 굴림 · 치명타만 없다. 시트 「성능 고치기」 · 홈브류 · 아르마 공격 칸이 같은 낱말(vs 확정)을 쓴다 */
+  var SURE = D4EArmaAtk.SURE;
+  function isSureText(t) {
+    return /(?:확정|자동)\s*명중/.test(String(t || ''));
+  }
+  /* calcAttack 이 센 것 → 확정 명중이면 명중 쪽을 비운다 */
+  function asSure(m) {
+    if (m.vs !== SURE) return m;
+    var flat = !m.dice && !!m.dmg;
+    return Object.assign(m, { sure: 1, atk: 0, A: [], condA: [], crit: '', flatOnly: flat, dmg: flat ? m.dmg.replace(/^\+/, '') : m.dmg });
+  }
+  /* 「2 + Intelligence modifier force damage. Level 11: 3 + …」(Magic Missile)의 주사위 없는 수 — 지금 레벨에 맞는 줄에서 */
+  function sureFlat(text, lv) {
+    var line = String(text || '').split(/\n|\.\s+(?=Level \d)/)[0];
+    String(text || '').replace(/Level (\d+):\s*([^\n]*)/g, function (all, n, t) {
+      if (+n <= lv) line = t;
+      return all;
+    });
+    var m = /(?:^|\s)(\d+)\s*(?=\+|[a-z]*\s*damage)/i.exec(line.split(/damage/i)[0] + ' damage');
+    return m ? +m[1] : 0;
+  }
+  /* Attack 칸이 확정 명중인 파워: 피해 글은 Hit, 없으면 Effect */
+  function sureAttackInfo(p, ctx, W, I, enhItem) {
+    var sp = p.sp,
+      text = sp['Hit'] || sp['Effect'] || '',
+      p2 = Object.assign({}, p, { sp: Object.assign({}, sp, { '_Flat': sureFlat(text, ctx.r.stats['level'] || 1) }) }),
+      m = calcAttack(p2, ctx, W, I, enhItem, 'Strength vs. ' + SURE, text);
+    return m && { main: m };
+  }
+  function vsWord(vs) {
+    return gloss(vs === 'AC' ? 'Armor Class' : vs) || vs;
+  }
+  /* 「+12 vs AC」 또는 「확정 명중」 — 파워 카드 · 보정 내역 · 한 장 요약이 같이 쓴다 */
+  function atkWords(m, vs) {
+    return m.sure ? '확정 명중' : (m.atk >= 0 ? '+' : '') + m.atk + ' vs ' + (vs || vsWord(m.vs));
   }
   /* ── 조각 06_mtdata.js — 맵툴로 내보낼 자료 ── */
   /* ---------- 맵툴로 내보낼 자료 ----------
@@ -2737,8 +2773,8 @@
     var bonus = m.dbonus - (m.flatOnly ? 1 : 0);
     if (bonus || !adm.length) adm.push(String(bonus));
     a.AHit = set[0];
-    a.Attack = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will' }[m.vs] || 'AC';
-    a.Amod = String(m.atk - set[1]);
+    a.Attack = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will', '확정': '확정' }[m.vs] || 'AC';
+    a.Amod = m.sure ? '0' : String(m.atk - set[1]);
     a.Damage = dmgStr;
     a.Dmod = 'None';
     a.ADM = adm.join('+').replace(/\+-/g, '-');
@@ -3522,7 +3558,9 @@
       (function () {
         var a0 = attackInfo(p),
           m0 = a0 && a0.main;
-        return m0 ? '<span class="ps">' + (m0.atk >= 0 ? '+' : '') + m0.atk + (m0.dmg ? ' · ' + esc(m0.dmg) : '') + '</span>' : '';
+        return m0
+          ? '<span class="ps">' + (m0.sure ? '확정' : (m0.atk >= 0 ? '+' : '') + m0.atk) + (m0.dmg ? ' · ' + esc(m0.dmg) : '') + '</span>'
+          : '';
       })() +
       (cls.indexOf('util') >= 0 ? '<span class="pu ' + USE_CL[usageOrder(p)] + '">' + USE_NAMES[usageOrder(p)] + '</span>' : '') +
       '<span class="pd">' +
@@ -3540,11 +3578,8 @@
       ai = aiA && aiA.main;
     if (ai)
       h +=
-        '<div class="pa" title="누르면 보정 내역"><span>공격 <b>' +
-        (ai.atk >= 0 ? '+' : '') +
-        ai.atk +
-        '</b> vs ' +
-        esc(gloss(ai.vs === 'AC' ? 'Armor Class' : ai.vs) || ai.vs) +
+        '<div class="pa" title="누르면 보정 내역"><span>' +
+        (ai.sure ? '<b>확정 명중</b>' : '공격 <b>' + (ai.atk >= 0 ? '+' : '') + ai.atk + '</b> vs ' + esc(vsWord(ai.vs))) +
         '</span>' +
         (ai.dmg ? '<span>피해 <b>' + esc(ai.dmg) + '</b></span>' : '') +
         (ai.crit ? '<span class="cr">치명타 ' + esc(ai.crit) + '</span>' : '') +
@@ -4130,10 +4165,22 @@
   /* ---------- 자동화 구문 탭 (2026-11-24) ----------
    * ch.fx = { 파워 id: 구문 글 }. 추천은 영어 원문을 읽어 보여 주기만 하고, 「추천 넣기」 를 눌러야 시트에 들어간다. 내보낼 때는 시트 구문만 나간다. */
   /* 12-21 망령 「구문 추천기 … 개선하고 추가」: 추천 줄 — 영어 원문은 D4EFx.suggest, 한글로 적은 글(홈브류 · 직접 만든 파워)은 D4EFxKo 가 읽는다 */
-  function fxSuggest(sp, isAtk) {
-    var en = D4EFx.suggest(sp, isAtk);
-    if (en.length || !D4EFxKo.hasKo(sp)) return en;
-    return D4EFxKo.power(sp, isAtk);
+  function fxSuggest(sp, isAtk, name) {
+    var zone = D4EFxZone.read(
+        [
+          sp['Hit'],
+          sp['Effect'],
+          sp['Special'],
+          sp['Sustain Minor'] && 'Sustain Minor: ' + sp['Sustain Minor'],
+          sp['Sustain Standard'] && 'Sustain Standard: zone'
+        ]
+          .filter(Boolean)
+          .join('. '),
+        name
+      ),
+      en = D4EFx.suggest(sp, isAtk).concat(zone || []);
+    if (en.length > (zone ? 1 : 0) || !D4EFxKo.hasKo(sp)) return en;
+    return D4EFxKo.power(sp, isAtk, name);
   }
   function fxPowers() {
     var out = [];
@@ -4197,7 +4244,7 @@
             isAtk = !!attackInfo(p, actx),
             have = cur.fx[p.id] || '',
             mk = MK.fx(p0.n),
-            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk)),
+            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk, nm(p0))),
             pr = F.parse(have, isAtk),
             u = usageClass(p),
             same = have && sug.join('\n') === F.str(pr.ops, isAtk);
@@ -8721,14 +8768,7 @@
         '</b><span>' +
         [act.replace(' 행동', ''), esc(rng)].filter(Boolean).join(' · ') +
         '</span>' +
-        (m
-          ? '<i>' +
-            sg(m.atk) +
-            ' vs ' +
-            esc(m.vs === 'Fortitude' ? 'Fort' : m.vs === 'Reflex' ? 'Ref' : m.vs) +
-            (m.dmg ? ' · ' + esc(m.dmg) : '') +
-            '</i>'
-          : '') +
+        (m ? '<i>' + esc(atkWords(m, { Fortitude: 'Fort', Reflex: 'Ref' }[m.vs] || m.vs)) + (m.dmg ? ' · ' + esc(m.dmg) : '') + '</i>' : '') +
         (eff0 ? '<em>' + esc(eff0) + '</em>' : '') +
         '</div>'
       );
@@ -9538,6 +9578,7 @@
     if (o.k === 'mv') return o.m + ' ' + (o.v || '') + '칸 (' + who + ')';
     if (o.k === 'og') return who + ' 지속 피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + d;
     if (o.k === 'note') return '메모: ' + o.t;
+    if (o.k === 'dmg') return who + '에게 피해 ' + o.v + (o.ty ? ' ' + o.ty : '') + ' (굴림 없이)';
     if (o.k === 'stat') return '시트 수치 ' + (o.raw || '').replace(/^수치\s*/, '');
     if (o.k === 'grant') return '시트에 얻기: ' + (db.get(o.id) ? nm(db.get(o.id)) : o.id);
     if (o.k === 'gear') return '고를 때 주 무기를 ' + o.id + ' 로';

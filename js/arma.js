@@ -573,7 +573,7 @@
       '<div class="ar-sug" id="arSug" hidden></div>' +
       field(
         '자동화 구문 — 파워 단추',
-        area('arFxPw', a.pw, '예) 회복 서지+1d6 자신 · 상태 멍함 대상 내다음턴끝') + tplPicker('arFxPw', [0, 1]) + fxBuildHtml('arFxPw', 'pw'),
+        area('arFxPw', a.pw, '예) 회복 서지+1d6 자신 · 상태 멍함 대상 내다음턴끝') + tplPicker('arFxPw', [0, 1, 7]) + fxBuildHtml('arFxPw', 'pw'),
         '파워를 쓸 때 맵툴이 실행해요. 공격 파워면 앞에 아무 말 없는 줄은 명중했을 때 걸려요'
       ) +
       field(
@@ -1028,9 +1028,8 @@
     };
     box.onchange = function (ev) {
       if (fxBuild(ev, box)) return;
-      if (ev.target.matches('[data-k="aMode"]')) D4EArmaAtk.modeShow(ev.target);
-      else if (ev.target.hasAttribute('data-ar-tpl')) tplPick(box, ev.target);
-      else return;
+      if (ev.target.hasAttribute('data-ar-tpl')) tplPick(box, ev.target);
+      else if (!D4EArmaAtk.modeShow(ev.target)) return;
       preview(box, el);
     };
     keyWire(box, el, opts);

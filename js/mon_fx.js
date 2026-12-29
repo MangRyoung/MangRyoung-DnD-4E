@@ -190,6 +190,11 @@
   function isAtk(p) {
     return !!p.k && p.k !== 'aura' && !(window.D4EMon.pwSplit(p) || {}).noatk;
   }
+  /* 12-30 망령 「광역으로 영역전개 하는 파워라던가도」: 글이 영역을 만들면 「영역 …」 줄 하나(js/fx_zone.js) */
+  function zoneOf(p, text) {
+    var line = window.D4EFxZone.read(text, p.nk || p.n);
+    return line ? [line] : [];
+  }
   /* 추천: 줄 배열 */
   function suggest(m, p) {
     if (!F()) return [];
@@ -202,15 +207,18 @@
         .suggest(e.sp, e.atk)
         .filter(function (l) {
           return !/내성굴림.*대상$/.test(l);
-        });
+        })
+        .concat(zoneOf(p, en));
     }
-    var x = window.D4EMon.pwSplit({ t: String(p.tk || p.t || '').replace(/(?:2차|3차) 공격[\s\S]*$/, '') });
+    var ko = String(p.tk || p.t || '').replace(/(?:2차|3차) 공격[\s\S]*$/, ''),
+      x = window.D4EMon.pwSplit({ t: window.D4EFxZone.strip(ko) });
     return suggestKo(x.hit, x.miss).concat(
       x.effect
         ? suggestKo(x.effect, '').map(function (l) {
             return '효과: ' + l;
           })
-        : []
+        : [],
+      zoneOf(p, ko)
     );
   }
   /* 붙잡힘은 「탈출할 때까지」 — 기본 지속(내 다음 턴 끝)으로 풀리지 않게 조우로(탈출하면 손으로 지움) */

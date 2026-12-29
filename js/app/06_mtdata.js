@@ -93,8 +93,8 @@
     var bonus = m.dbonus - (m.flatOnly ? 1 : 0);
     if (bonus || !adm.length) adm.push(String(bonus));
     a.AHit = set[0];
-    a.Attack = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will' }[m.vs] || 'AC';
-    a.Amod = String(m.atk - set[1]);
+    a.Attack = { AC: 'AC', Fortitude: 'Fort', Reflex: 'Ref', Will: 'Will', '확정': '확정' }[m.vs] || 'AC';
+    a.Amod = m.sure ? '0' : String(m.atk - set[1]);
     a.Damage = dmgStr;
     a.Dmod = 'None';
     a.ADM = adm.join('+').replace(/\+-/g, '-');

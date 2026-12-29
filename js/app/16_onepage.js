@@ -105,14 +105,7 @@
         '</b><span>' +
         [act.replace(' 행동', ''), esc(rng)].filter(Boolean).join(' · ') +
         '</span>' +
-        (m
-          ? '<i>' +
-            sg(m.atk) +
-            ' vs ' +
-            esc(m.vs === 'Fortitude' ? 'Fort' : m.vs === 'Reflex' ? 'Ref' : m.vs) +
-            (m.dmg ? ' · ' + esc(m.dmg) : '') +
-            '</i>'
-          : '') +
+        (m ? '<i>' + esc(atkWords(m, { Fortitude: 'Fort', Reflex: 'Ref' }[m.vs] || m.vs)) + (m.dmg ? ' · ' + esc(m.dmg) : '') + '</i>' : '') +
         (eff0 ? '<em>' + esc(eff0) + '</em>' : '') +
         '</div>'
       );

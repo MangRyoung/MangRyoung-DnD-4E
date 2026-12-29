@@ -131,7 +131,7 @@
     var rc = rechargeMin(a.recharge);
     if (rc) w.rc = rc;
     addFx(w, a.name, fx);
-    if (a.bonus !== '') {
+    if (a.vs) {
       var d = splitDice(a.dice);
       w.vs = a.vs;
       w.am = +a.bonus;
@@ -147,7 +147,7 @@
       rc ? '재충전 ' + rc + '+' : '',
       w.trg ? '유발: ' + w.trg : '',
       rng ? '사거리: ' + rng : '',
-      w.vs ? '+' + w.am + ' vs ' + w.vs + (a.dice ? ' · ' + a.dice : '') : '',
+      w.vs ? (w.vs === '확정' ? '확정 명중' : '+' + w.am + ' vs ' + w.vs) + (a.dice ? ' · ' + a.dice : '') : '',
       w.hit || w.eff
     ]
       .filter(Boolean)

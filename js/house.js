@@ -673,6 +673,7 @@
         } else if (key === 'Attack') {
           var line = document.createElement('div');
           line.className = 'atk';
+          var sure0 = /^\s*(?:확정|자동)\s*명중/.test(kv[1] || '');
           var m = /^(\w+)\s+vs\.?\s+(\w+)/i.exec(kv[1] || '');
           var mk = function (opts, cur0) {
             var sl = document.createElement('select');
@@ -685,14 +686,19 @@
                 .join('');
             return sl;
           };
-          var a1 = mk(['Strength', 'Constitution', 'Dexterity', 'Intelligence', 'Wisdom', 'Charisma'], m && m[1]),
+          var a1 = mk(['Strength', 'Constitution', 'Dexterity', 'Intelligence', 'Wisdom', 'Charisma', '확정 명중'], sure0 ? '확정 명중' : m && m[1]),
             d1 = mk(['AC', 'Fortitude', 'Reflex', 'Will'], m && m[2]),
             t1 = document.createElement('input');
           t1.type = 'text';
           t1.value = kv[1] || '';
           t1.placeholder = 'Strength vs. AC';
+          /* 12-30 확정 명중(굴림 없음): 방어 칸이 필요 없다 */
           var sync = function () {
-            if (a1.value && d1.value) {
+            d1.hidden = vs.hidden = a1.value === '확정 명중';
+            if (d1.hidden) {
+              t1.value = a1.value;
+              set(t1.value);
+            } else if (a1.value && d1.value) {
               t1.value = val(a1.value + ' vs. ' + d1.value);
               set(t1.value);
             }
@@ -704,6 +710,7 @@
           };
           var vs = document.createElement('span');
           vs.textContent = 'vs.';
+          d1.hidden = vs.hidden = sure0;
           line.appendChild(a1);
           line.appendChild(vs);
           line.appendChild(d1);

@@ -295,15 +295,19 @@
           '"></label></div>';
       } else if (k === 'Attack') {
         var am = /(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma)(\s*[+-]\s*\d+)?\s+vs\.?\s+(AC|Fortitude|Reflex|Will)/i.exec(v) || [];
+        var sure = isSureText(v);
         help =
-          '<div class="pbld" data-pbuild="atk"><select data-a="ab">' +
-          opt('', '공격 굴림 없음', !am[1]) +
+          '<div class="pbld" data-pbuild="atk"' +
+          (sure ? ' data-sure' : '') +
+          '><select data-a="ab">' +
+          opt('', '공격 굴림 없음', !am[1] && !sure) +
+          opt(SURE, '확정 명중 (굴림 없음)', sure) +
           AB.map(function (a) {
             return opt(a, a.slice(0, 3).toUpperCase() + ' ' + AB_KO[a], lc(am[1] || '') === lc(a));
           }).join('') +
-          '</select><label>보정 <input type="number" min="-10" max="10" data-a="mod" value="' +
+          '</select><label class="hitonly">보정 <input type="number" min="-10" max="10" data-a="mod" value="' +
           esc((am[2] || '').replace(/\s/g, '')) +
-          '"></label><span>vs</span><select data-a="def">' +
+          '"></label><span class="hitonly">vs</span><select class="hitonly" data-a="def">' +
           ['AC', 'Fortitude', 'Reflex', 'Will']
             .map(function (d) {
               return opt(d, d === 'AC' ? 'AC' : d.slice(0, 4).replace('Refl', 'Ref').replace('Will', 'Will'), lc(am[3] || 'AC') === lc(d));
@@ -413,7 +417,9 @@
       if (kind === 'atk') {
         var ab = g('a', 'ab'),
           md = +g('a', 'mod') || 0;
-        fld(form, 'Attack').value = ab ? ab + (md ? ' ' + (md > 0 ? '+ ' : '- ') + Math.abs(md) : '') + ' vs. ' + g('a', 'def') : '';
+        bx.toggleAttribute('data-sure', ab === SURE);
+        fld(form, 'Attack').value =
+          ab === SURE ? '확정 명중' : ab ? ab + (md ? ' ' + (md > 0 ? '+ ' : '- ') + Math.abs(md) : '') + ' vs. ' + g('a', 'def') : '';
       }
       if (kind === 'range') {
         var rk = g('r', 'k'),

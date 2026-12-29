@@ -873,6 +873,21 @@
     if (RANGE_WORD.test(x) || x.length <= 12) return 'range';
     return 'effect';
   }
+  /* 12-30 망령 「원거리 광역기로 표시는 뜨는데 명중굴림을 안하는 기능 · 확정명중류들」: 글에서 「+10 vs. AC」 자리에 「확정 명중」 이라고 적으면 굴림 없는 공격.
+   * 자료집 문장 속 낱말과 헷갈리지 않게 「;」 로 나뉜 한 조각일 때만 읽는다 */
+  var SURE = '확정';
+  function atkMark(t) {
+    var m = /([+\-]\d+)\s*vs\.?\s*(AC|Fortitude|Reflex|Will|Fort|Ref|인내|반사|의지)/i.exec(t);
+    if (m) return { index: m.index, end: m.index + m[0].length, bonus: String(+m[1]), vs: DEF_KO[m[2].toLowerCase()] || 'AC' };
+    m = /(^|;\s*)(?:확정|자동) 명중\s*(?=[;.,]|$)/.exec(t);
+    return m && { index: m.index + m[1].length, end: m.index + m[0].length, bonus: '', vs: SURE };
+  }
+  /* 「+12 vs. AC」 또는 「확정 명중」 */
+  function atkText(bonus, vs) {
+    var b = String(bonus == null ? '' : bonus).trim();
+    if (vs === SURE) return '확정 명중';
+    return b === '' ? '' : (/^[+\-]/.test(b) ? b : '+' + b) + ' vs. ' + (vs || 'AC');
+  }
   function pwSplit(p) {
     var x = { trigger: '', range: '', target: '', bonus: '', vs: 'AC', dice: '', dtype: '', hit: '', miss: '', effect: '' },
       main = [];
@@ -888,7 +903,7 @@
         else main.push(l);
       });
     var t = main.join(' '),
-      am = /([+\-]\d+)\s*vs\.?\s*(AC|Fortitude|Reflex|Will|Fort|Ref|인내|반사|의지)/i.exec(t);
+      am = atkMark(t);
     if (!am) {
       var r0 = /^((?:Reach|Ranged|Close|Area|Melee|간격|도달|원거리|근거리|범위|근접)[^;.]*)[;.]\s*/i.exec(t);
       if (r0) {
@@ -899,8 +914,8 @@
       x.noatk = true;
       return x;
     }
-    x.bonus = String(+am[1]);
-    x.vs = DEF_KO[am[2].toLowerCase()] || 'AC';
+    x.bonus = am.bonus;
+    x.vs = am.vs;
     t.slice(0, am.index)
       .split(';')
       .map(function (y) {
@@ -914,7 +929,7 @@
           x.target = x.target ? x.target + '; ' + y.replace(/^(targets?|대상)\s*:?\s*/i, '') : y.replace(/^(targets?|대상)\s*:?\s*/i, '');
         else x.range = y;
       });
-    var rest = t.slice(am.index + am[0].length).replace(/^\s*[;,.]\s*/, ''),
+    var rest = t.slice(am.end).replace(/^\s*[;,.]\s*/, ''),
       dm = /^(\d+d\d+(?:\s*[+\-]\s*\d+)?|\d+)\s+((?:[^,.;(]*?\s)?)(?:damage|피해)/i.exec(rest);
     if (dm) {
       x.dice = dm[1];
@@ -929,8 +944,8 @@
   }
   function pwJoin(x) {
     var head = [x.range, x.target ? '대상: ' + x.target : ''].filter(Boolean),
-      b = String(x.bonus == null ? '' : x.bonus).trim();
-    if (b !== '' && !x.noatk) head.push((/^[+\-]/.test(b) ? b : '+' + b) + ' vs. ' + (x.vs || 'AC'));
+      atk = x.noatk ? '' : atkText(x.bonus, x.vs);
+    if (atk) head.push(atk);
     var dmg = x.dice && !x.noatk ? String(x.dice).trim() + ' ' + (x.dtype ? String(x.dtype).trim() + ' ' : '') + '피해' : '',
       hit = String(x.hit || '').trim(),
       tail = dmg && hit ? dmg + (hit.charAt(0) === '(' ? ' ' : ', ') + hit : dmg || hit;
@@ -957,7 +972,7 @@
     var lim = useOf(p) !== 'at',
       area = /^[CcAa]$/.test(p.k || '');
     x.noatk = false;
-    x.bonus = String(x.vs === 'AC' ? r.atkAC : r.atkNAD);
+    x.bonus = x.vs === SURE ? '' : String(x.vs === 'AC' ? r.atkAC : r.atkNAD);
     x.dice = dice(mn ? r.dmg : (lim ? r.dmgLim : r.dmg) * (area ? 0.75 : 1) * (mul || 1), mn);
   }
   function opt(list, cur, blank) {
@@ -1168,12 +1183,12 @@
       (tgl.indexOf(tcur) >= 0 ? '' : '<option value="' + esc(tcur) + '" selected>' + esc(tcur) + '</option>') +
       '<option value="__">직접 적기…</option></select></label></div>';
     h +=
-      '<div class="pw-a"><label>명중<span class="pw-in">+' +
-      f('bonus', x.bonus, '', 'num') +
-      '<i>vs</i><select data-mf="px.vs">' +
-      ['AC', 'Fort', 'Ref', 'Will']
+      '<div class="pw-a"><label>명중<span class="pw-in">' +
+      (x.vs === SURE ? '' : '+' + f('bonus', x.bonus, '', 'num') + '<i>vs</i>') +
+      '<select data-mf="px.vs" title="확정 명중을 고르면 사거리와 범위는 그대로이고 명중 굴림만 하지 않아요">' +
+      ['AC', 'Fort', 'Ref', 'Will', SURE]
         .map(function (d) {
-          return '<option' + (d === x.vs ? ' selected' : '') + '>' + d + '</option>';
+          return '<option value="' + d + '"' + (d === x.vs ? ' selected' : '') + '>' + (d === SURE ? '확정 명중 (굴림 없음)' : d) + '</option>';
         })
         .join('') +
       '</select></span></label><label class="grow">피해<span class="pw-in">' +
@@ -1204,7 +1219,9 @@
     h +=
       '<div class="pw-m">' +
       (more ? '' : '<button class="mini ghost" data-mpmore="' + i + '">+ 빗나감 · 효과 · 유발 조건</button>') +
-      (x.miss ? '' : '<button class="mini ghost" data-mphalf="' + i + '" title="빗나감 칸에 「절반 피해」를 넣어요">빗나가면 절반 피해</button>') +
+      (x.miss || x.vs === SURE
+        ? ''
+        : '<button class="mini ghost" data-mphalf="' + i + '" title="빗나감 칸에 「절반 피해」를 넣어요">빗나가면 절반 피해</button>') +
       '<span class="sp"></span><button class="mini ghost" data-mptext="' +
       i +
       '" title="칸 대신 글 한 덩어리로 적어요">글로 적기</button></div></div>';
@@ -1499,7 +1516,7 @@
           var dv = (rgForm(X._rt) || [])[3] || [];
           X.range = rgText(X._rt, X._ra || dv[0], X._rb || dv[1]);
         }
-        if (String(p._x.bonus || '').trim() !== '' || p._x.dice) p._x.noatk = false;
+        if (String(p._x.bonus || '').trim() !== '' || p._x.dice || p._x.vs === SURE) p._x.noatk = false;
         p.t = pwJoin(p._x);
       }
     });
@@ -1771,7 +1788,7 @@
             alert('불러오지 못했어요: ' + e.message);
           });
         t.value = '';
-      } else if (t.closest('.mform') && editing && /^(pw\.(k|actsel|usesel)|px\.(_rt|_tg))$/.test(t.getAttribute('data-mf') || '')) {
+      } else if (t.closest('.mform') && editing && /^(pw\.(k|actsel|usesel)|px\.(_rt|_tg|vs))$/.test(t.getAttribute('data-mf') || '')) {
         var mfk = t.getAttribute('data-mf'),
           pr = t.closest('[data-pi]'),
           pq = editing.pw[+pr.getAttribute('data-pi')];
@@ -1790,6 +1807,14 @@
             var tv = prompt('대상을 적어 주세요 (예: 불타고 있는 크리처 하나)', pq._x.target || '');
             if (tv != null) pq._x.target = tv.trim();
           }
+          pq.t = pwJoin(pq._x);
+        } else if (mfk === 'px.vs' && pq && pq._x) {
+          readForm();
+          /* 확정 명중에서 되돌리면 비어 있던 명중을 표준값으로 */
+          if (t.value !== SURE && String(pq._x.bonus || '').trim() === '') {
+            var st = math(editing.lv, roleOf(editing), editing.tier);
+            pq._x.bonus = String(t.value === 'AC' ? st.atkAC : st.atkNAD);
+          } else if (t.value === SURE) pq._x.bonus = '';
           pq.t = pwJoin(pq._x);
         } else if (t.value === '__' && pq) {
           var cur = mfk === 'pw.actsel' ? pq.act : pq.use,
@@ -2224,7 +2249,7 @@
         })[0];
       if (tg2) o.trigger = tg2;
     }
-    var am = /([+\-]\d+)\s*vs\.?\s*(AC|Fortitude|Reflex|Will|Fort|Ref|인내|반사|의지)/i.exec(t);
+    var am = atkMark(t);
     if (!am) {
       o.effect = t;
       var r0 = /^((?:Reach|Ranged|Close|Area|Melee|간격|도달|원거리|근거리|범위|근접)[^;.]*)[;.]\s*/i.exec(t);
@@ -2234,11 +2259,8 @@
       }
       return fin(o);
     }
-    o.bonus = String(+am[1]);
-    o.vs =
-      { ac: 'AC', fortitude: 'Fort', fort: 'Fort', '인내': 'Fort', reflex: 'Ref', ref: 'Ref', '반사': 'Ref', will: 'Will', '의지': 'Will' }[
-        am[2].toLowerCase()
-      ] || 'AC';
+    o.bonus = am.bonus;
+    o.vs = am.vs;
     t.slice(0, am.index)
       .split(';')
       .map(function (x) {
@@ -2254,7 +2276,7 @@
       });
     if (!o.range) o.range = p.k === 'm' || p.k === 'M' ? '근접 1' : p.k === 'r' || p.k === 'R' ? '원거리 10' : '';
     if (!o.target && /^[CcAa]$/.test(p.k || '')) o.target = '범위 내 모든 크리처';
-    var rest = t.slice(am.index + am[0].length).replace(/^\s*[;,.]\s*/, ''),
+    var rest = t.slice(am.end).replace(/^\s*[;,.]\s*/, ''),
       dm = /^(\d+d\d+(?:\s*[+\-]\s*\d+)?|\d+)\s+([^,.;(]*?(?:damage|피해))/i.exec(rest);
     if (dm) {
       o.dice = dm[1].replace(/\s+/g, '');
@@ -2418,7 +2440,11 @@
         });
       } else {
         var eff = [
-            a.bonus !== '' ? '+' + a.bonus + ' vs ' + a.vs + (a.dice ? '; ' + a.dice + ' ' + a.dtype : '') + (a.hit ? ' ' + a.hit : '') : '',
+            a.vs
+              ? (a.vs === SURE ? '확정 명중' : '+' + a.bonus + ' vs ' + a.vs) +
+                (a.dice ? '; ' + a.dice + ' ' + a.dtype : '') +
+                (a.hit ? ' ' + a.hit : '')
+              : '',
             a.effect
           ]
             .filter(Boolean)
