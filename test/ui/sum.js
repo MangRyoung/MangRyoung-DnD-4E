@@ -41,6 +41,7 @@ const PIC = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const [chooser] = await Promise.all([p.waitForEvent('filechooser'), card.locator('[data-spic]').click()]);
   await chooser.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: PIC });
   await card.locator('[data-spic] img').waitFor();
+  eq('긴 글이 안 잘림', await card.locator('[data-sf="ins"]').evaluate((e) => e.scrollHeight - e.clientHeight <= 1 && e.value.length > 30), true);
   await card.scrollIntoViewIfNeeded();
   await p.waitForTimeout(200);
   await p.screenshot({ path: 'shots/' + tag + 'sum_pc.png' });

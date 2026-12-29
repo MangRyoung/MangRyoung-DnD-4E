@@ -166,6 +166,22 @@
       '></label>'
     );
   }
+  /* 글로 적는 칸: 길면 잘리지 않고 아래로 늘어난다. 구문은 한 줄이라 줄바꿈은 읽을 때 칸으로 바꾼다 */
+  function longText(k, v, label, hint, cls) {
+    return (
+      '<label class="' +
+      (cls || '') +
+      '"><span>' +
+      label +
+      '</span><textarea rows="1" data-sf="' +
+      k +
+      '" placeholder="' +
+      esc(hint) +
+      '">' +
+      esc(v == null ? '' : v) +
+      '</textarea></label>'
+    );
+  }
   function typeOpts() {
     var T = window.D4EFx.types;
     return [['', '없음']].concat(
@@ -211,7 +227,7 @@
       text('n', c.n, '명령 이름', '간략 명령') +
       dropButton('이 명령 빼기') +
       '</div>' +
-      text('t', c.t, '하는 일', '3칸 시프트하고 대상을 붙잡는다', 'all') +
+      longText('t', c.t, '하는 일', '3칸 시프트하고 대상을 붙잡는다', 'all') +
       '</div>'
     );
   }
@@ -277,7 +293,7 @@
       (own
         ? wayRow(
             '명령이 없으면',
-            text('ins', f.ins, '명령을 못 받은 턴에 하는 일', '가까운 적을 문다') + check('free', f.free, '쓰러져도 원기를 안 잃음')
+            longText('ins', f.ins, '명령을 못 받은 턴에 하는 일', '가까운 적을 문다') + check('free', f.free, '쓰러져도 원기를 안 잃음')
           )
         : '') +
       '<p>여러 개는 ; 로 나눠 적어요.</p></details>'
@@ -314,7 +330,7 @@
   /* ---------- 칸 읽기 ---------- */
   function value(box, k) {
     var e = box.querySelector('[data-sf="' + k + '"]');
-    return !e ? '' : e.type === 'checkbox' ? e.checked : e.value.trim();
+    return !e ? '' : e.type === 'checkbox' ? e.checked : e.value.replace(/\s*\n\s*/g, ' ').trim();
   }
   function rows(card, kind, keys) {
     return [].map.call(card.querySelectorAll('[data-srow="' + kind + '"]'), function (r) {
