@@ -305,7 +305,7 @@
       id +
       '" rows="' +
       Math.max(1, String(text || '').split('\n').length) +
-      '" placeholder="비워 두면 글만 보여요. 아래에서 골라 넣어도 돼요">' +
+      '" placeholder="비워 두면 글만 보여요">' +
       esc(text || '') +
       '</textarea><p class="st">' +
       fxState(m, kind, String(text || '')) +
