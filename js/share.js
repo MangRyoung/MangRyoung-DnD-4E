@@ -7,7 +7,8 @@
   function cl() {
     if (client) return client;
     if (!cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase) return null;
-    client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+    /* 12-29 망령 「오히려 DB가 관리 더 중요해」: 저장 요청에 로그인 표를 붙인다 — docs 는 로그인한 계정만 고칠 수 있다(웹툴 js/dcauth.js) */
+    client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { global: window.OM_DC ? { fetch: window.OM_DC.fetch } : {} });
     return client;
   }
   /* 12-19 망령 「supa 용량 문제도 검토」: 무료 요금제는 내려받기가 한 달 5GB. 시트 문서에는 그림(토큰 · 초상 · 스탠딩 · 컷신)이 통째로 들어 있어,

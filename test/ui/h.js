@@ -48,6 +48,8 @@ async function start(opt) {
     const url = r.request().url();
     if (url.includes('supabase.min.js')) return r.fallback();
     if (/fonts\.googleapis\.com|pretendard/.test(url)) return r.fulfill({ contentType: 'text/css', body: '' });
+    /* 디스코드 로그인(웹툴 dcauth.js)은 꺼진 것으로 답한다 */
+    if (url.endsWith('/rpc/om_dc_conf')) return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization' }, body: '{}' });
     return r.abort();
   });
   if (opt.db) await page.addInitScript((db) => { window.__FAKE_DB = db; }, opt.db);
