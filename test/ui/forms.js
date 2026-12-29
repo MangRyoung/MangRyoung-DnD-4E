@@ -7,7 +7,8 @@ const fs = require('fs');
   const t = await H.start(mobile ? { viewport: { width: 390, height: 844 }, touch: true } : {});
   const p = t.page;
   await p.waitForFunction(() => D4EApp.db && D4EApp.db(), null, { timeout: 60000 });
-  await p.addScriptTag({ path: require.resolve('jszip/dist/jszip.min.js', { paths: ['/opt/node-tools/node_modules', H.ROOT] }) });
+  /* js/csp.js 가 줄 안 스크립트를 막아서(12-29) addScriptTag 대신 바로 돌린다 */
+  await p.evaluate(require('fs').readFileSync(require.resolve('jszip/dist/jszip.min.js', { paths: ['/opt/node-tools/node_modules', H.ROOT] }), 'utf8'));
   const out = await p.evaluate(async () => {
     const pic = (color) => {
       const c = document.createElement('canvas');
