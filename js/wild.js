@@ -34,11 +34,12 @@
     ['prone', '넘어진 틈'],
     ['', '글로 적기']
   ];
-  /* 반응 조건 — Lib:Wild 속성 tr_ko 와 같은 열쇠. 맵툴이 저절로 알아채는 것들. 셋째는 아이콘 밑에 적는 짧은 말 */
+  /* 반응 조건 — Lib:Wild 속성 tr_ko 와 같은 열쇠. 맵툴이 저절로 알아채는 것들. 셋째는 아이콘 밑에 적는 짧은 말.
+   * 12-30 망령(룰 고치기): ts_* 는 「턴을 시작함」 에서 「턴을 마침」 으로 — 어그로를 가진 사람이 피할 길을 준다. 시작한 자리에서 한 칸 이내면 그대로 있던 것으로 친다(시프트로는 못 벗어남) */
   var TRIGGERS = [
-    ['ts_f', '머리 구역에서 턴을 시작함', '머리에서 턴 시작'],
-    ['ts_s', '측면 구역에서 턴을 시작함', '측면에서 턴 시작'],
-    ['ts_r', '후면 구역에서 턴을 시작함', '후면에서 턴 시작'],
+    ['ts_f', '머리 구역에서 턴을 마침', '머리에서 턴 마침'],
+    ['ts_s', '측면 구역에서 턴을 마침', '측면에서 턴 마침'],
+    ['ts_r', '후면 구역에서 턴을 마침', '후면에서 턴 마침'],
     ['hit_m', '근접 공격으로 맞힘', '근접에 맞음'],
     ['hit_r', '원거리 · 범위 공격으로 맞힘', '원거리 · 범위에 맞음'],
     ['twice', '같은 사람이 두 번 연속 맞힘', '두 번 연속 맞음'],
@@ -79,7 +80,7 @@
   ];
 
   function blank() {
-    return { parts: [], cards: [], rage: { max: '', n: '', t: '' }, mats: '', reach: '' };
+    return { parts: [], cards: [], rage: { max: '', n: '', t: '' }, mats: '', reach: '', cap: '' };
   }
   function dataOf(m) {
     var w = m.wild || blank();
@@ -114,6 +115,11 @@
   /* 부위 내구의 기준: 본체 최대 HP 의 8분의 1 (설계안 3절) */
   function partHp(m) {
     return Math.max(10, Math.round((parseInt(m.hp, 10) || 240) / 8));
+  }
+  /* 12-30 망령 「먼저 고칠 여섯 가지」: 한 라운드에 낼 수 있는 반응 카드 — 단독 2 · 그 밖은 1. Lib:Wild wild_cap 이 읽고, 멍하면 1 · 기절이면 0 으로 줄인다 */
+  function cardCap(m) {
+    var n = parseInt(dataOf(m).cap, 10);
+    return n >= 0 ? Math.min(6, n) : m.tier === 'Solo' ? 2 : 1;
   }
   /* 이어 붙일 수 있는 이 몬스터의 파워: [{ i, n, t, use(단추로 쓸 수 있는지), atk(공격 굴림이 있는지) }] */
   function powers(m) {
@@ -340,7 +346,7 @@
     if (run) run.apply(null, [m, w].concat(args.slice(1)));
     if (!w.parts.length && !w.cards.length) delete m.wild;
   }
-  /* 칸 하나(key = p.0.n · c.2.t · r.n · mats · reach)를 m.wild 에 적는다 */
+  /* 칸 하나(key = p.0.n · c.2.t · r.n · mats · reach · cap)를 m.wild 에 적는다 */
   function read(m, key, value) {
     var w = (m.wild = dataOf(m)),
       path = key.split('.');
@@ -448,7 +454,8 @@
           return x.trim();
         })
         .filter(Boolean),
-      reach: String(w.reach || '').trim() === '' ? 2 : Math.max(0, Math.min(10, parseInt(w.reach, 10) || 0))
+      reach: String(w.reach || '').trim() === '' ? 2 : Math.max(0, Math.min(10, parseInt(w.reach, 10) || 0)),
+      cap: cardCap(m)
     };
   }
   /* 토큰 단추 「사냥 시작」 — Lib:Wild 의 wild_init 을 이 토큰으로 부른다 */
@@ -510,6 +517,7 @@
     blockHtml: blockHtml,
     dataOf: dataOf,
     partHp: partHp,
+    cardCap: cardCap,
     powers: powers,
     cutText: cutText,
     guardText: guardText,

@@ -568,6 +568,7 @@
       '<div class="wild-edh">' +
       field(icon('mat', 13) + ' 잡으면 얻는 공통 재료 (쉼표로)', input('mats', w.mats, '질긴 비늘, 큰 뼈'), 'w') +
       field('발밑 고리 칸 수 (0 = 숨김)', input('reach', w.reach, '2')) +
+      field('라운드당 반응 (장)', input('cap', w.cap, m.tier === 'Solo' ? '2' : '1')) +
       '</div>'
     );
   }
@@ -594,7 +595,7 @@
       '</div>' +
       stageTools(m) +
       partEditor(m) +
-      '<h5>반응 카드 <small>판에 세 장이 펼쳐져 PL 도 봐요. 쓴 카드는 몬스터의 다음 차례까지 쉬어요</small></h5><div class="wild-hand">' +
+      '<h5>반응 카드 <small>판에 세 장이 펼쳐져 PL 도 봐요. 쓴 카드는 몬스터의 다음 차례까지 쉬어요. 멍하면 한 라운드에 한 장, 기절하면 못 내요</small></h5><div class="wild-hand">' +
       handInner(m) +
       '</div>' +
       cardEditor(m) +
