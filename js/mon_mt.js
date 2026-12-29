@@ -318,6 +318,7 @@
 
   window.D4EMonMt = {
     pack: pack,
+    isTrait: isTrait,
     stripTemplateMacros: stripTemplateMacros,
     gimmickMakerButton: gimmickMakerButton,
     rechargeMin: rechargeMin,

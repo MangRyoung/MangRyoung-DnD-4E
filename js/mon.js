@@ -961,6 +961,17 @@
     var pv = document.querySelector('#tab-mon .mf-prev');
     if (pv) pv.innerHTML = '<small>미리 보기</small>' + block(editing);
   }
+  /* 사냥 칸(js/wild_ui.js)의 단추 하나: 자료를 고치고 그 칸과 미리 보기만 다시 그린다. what 이 비면 고른 부위 · 카드만 바뀐 것 */
+  function wildAct(what) {
+    if (!editing) return;
+    readForm();
+    if (what) {
+      D4EWild.act(editing, what);
+      D4EWildUi.picked(editing, what);
+    }
+    D4EWildUi.redraw($(ext ? ext.box : 'monView'), editing);
+    previewNow();
+  }
   /* 자동화 칸의 「추천으로」 · 「끄기」 */
   function fxButton(t) {
     readForm();
@@ -1393,7 +1404,7 @@
         })
         .join('') +
       '</datalist>';
-    h += D4EWild.section(m);
+    h += D4EWildUi.section(m);
     h +=
       lab('메모 (GM만 보는 전술 · 설명)', '<textarea data-mf="note" rows="2">' + esc(m.note || '') + '</textarea>') +
       '</div><div class="mf-prev"><small>미리 보기</small>' +
@@ -1424,7 +1435,10 @@
           if (x.value !== '__') p.use = x.value;
         } else if (kk === 'aur') p.use = '오라 ' + Math.max(1, +x.value || 1);
         else if (kk === 'fx') D4EMonFx.readInput(p, x);
-        else p[kk] = x.value;
+        else {
+          if (kk === 'n') D4EWild.rename(m, p.n, x.value);
+          p[kk] = x.value;
+        }
         return;
       }
       if (k === 'leader') m.leader = x.checked;
@@ -1650,8 +1664,13 @@
         borrow.q = t.value;
         var bl = $('pwBorrowList');
         if (bl) bl.innerHTML = borrowFind();
-      } else if (t.closest('.mform') && editing) previewNow();
+      } else if (t.closest('.mform') && editing) {
+        previewNow();
+        if (t.closest('.wild-sec')) D4EWildUi.repaint(t.closest('.mform'), editing);
+        else if (t.getAttribute('data-mf') === 'pw.n') D4EWildUi.redraw(t.closest('.mform'), editing);
+      }
     });
+    D4EWildUi.bind(root, wildAct);
     root.addEventListener('change', function (ev) {
       var t = ev.target;
       if (fxBuildEvent(ev)) return;
@@ -1696,9 +1715,6 @@
             alert('불러오지 못했어요: ' + e.message);
           });
         t.value = '';
-      } else if (editing && /^w\.[pc]\.\d+\.(z|ck|tr)$/.test(t.getAttribute('data-mf') || '')) {
-        readForm();
-        renderView();
       } else if (t.closest('.mform') && editing && /^(pw\.(k|actsel|usesel)|px\.(_rt|_tg))$/.test(t.getAttribute('data-mf') || '')) {
         var mfk = t.getAttribute('data-mf'),
           pr = t.closest('[data-pi]'),
@@ -1999,9 +2015,7 @@
         var bq = $('pwBorrowQ');
         if (bq) bq.focus();
       } else if (a && a.indexOf('wild-') === 0 && editing) {
-        readForm();
-        D4EWild.act(editing, a.slice(5));
-        renderView();
+        wildAct(a.slice(5));
       } else if (a === 'foldall' && editing) {
         readForm();
         var allFold = editing.pw.every(function (p) {
