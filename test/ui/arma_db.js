@@ -27,9 +27,14 @@ const arma = (id, n, sp, set) => ({ el: { id, n, t: 'Magic Item', src: ['아르�
   await p.waitForSelector('#adbList .adb-row');
   await p.waitForFunction(() => /낌/.test(document.getElementById('adbList').textContent), null, { timeout: 10000 });
   const names = () => p.$$eval('#adbList .adb-row b', (x) => x.map((e) => e.textContent));
+  /* 12-30 캠페인 단추 줄: 처음에는 지금 보는 세팅의 캠페인 + 공통만, 「전체」 를 눌러야 섞인다 */
+  out.camps = await p.$$eval('#adbParts [data-adb-set]', (x) => x.map((e) => e.textContent + (e.classList.contains('on') ? ' ●' : '')));
+  out.first = await names();
+  await p.screenshot({ path: 'shots/' + tag + 'arma_camp.png' });
+  await p.click('[data-adb-set=""]');
   out.all = await names();
-  await p.selectOption('#adbSet', '_common'); out.common = await names();
-  await p.selectOption('#adbSet', ''); await p.fill('#adbQ', '토템'); out.q = await names();
+  await p.click('[data-adb-set="_common"]'); out.common = await names();
+  await p.click('[data-adb-set=""]'); await p.fill('#adbQ', '토템'); out.q = await names();
   await p.fill('#adbQ', ''); await p.selectOption('#adbSort', 'lv'); out.lv = await names();
   await p.click('#adbList [data-adb-id="ID_HOUSE_ARMA_T1"]');
   out.view = (await p.innerText('#adbView')).replace(/\s+/g, ' ');

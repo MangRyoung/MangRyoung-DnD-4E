@@ -8,7 +8,7 @@
   var A = function () {
     return window.D4EApp;
   };
-  var V = { q: '', set: '', part: '', kind: '', sort: 'n', sel: null, wear: null, wearAt: 0 };
+  var V = { q: '', set: null, part: '', kind: '', sort: 'n', sel: null, wear: null, wearAt: 0 };
   var SORTS = [
     ['n', '이름 순'],
     ['lv', '레벨 순'],
@@ -23,18 +23,20 @@
     });
   }
   function setName(id) {
-    if (!id) return '모든 세팅 공통';
-    var s = D4EHouse.sets()[id];
-    return (s && s.name) || id;
+    return id ? D4EHouse.campName(id) : '모든 캠페인 공통';
   }
   function lvOf(e) {
     return +(e.sp || {})['Level'] || 0;
+  }
+  /* set 의 목록에 드는 것인지: 캠페인을 고르면 공통 아르마도 같이 나온다 */
+  function inSet(d, set) {
+    return !set || (set === '_common' ? !d.set : !d.set || d.set === set);
   }
   /* skip = 따지지 않을 것('part' · 'kind') — 그 줄 단추의 개수를 셀 때 */
   function hit(d, skip) {
     var e = d.el,
       p = D4EArma.partOf(e);
-    if (V.set && (V.set === '_common' ? d.set : d.set && d.set !== V.set)) return false;
+    if (!inSet(d, V.set)) return false;
     if (skip !== 'kind' && V.kind && D4EArma.kindOf(e) !== V.kind) return false;
     if (skip !== 'part' && V.part && (V.part === NO_PART ? p : p !== V.part)) return false;
     if (!V.q) return true;
@@ -95,7 +97,8 @@
       })
       .join('');
   }
-  function setOpts() {
+  /* 12-30 망령 「아르마도 구분해둬」: 고르는 칸 대신 캠페인 단추 줄. 처음에는 지금 보는 세팅의 캠페인만 보여 서로 섞이지 않는다 */
+  function setBar() {
     var ids = {};
     rows().forEach(function (d) {
       if (d.set) ids[d.set] = 1;
@@ -103,13 +106,36 @@
     D4EHouse.setIds().forEach(function (id) {
       ids[id] = 1;
     });
-    return [
-      ['', '세팅 전체'],
-      ['_common', '모든 세팅 공통']
-    ].concat(
-      Object.keys(ids).map(function (id) {
-        return [id, setName(id)];
-      })
+    if (V.set == null) V.set = ids[D4EHouse.curSet()] ? D4EHouse.curSet() : '';
+    var opts = Object.keys(ids).map(function (id) {
+      return [id, setName(id)];
+    });
+    opts.push(['_common', '공통만'], ['', '전체']);
+    return (
+      '<span class="adb-pl">캠페인</span>' +
+      D4EArmaCard.chipBar(
+        'data-adb-set',
+        opts,
+        V.set,
+        function (set) {
+          return rows().filter(function (d) {
+            return inSet(d, set);
+          }).length;
+        },
+        gm()
+      )
+    );
+  }
+  /* 보상 전용이 섞여 보이는 GM 에게: 누가 볼 수 있는지 */
+  function rewardNote() {
+    var n = shown().filter(function (d) {
+      return D4EArma.isReward(d.el);
+    }).length;
+    if (!gm() || !n) return '';
+    return (
+      '<p class="hint adb-why">보상 전용 ' +
+      n +
+      '개는 이 캠페인 조우 폴더의 「볼 사람」에게만 보여요. 캐릭터에게 주거나 도안을 공개하면 그때 PL 에게도 보여요.</p>'
     );
   }
   function partOpts() {
@@ -126,9 +152,7 @@
     return (
       '<input type="text" id="adbQ" placeholder="이름 · 효과 · 조건 검색" value="' +
       esc(V.q) +
-      '"><select id="adbSet">' +
-      optList(setOpts(), V.set) +
-      '</select><select id="adbSort">' +
+      '"><select id="adbSort">' +
       optList(SORTS, V.sort) +
       '</select><span class="sp"></span>' +
       (g
@@ -179,6 +203,8 @@
           return o.concat(o[0] && o[0] !== NO_PART ? D4EArmaCard.colorOf({ sp: { '부위': o[0] } }) : '');
         });
     return (
+      setBar() +
+      rewardNote() +
       '<span class="adb-pl">분류</span>' +
       D4EArmaCard.kindBar('data-adb-kind', els('kind'), V.kind) +
       (gm() ? '<button class="mini ghost" data-adb="kinds" title="분류의 이름 · 색 · 차례를 고치고, 더하거나 없애요">분류 고치기</button>' : '') +
@@ -457,6 +483,7 @@
     });
     root.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-adb]'),
+        st = ev.target.closest('[data-adb-set]'),
         pt = ev.target.closest('[data-adb-part]'),
         kd = ev.target.closest('[data-adb-kind]'),
         ks = ev.target.closest('[data-adb-setkind]'),
@@ -464,7 +491,10 @@
       if (ev.target.closest('[data-adb-pack]')) return;
       if (b) act(b.getAttribute('data-adb'));
       else if (ks) setKind(ks.getAttribute('data-adb-setkind'));
-      else if (kd) {
+      else if (st) {
+        V.set = st.getAttribute('data-adb-set');
+        renderList();
+      } else if (kd) {
         V.kind = kd.getAttribute('data-adb-kind');
         renderList();
       } else if (pt) {
@@ -482,10 +512,9 @@
       renderList();
     });
     root.addEventListener('change', function (ev) {
-      var t = ev.target,
-        k = { adbSet: 'set', adbSort: 'sort' }[t.id];
-      if (k) {
-        V[k] = t.value;
+      var t = ev.target;
+      if (t.id === 'adbSort') {
+        V.sort = t.value;
         renderList();
       } else if (t.id === 'adbTeam') {
         D4EArmaPack.setTeam(t.value);

@@ -4,6 +4,7 @@ window.D4E_PRESETS = {
   'set_bidan': {
     'set': {
       'name': '비단화살 룰',
+      'camp': '운명의 대투기장',
       'points': 20,
       'level': 10,
       'gold': 4200,
@@ -181,6 +182,7 @@ window.D4E_PRESETS = {
   P.set_amazon = {
     set: Object.assign({}, b.set, {
       name: '원시 아마존 (비단화살 룰 · 6레벨)',
+      camp: '아마조나 릴리',
       level: 6,
       gold: 1400,
       minEnh: 1,

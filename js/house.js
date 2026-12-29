@@ -59,6 +59,11 @@
   function setOf(id) {
     return sets[id] || sets[Object.keys(sets)[0]] || DEFAULT_SETS.set_bidan;
   }
+  /* 12-30 망령 「아르마도 구분해둬」: 화면에 보일 캠페인 이름 — 룰 이름(비단화살 룰)보다 캠페인 이름(js/presets.js 의 camp)이 먼저 */
+  function campName(id) {
+    var s = sets[id];
+    return (s && (s.camp || s.name)) || id;
+  }
   function setIds() {
     return Object.keys(sets).sort(function (a, b) {
       return sets[a].name < sets[b].name ? -1 : 1;
@@ -1154,6 +1159,7 @@
       return appliedSet || viewSet;
     },
     setOf: setOf,
+    campName: campName,
     load: load,
     apply: apply,
     renderList: renderList,

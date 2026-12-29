@@ -60,9 +60,27 @@
           return box(p[0], p[1] + (mine ? ' (나)' : ''), mine || s.indexOf(p[0]) >= 0, mine);
         })
         .join('') +
-      '</fieldset>'
+      '</fieldset>' +
+      setHtml(f)
     );
   }
+  /* 12-30 망령 「아르마도 구분해둬」: 폴더의 set = 이 캠페인의 세팅. 그 세팅의 보상 전용 아르마도 같은 사람에게만 보인다(막는 것은 DB 의 d4e_arma_ok) */
+  function setHtml(f) {
+    var opt = function (id, label) {
+      return '<option value="' + esc(id) + '"' + ((f.set || '') === id ? ' selected' : '') + '>' + esc(label) + '</option>';
+    };
+    return (
+      '<label class="encsee-set">보상 전용 아르마도 같은 사람에게만 <select data-fset aria-label="아르마를 같이 가릴 캠페인">' +
+      opt('', '잇지 않음') +
+      D4EHouse.setIds()
+        .map(function (id) {
+          return opt(id, D4EHouse.campName(id));
+        })
+        .join('') +
+      '</select></label>'
+    );
+  }
+  /* 고른 것 {see, set} */
   function read(root) {
     var on = Array.prototype.filter
       .call(root.querySelectorAll('[data-fsee]'), function (x) {
@@ -71,7 +89,7 @@
       .map(function (x) {
         return x.getAttribute('data-fsee');
       });
-    return on.indexOf(ALL) >= 0 ? [ALL] : on;
+    return { see: on.indexOf(ALL) >= 0 ? [ALL] : on, set: root.querySelector('[data-fset]').value };
   }
   /* 로그인하지 않으면 DB 가 조우 · 몬스터를 주지 않으므로, 빈 목록 대신 까닭과 로그인 단추를 보여 준다 */
   function askLogin(el) {

@@ -17,7 +17,7 @@
     return PART_COLOR[D4EArma.partOf(e)] || '#8a7650';
   }
   /* 12-22 망령 「분류별로 필터링도 있어야」: 거르는 단추 줄 — opts [[값, 이름, 색]], count(값) 개수. 시트의 아르마 창 · 아르마 DB 가 같이 쓴다 */
-  function chipBar(attr, opts, now, count) {
+  function chipBar(attr, opts, now, count, always) {
     return opts
       .map(function (o) {
         var n = count(o[0]);
@@ -30,7 +30,7 @@
           esc(o[0]) +
           '"' +
           (o[2] ? ' style="--pc:' + o[2] + '"' : '') +
-          (n || now === o[0] ? '' : ' disabled') +
+          (n || always || now === o[0] ? '' : ' disabled') +
           ' aria-pressed="' +
           (now === o[0]) +
           '">' +

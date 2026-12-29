@@ -1,5 +1,5 @@
 /* 조우 폴더 (12-15 망령 「조우 제작기 폴더 기능 만들어서 분류해둬」)
- * 폴더 하나 = 공유 DB 문서 하나(kind = dnd4e_encfold · {n 이름, p 윗폴더 id, at}). 조우에는 e.fold 에 폴더 id 만 적는다(없거나 지워진 폴더면 맨 위).
+ * 폴더 하나 = 공유 DB 문서 하나(kind = dnd4e_encfold · {n 이름, p 윗폴더 id, see 볼 사람, set 이 캠페인의 세팅, at}). 조우에는 e.fold 에 폴더 id 만 적는다(없거나 지워진 폴더면 맨 위).
  * 12-30: 맨 위 폴더 하나가 캠페인 하나고, 「볼 사람」(js/enc_see.js)이 붙는다. 「몬스터 목록」의 만든 몬스터도 m.fold 에 이 폴더를 적어 캠페인별로 나눈다.
  * 폴더 안에 폴더를 둘 수 있다(캠페인 → 막). 폴더를 지워도 안의 조우 · 폴더는 지워지지 않고 윗폴더로 올라간다.
  * 목록 화면은 enc.js 가 부른다: load() · listHtml(조우 목록, 카드 그리기) · handle(클릭) · wire(끌어 놓기). */
@@ -129,7 +129,7 @@
     }
     if (form.mode === 'new') await putFold({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n: name, p: cur });
     else if (form.mode === 'ren') await putFold(Object.assign({}, byId(form.id), { n: name }));
-    else if (form.mode === 'see') await putFold(Object.assign({}, byId(form.id), { see: SEE.read(document.querySelector('.encfold-form')) }));
+    else if (form.mode === 'see') await putFold(Object.assign({}, byId(form.id), SEE.read(document.querySelector('.encfold-form'))));
     else await delFold(form.id);
     form = null;
     host.render();
@@ -298,7 +298,7 @@
       var el = t.closest('[' + a + ']');
       return el ? el.getAttribute(a) : null;
     };
-    if (t.closest('[data-fmv], .encsee')) return true;
+    if (t.closest('[data-fmv], .encsee, .encsee-set')) return true;
     if (hit('data-fnew') != null) openForm('new');
     else if (hit('data-fren') != null) openForm('ren', hit('data-fren'));
     else if (hit('data-fsees') != null) openForm('see', hit('data-fsees'));

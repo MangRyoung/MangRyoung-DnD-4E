@@ -821,6 +821,7 @@ body.encdragging{user-select:none;cursor:grabbing}body.encdragging .encboardwrap
 .encsee legend{padding:0;margin-bottom:6px;font-weight:700}
 .encsee label{display:inline-flex;align-items:center;gap:6px;min-height:32px}
 .encfold-form .encsee input{flex:none}
+.encsee-set{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.encsee-set select{flex:0 1 260px;min-width:0}
 .encfold-form>.hint{flex:1 1 100%;margin:0}
 .encfold-out{margin:18px 0 -4px}
 /* 12-15 조우 메모 읽는 화면 (js/enc_memo.js) */
