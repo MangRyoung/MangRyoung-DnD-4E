@@ -604,12 +604,10 @@
   function openSign(after) {
     afterSign = typeof after === 'function' ? after : null;
     var g = D4EHouse.gm(),
-      o = {};
-    try {
-      o = JSON.parse(localStorage.getItem('d4e_sign') || '{}') || {};
-    } catch (e) {}
-    $('sgName').value = o.name || ME.name || '';
-    $('sgSecret').value = o.secret || '';
+      o = localSign();
+    $('sgName').value = (ME.acct && ME.name) || o.name || ME.name || '';
+    $('sgSecret').value = ME.acct ? '' : o.secret || '';
+    signWords();
     $('sgState').textContent = ME.hash ? '지금 서명: ' + ME.name + (ME.gm ? ' (GM)' : '') : '아직 서명하지 않았어요.';
     $('sgGm').textContent = g.hashes.length
       ? 'GM: ' + (g.names || []).join(', ')
@@ -617,6 +615,15 @@
     $('sgGmAdd').hidden = !(ME.hash && (!g.hashes.length || ME.gm) && !ME.gm);
     $('sgGmDel').hidden = !ME.gm;
     $('signBox').hidden = false;
+  }
+  /* 계정에 붙은 서명이면 비밀구는 바꿔 붙일 때만 쓴다 */
+  function signWords() {
+    if (window.OM_DC) OM_DC.strip($('sgAcct'), { tab: true });
+    $('sgHint').textContent = ME.acct
+      ? '이 서명은 로그인한 계정에 붙어 있어서 어느 기기에서든 그대로예요. 비밀구는 예전에 쓰던 다른 서명으로 바꿔 붙일 때만 적으면 돼요.'
+      : '이름과 비밀구로 자리를 구별해요. 같은 비밀구를 적은 브라우저가 같은 사람으로 통해요. 시트에는 비밀구가 아니라 그 해시만 적혀요.';
+    $('sgSecret').placeholder = ME.acct ? '바꿔 붙일 때만' : '';
+    $('sgClear').hidden = ME.acct;
   }
   async function saveGm(d) {
     var old = D4EHouse.gm();
@@ -628,6 +635,11 @@
     if (!$('signBox').hidden) openSign();
   }
   function wireSign() {
+    if (window.OM_DC)
+      OM_DC.onChange(async function () {
+        await loadSign(true);
+        if (!$('signBox').hidden) openSign(afterSign);
+      });
     /* signBtn2: 세션 노트의 창은 머리(signBtn)를 감추므로 저장 글 옆에 하나 더 둔다 */
     $('signBtn').onclick = $('signBtn2').onclick = function () {
       openSign();
@@ -639,13 +651,14 @@
     $('sgSave').onclick = async function () {
       var n = $('sgName').value.trim(),
         sc = $('sgSecret').value;
-      if (!n || !sc) {
-        alert('이름과 비밀구를 모두 적어 주세요.');
+      if (!n || (!sc && !ME.acct)) {
+        alert(ME.acct ? '이름을 적어 주세요.' : '이름과 비밀구를 모두 적어 주세요.');
         return;
       }
-      localStorage.setItem('d4e_sign', JSON.stringify({ name: n, secret: sc }));
+      if (ME.acct) await OM_DC.sign('d4e', sc, n, true);
+      if (sc) localStorage.setItem('d4e_sign', JSON.stringify({ name: n, secret: sc }));
       var next = afterSign;
-      await loadSign();
+      await loadSign(true);
       /* 처음 쓰는 곳이라 GM 을 등록할 수 있을 때만 창을 남긴다 */
       openSign();
       if ($('sgGmAdd').hidden || next) $('signBox').hidden = true;

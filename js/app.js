@@ -8449,8 +8449,9 @@
   /* ---------- 서명 · GM ----------
    * 망켓몬 제작기와 같은 방식: 이름 + 비밀구. 비밀구의 해시가 「자리」를 구별한다(비밀구 자체는 이 브라우저에만 남는다).
    * GM 은 공유 DB 의 gm 문서에 해시가 등록된 서명. GM 이 한 명도 없으면 누구나 세팅 · 하우스룰을 고칠 수 있다.
-   * 화면에서 막는 것이라 DB 자체를 잠그는 것은 아니다. */
-  var ME = { name: '', hash: '', gm: false };
+   * 화면에서 막는 것이라 DB 자체를 잠그는 것은 아니다.
+   * 12-29 망령 「그 4판제작기」(디스코드 로그인): 로그인했으면 계정에 붙은 서명을 쓴다. 처음이면 이 브라우저의 비밀구를 계정에 붙여 시트 주인 · GM 이 이어진다. */
+  var ME = { name: '', hash: '', gm: false, acct: false };
   async function sha256hex(t) {
     var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
     return Array.prototype.map
@@ -8459,26 +8460,41 @@
       })
       .join('');
   }
-  async function loadSign() {
-    var o = null;
+  function localSign() {
     try {
-      o = JSON.parse(localStorage.getItem('d4e_sign') || 'null');
-    } catch (e) {}
-    if (o && o.secret) {
-      ME.name = o.name || '';
-      ME.hash = (await sha256hex('d4e:' + o.secret)).slice(0, 24);
-    } else {
-      ME.name = localStorage.getItem('d4e_me') || '';
-      ME.hash = '';
+      return JSON.parse(localStorage.getItem('d4e_sign') || 'null') || {};
+    } catch (e) {
+      return {};
     }
+  }
+  function setSign(sign, acct) {
+    ME.name = sign.name || '';
+    ME.hash = sign.hash;
+    ME.acct = acct;
     refreshSign();
     noteSign();
+  }
+  /* 기억해 둔 서명으로 바로 시작하고, 서버에 물어 달라졌을 때만 바꿔 끼운다. fresh 면 서버의 답까지 기다린다 */
+  async function loadSign(fresh) {
+    var o = localSign(),
+      kept = window.OM_DC && OM_DC.signNow('d4e');
+    if (kept) setSign(kept, true);
+    else if (o.secret) setSign({ name: o.name, hash: (await sha256hex('d4e:' + o.secret)).slice(0, 24) }, false);
+    else setSign({ name: localStorage.getItem('d4e_me') || '', hash: '' }, false);
+    if (!window.OM_DC) return;
+    var asked = OM_DC.sign('d4e', o.secret, o.name).then(function (got) {
+      if (!got || (got.hash === ME.hash && got.name === ME.name && ME.acct)) return;
+      setSign(got, true);
+      if (!$('tab-team').hidden) renderTeam();
+      if (db) syncDown(true);
+    });
+    if (fresh) await asked;
   }
   /* 서명 명부: 서명한 사람이 사이트를 열면 공유 DB(kind = dnd4e_sig)에 「해시 → 이름」 한 줄을 남긴다. GM 을 올릴 때 접속해 있지 않은 서명도 고를 수 있게.
    * 비밀 문구는 남기지 않는다(시트의 ownerHash 와 같은 해시뿐). 같은 이름 · 같은 날이면 다시 쓰지 않는다. */
   var SIG_KIND = 'dnd4e_sig';
-  function noteSign() {
-    if (!ME.hash || !D4EShare.ready()) return;
+  async function noteSign() {
+    if (!ME.hash || !D4EShare.ready() || (window.OM_DC && !(await OM_DC.canWrite()))) return;
     var day = new Date().toISOString().slice(0, 10),
       key = ME.hash + '|' + ME.name + '|' + day;
     if (localStorage.getItem('d4e_signote') === key) return;
@@ -9786,12 +9802,10 @@
   function openSign(after) {
     afterSign = typeof after === 'function' ? after : null;
     var g = D4EHouse.gm(),
-      o = {};
-    try {
-      o = JSON.parse(localStorage.getItem('d4e_sign') || '{}') || {};
-    } catch (e) {}
-    $('sgName').value = o.name || ME.name || '';
-    $('sgSecret').value = o.secret || '';
+      o = localSign();
+    $('sgName').value = (ME.acct && ME.name) || o.name || ME.name || '';
+    $('sgSecret').value = ME.acct ? '' : o.secret || '';
+    signWords();
     $('sgState').textContent = ME.hash ? '지금 서명: ' + ME.name + (ME.gm ? ' (GM)' : '') : '아직 서명하지 않았어요.';
     $('sgGm').textContent = g.hashes.length
       ? 'GM: ' + (g.names || []).join(', ')
@@ -9799,6 +9813,15 @@
     $('sgGmAdd').hidden = !(ME.hash && (!g.hashes.length || ME.gm) && !ME.gm);
     $('sgGmDel').hidden = !ME.gm;
     $('signBox').hidden = false;
+  }
+  /* 계정에 붙은 서명이면 비밀구는 바꿔 붙일 때만 쓴다 */
+  function signWords() {
+    if (window.OM_DC) OM_DC.strip($('sgAcct'), { tab: true });
+    $('sgHint').textContent = ME.acct
+      ? '이 서명은 로그인한 계정에 붙어 있어서 어느 기기에서든 그대로예요. 비밀구는 예전에 쓰던 다른 서명으로 바꿔 붙일 때만 적으면 돼요.'
+      : '이름과 비밀구로 자리를 구별해요. 같은 비밀구를 적은 브라우저가 같은 사람으로 통해요. 시트에는 비밀구가 아니라 그 해시만 적혀요.';
+    $('sgSecret').placeholder = ME.acct ? '바꿔 붙일 때만' : '';
+    $('sgClear').hidden = ME.acct;
   }
   async function saveGm(d) {
     var old = D4EHouse.gm();
@@ -9810,6 +9833,11 @@
     if (!$('signBox').hidden) openSign();
   }
   function wireSign() {
+    if (window.OM_DC)
+      OM_DC.onChange(async function () {
+        await loadSign(true);
+        if (!$('signBox').hidden) openSign(afterSign);
+      });
     /* signBtn2: 세션 노트의 창은 머리(signBtn)를 감추므로 저장 글 옆에 하나 더 둔다 */
     $('signBtn').onclick = $('signBtn2').onclick = function () {
       openSign();
@@ -9821,13 +9849,14 @@
     $('sgSave').onclick = async function () {
       var n = $('sgName').value.trim(),
         sc = $('sgSecret').value;
-      if (!n || !sc) {
-        alert('이름과 비밀구를 모두 적어 주세요.');
+      if (!n || (!sc && !ME.acct)) {
+        alert(ME.acct ? '이름을 적어 주세요.' : '이름과 비밀구를 모두 적어 주세요.');
         return;
       }
-      localStorage.setItem('d4e_sign', JSON.stringify({ name: n, secret: sc }));
+      if (ME.acct) await OM_DC.sign('d4e', sc, n, true);
+      if (sc) localStorage.setItem('d4e_sign', JSON.stringify({ name: n, secret: sc }));
       var next = afterSign;
-      await loadSign();
+      await loadSign(true);
       /* 처음 쓰는 곳이라 GM 을 등록할 수 있을 때만 창을 남긴다 */
       openSign();
       if ($('sgGmAdd').hidden || next) $('signBox').hidden = true;
