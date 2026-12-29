@@ -710,7 +710,6 @@
     MAX_STANCES: MAX_STANCES,
     stanceAts: stanceAts,
     stancesMixed: stancesMixed,
-    stanceName: stanceName,
     DAMAGE_CUTS: DAMAGE_CUTS,
     BURST_WHO: BURST_WHO,
     powers: powers,
