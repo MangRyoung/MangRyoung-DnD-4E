@@ -1,5 +1,6 @@
 /* 불러내는 것(소환수 · 미니언 · 오브젝트)의 스펙 칸 (12-30 망령 「소환물 스펙 편집도 당연히 쉽게 되겠지?」 · 「이미지도 넣을 수 있겠지」)
  * 구문 칸에 「소환 …」 · 「오브젝트 …」 줄이 있으면 그 칸 아래에 그 줄을 이름 · HP · 방어 · 공격 칸으로 펼친다. 칸을 고치면 줄이 다시 적힌다(원본은 늘 구문 줄 하나).
+ * 12-30 망령 「두개 다 ui와 디자인 개선」: 몬스터 카드처럼 머리(그림 · 이름 · 무엇) → 수치 표 → 공격 → 나머지 차례. 칸이 다 말해 주는 구문 줄은 접어 두고 「구문으로 보기」 로 편다.
  * 구문 칸은 「단추로 조합」(js/fx_build.js)이 붙은 자리 전부 — 파워 · 패시브 · 몬스터 · 아르마 · 기믹 · 사냥. 화면이 다시 그려지면 저절로 다시 붙는다.
  * 그림은 줄이 아니라 시트 · 몬스터의 sumImg = { 이름: 그림 } 에 든다. 어디에 넣을지는 addStore 로 알려 준 쪽이 정한다(없으면 그림 칸을 안 보인다).
  *   lineOf(칸들) = 구문 줄 · fieldsOf(줄) = 칸들 · namesIn(글) = 부르는 이름들 */
@@ -7,16 +8,16 @@
   'use strict';
   var esc = D4EUtil.esc;
   var KINDS = [
-      ['미니언', '미니언(적)'],
-      ['', '적 · 알아서'],
-      ['소환수', '소환수(부른 사람이 부림)'],
-      ['오브젝트', '오브젝트(물건)']
+      ['미니언', '미니언', '한 대 맞으면 쓰러지는 적'],
+      ['', '적', '보통 적'],
+      ['소환수', '소환수', '부른 사람이 명령으로 부려요'],
+      ['오브젝트', '오브젝트', '부술 수 있는 물건']
     ],
     SIZES = [
-      ['', '크기: 중형 1칸'],
-      ['2', '대형 2칸'],
-      ['3', '거대 3칸'],
-      ['4', '초대형 4칸']
+      ['', '1칸'],
+      ['2', '2칸'],
+      ['3', '3칸'],
+      ['4', '4칸']
     ],
     DEFENSES = [
       ['AC', 'AC'],
@@ -34,7 +35,8 @@
     IS_LINE = /^\s*(?:(?:명중|빗나감|치명타|효과|반죽음|우선권)\s*[:：]\s*)?(?:소환|오브젝트)(?=\s)/,
     IMG_MAX = 256;
   var stores = [],
-    lastFocus = null;
+    lastFocus = null,
+    showLine = false;
 
   /* ---------- 구문 줄 ↔ 칸 ---------- */
   function lineText(ops, isAtk) {
@@ -166,42 +168,51 @@
   }
   function typeOpts() {
     var T = window.D4EFx.types;
-    return [['', '속성 없음']].concat(
+    return [['', '없음']].concat(
       Object.keys(T).map(function (k) {
         return T[k];
       })
     );
   }
+  function pick(k, list, v, label, cls) {
+    return '<label class="' + (cls || '') + '"><span>' + label + '</span>' + sel(k, list, v, label) + '</label>';
+  }
+  function check(k, on, label) {
+    return '<label class="ck"><input type="checkbox" data-sf="' + k + '"' + (on ? ' checked' : '') + '>' + label + '</label>';
+  }
+  function dropButton(label) {
+    return '<button type="button" class="sumc-x" data-sdel title="빼기" aria-label="' + label + '">✕</button>';
+  }
   function attackRow(a) {
+    var types = typeOpts().concat(/,/.test(a.ty) ? [a.ty] : []),
+      sides = DEFENSES.map(function (d) {
+        return d[0];
+      });
     return (
-      '<div class="sumc-row" data-srow="atk">' +
-      text('n', a.n, '공격 이름', '할퀴기', 'w') +
-      text('b', a.b, '명중', '+12 또는 지혜', 's', 'hit') +
-      '<label class="s"><span>상대</span>' +
-      sel(
-        'vs',
-        DEFENSES.map(function (d) {
-          return d[0];
-        }),
-        a.vs,
-        '어느 방어'
-      ) +
-      '</label>' +
-      text('v', a.v, '피해', '1d8+4', 's') +
-      '<label class="s"><span>속성</span>' +
-      sel('ty', typeOpts().concat(/,/.test(a.ty) ? [a.ty] : []), a.ty, '피해 속성') +
-      '</label>' +
-      text('rng', a.rng, '거리', '근접 1', 'm', 'rng') +
-      text('fx', a.fx, '맞으면 (여럿은 → 로)', '당기기 2 → 상태 감속', 'w', 'fx') +
-      '<button type="button" class="mini ghost" data-sdel aria-label="이 공격 빼기">빼기</button></div>'
+      '<div class="sumc-row atk" data-srow="atk"><div class="sumc-name">' +
+      text('n', a.n, '공격 이름', '할퀴기') +
+      dropButton('이 공격 빼기') +
+      '</div>' +
+      text('b', a.b, '명중', '+12 · 지혜', 'c2', 'hit') +
+      pick('vs', sides, a.vs, '어느 방어', 'c2') +
+      text('v', a.v, '피해', '1d8+4', 'c3') +
+      pick('ty', types, a.ty, '속성', 'c2') +
+      text('rng', a.rng, '거리', '근접 1', 'c3', 'rng') +
+      '<div class="sumc-fx">' +
+      text('fx', a.fx, '맞으면', '밀기 1 → 상태 감속') +
+      '<select data-sfx aria-label="맞으면 하는 일 더하기">' +
+      opts([['', '＋ 고르기']].concat(RIDERS), '') +
+      '</select></div></div>'
     );
   }
   function commandRow(c) {
     return (
-      '<div class="sumc-row" data-srow="cmd">' +
-      text('n', c.n, '명령 이름', '간략 명령', 'm') +
-      text('t', c.t, '하는 일(글로 보여 줌)', '3칸 시프트하고 대상을 붙잡는다', 'w') +
-      '<button type="button" class="mini ghost" data-sdel aria-label="이 명령 빼기">빼기</button></div>'
+      '<div class="sumc-row" data-srow="cmd"><div class="sumc-name">' +
+      text('n', c.n, '명령 이름', '간략 명령') +
+      dropButton('이 명령 빼기') +
+      '</div>' +
+      text('t', c.t, '하는 일', '3칸 시프트하고 대상을 붙잡는다', 'all') +
+      '</div>'
     );
   }
   function picHtml(store, name) {
@@ -211,65 +222,93 @@
       '<div class="sumc-pic"><button type="button" data-spic title="눌러서 그림 고르기 · 끌어다 놓아도 돼요">' +
       (src ? '<img src="' + esc(src) + '" alt="' + esc(name) + ' 그림">' : '<span>그림<br>넣기</span>') +
       '</button>' +
-      (src ? '<button type="button" class="mini ghost" data-spicdel>빼기</button>' : '') +
+      (src ? '<button type="button" class="sumc-x" data-spicdel title="그림 빼기" aria-label="그림 빼기">✕</button>' : '') +
       '</div>'
     );
   }
-  function cardHtml(f, i, store) {
-    var own = f.kind === '소환수';
+  function headHtml(f, store) {
     return (
-      '<div class="sumc-card" data-line="' +
+      '<div class="sumc-top">' +
+      picHtml(store, f.name) +
+      '<div class="sumc-id">' +
+      text('name', f.name, '이름', '사막 전갈') +
+      '<div class="sumc-kinds" role="group" aria-label="무엇"><input type="hidden" data-sf="kind" value="' +
+      f.kind +
+      '">' +
+      KINDS.map(function (k) {
+        return '<button type="button" data-skind="' + k[0] + '" title="' + k[2] + '" aria-pressed="' + (k[0] === f.kind) + '">' + k[1] + '</button>';
+      }).join('') +
+      '</div></div></div>'
+    );
+  }
+  function statsHtml(f, own) {
+    return (
+      '<div class="sumc-stats">' +
+      text('hp', f.hp, 'HP', own ? '내 중상' : '1') +
+      text('mv', f.mv, '이동력', f.kind === '오브젝트' ? '0' : '6') +
+      pick('sz', SIZES, String(f.sz), '크기') +
+      text('q', f.q, f.kind === '오브젝트' ? '몇 개' : '몇 마리', '1') +
+      DEFENSES.map(function (d, n) {
+        return text('def' + n, f.def[n], d[0], own ? '나와 같음' : '18');
+      }).join('') +
+      '</div>'
+    );
+  }
+  function wayRow(name, body) {
+    return '<div class="sumc-way"><b>' + name + '</b><div>' + body + '</div></div>';
+  }
+  function moreHtml(f, own) {
+    return (
+      '<details class="sumc-more"' +
+      (f.own || f.on || f.die || f.ins || f.far || f.by || f.free ? ' open' : '') +
+      '><summary>자리 · 능력 · 쓰러질 때</summary>' +
+      wayRow('놓는 자리', '<span class="in">' + text('far', f.far, '놓는 거리(칸)', '1', 'n') + '칸 안</span>' + check('by', f.by, '대상 곁에')) +
+      wayRow('몸의 능력', text('own', f.own, '몸의 능력', '저항 5 화염; 재생 5')) +
+      wayRow('있는 동안<small>부른 쪽이 받음</small>', text('on', f.on, '있는 동안 부른 쪽이 받는 것', '저항 5; 보정 AC+2')) +
+      wayRow(
+        f.kind === '오브젝트' ? '부서지면' : '쓰러지면',
+        text('die', f.die, '쓰러질 때 하는 일', '피해 10 화염') +
+          '<span class="in">둘레 ' +
+          text('dr', f.dr, '둘레(칸)', '1', 'n') +
+          '칸 ' +
+          sel('dw', WHO, f.dw, '누구에게') +
+          '</span>'
+      ) +
+      (own
+        ? wayRow(
+            '명령이 없으면',
+            text('ins', f.ins, '명령을 못 받은 턴에 하는 일', '가까운 적을 문다') + check('free', f.free, '쓰러져도 원기를 안 잃음')
+          )
+        : '') +
+      '<p>여러 개는 ; 로 나눠 적어요.</p></details>'
+    );
+  }
+  function cardHtml(f, i, store) {
+    var own = f.kind === '소환수',
+      look = own ? ' ally' : f.kind === '오브젝트' ? ' thing' : '';
+    return (
+      '<div class="sumc-card' +
+      look +
+      '" data-line="' +
       i +
       '" data-pre="' +
       f.pre +
       '">' +
-      picHtml(store, f.name) +
-      '<div class="sumc-main"><div class="sumc-grid">' +
-      text('name', f.name, '이름', '사막 전갈', 'w') +
-      text('q', f.q, '수', '1', 's') +
-      '<label class="m"><span>무엇</span>' +
-      sel('kind', KINDS, f.kind, '무엇') +
-      '</label>' +
-      text('hp', f.hp, 'HP', own ? '내 중상 수치' : '1', 's') +
-      DEFENSES.map(function (d, n) {
-        return text('def' + n, f.def[n], d[0], own ? '나와 같음 · +2' : '18', 's');
-      }).join('') +
-      text('mv', f.mv, '이동력', f.kind === '오브젝트' ? '0' : '6', 's') +
-      '<label class="m"><span>크기</span>' +
-      sel('sz', SIZES, String(f.sz), '크기') +
-      '</label></div>' +
+      headHtml(f, store) +
+      statsHtml(f, own) +
       '<div class="sumc-list">' +
       f.atk.map(attackRow).join('') +
       f.cmd.map(commandRow).join('') +
-      '</div><div class="sumc-adds"><button type="button" class="mini" data-sadd="atk">＋ 공격</button> <button type="button" class="mini ghost" data-sadd="cmd">＋ 굴림 없는 명령</button></div>' +
-      '<details' +
-      (f.own || f.on || f.die || f.ins || f.far || f.by || f.free ? ' open' : '') +
-      '><summary>더 정하기 · 자리, 있는 동안, 쓰러지면</summary><div class="sumc-grid">' +
-      text('far', f.far, '몇 칸 안에', '1', 's') +
-      '<label class="ck"><input type="checkbox" data-sf="by"' +
-      (f.by ? ' checked' : '') +
-      '>대상 곁에 놓기</label>' +
-      text('own', f.own, '몸에 지닌 능력 (여럿은 ; 로)', '저항 5 화염', 'w') +
-      text('on', f.on, '있는 동안 부른 쪽이 받는 것', '저항 5; 보정 AC+2', 'w') +
-      text('die', f.die, f.kind === '오브젝트' ? '부서지면' : '쓰러지면', '피해 10 화염', 'w') +
-      text('dr', f.dr, '그 둘레 몇 칸', '1', 's') +
-      '<label class="m"><span>그때 누구에게</span>' +
-      sel('dw', WHO, f.dw, '누구에게') +
-      '</label>' +
-      (own
-        ? text('ins', f.ins, '명령을 못 받은 턴에 하는 일', '가까운 적을 문다', 'w') +
-          '<label class="ck"><input type="checkbox" data-sf="free"' +
-          (f.free ? ' checked' : '') +
-          '>쓰러져도 원기를 안 잃음</label>'
-        : '') +
-      '</div></details><p class="sumc-err" hidden></p></div></div>'
+      '</div><div class="sumc-adds"><button type="button" data-sadd="atk">＋ 공격</button><button type="button" data-sadd="cmd">＋ 굴림 없는 명령</button></div>' +
+      moreHtml(f, own) +
+      '<p class="sumc-err" hidden></p></div>'
     );
   }
   function lists() {
     var one = function (id, list) {
       return '<datalist id="sumc-' + id + '">' + opts(list) + '</datalist>';
     };
-    return one('hit', ['+5', '+10', '근력', '건강', '민첩', '지능', '지혜', '매력']) + one('rng', RANGES) + one('fx', RIDERS);
+    return one('hit', ['+5', '+10', '근력', '건강', '민첩', '지능', '지혜', '매력']) + one('rng', RANGES);
   }
 
   /* ---------- 칸 읽기 ---------- */
@@ -287,21 +326,17 @@
     });
   }
   function readCard(card) {
-    var top = card.querySelector('.sumc-grid'),
-      f = {
-        pre: card.getAttribute('data-pre'),
-        atk: rows(card, 'atk', ['n', 'b', 'vs', 'v', 'ty', 'rng', 'fx']),
-        cmd: rows(card, 'cmd', ['n', 't'])
-      };
-    ['name', 'q', 'kind', 'hp', 'mv', 'sz'].forEach(function (k) {
-      f[k] = value(top, k);
-    });
-    ['far', 'by', 'own', 'on', 'die', 'dr', 'dw', 'ins', 'free'].forEach(function (k) {
-      f[k] = value(card.querySelector('details'), k);
+    var f = {
+      pre: card.getAttribute('data-pre'),
+      atk: rows(card, 'atk', ['n', 'b', 'vs', 'v', 'ty', 'rng', 'fx']),
+      cmd: rows(card, 'cmd', ['n', 't'])
+    };
+    ['name', 'q', 'kind', 'hp', 'mv', 'sz', 'far', 'by', 'own', 'on', 'die', 'dr', 'dw', 'ins', 'free'].forEach(function (k) {
+      f[k] = value(card, k);
     });
     f.q = Math.max(1, Math.min(12, parseInt(f.q, 10) || 1));
     f.def = DEFENSES.map(function (d, i) {
-      return value(top, 'def' + i);
+      return value(card, 'def' + i);
     });
     return f;
   }
@@ -323,8 +358,27 @@
         var f = IS_LINE.test(l) && fieldsOf(l);
         return f ? cardHtml(f, i, store) : '';
       });
-    box.innerHTML = cards.join('') ? '<b>불러내는 것의 스펙</b>' + cards.join('') + lists() : '';
+    box.innerHTML = cards.join('')
+      ? '<div class="sumc-bar"><b>불러내는 것</b><button type="button" data-sline>' +
+        (showLine ? '구문 접기' : '구문으로 보기') +
+        '</button></div>' +
+        cards.join('') +
+        lists()
+      : '';
     box._text = input.value;
+  }
+  /* 소환 줄만 든 구문 칸은 아래 칸들이 다 말해 주므로 접어 둔다. 다른 줄이 섞이면 늘 보인다 */
+  function foldLine(input) {
+    var lines = input.value.split('\n').filter(function (l) {
+        return l.trim();
+      }),
+      all =
+        lines.length > 0 &&
+        lines.every(function (l) {
+          return IS_LINE.test(l) && fieldsOf(l);
+        });
+    input.classList.toggle('sumc-src', all && !showLine);
+    return all;
   }
   function mount(tool) {
     var input = inputOf(tool),
@@ -339,6 +393,7 @@
     }
     box._input = input;
     if (box._text !== input.value) draw(box, input);
+    box.classList.toggle('mixed', !foldLine(input));
   }
   function mountAll() {
     [].forEach.call(document.querySelectorAll('.fxb[data-fxb],.fxb-open[data-fxb-open]'), mount);
@@ -443,13 +498,32 @@
     f.click();
   }
 
+  function toggleLine() {
+    showLine = !showLine;
+    [].forEach.call(document.querySelectorAll('.sumc'), function (box) {
+      if (box._input) box._text = null;
+    });
+    mountAll();
+  }
+  /* 「＋ 고르기」 에서 고른 것을 「맞으면」 칸 뒤에 잇는다 */
+  function addRider(select) {
+    var to = select.closest('.sumc-fx').querySelector('[data-sf="fx"]');
+    to.value = [to.value.trim(), select.value].filter(Boolean).join(' → ');
+    select.value = '';
+  }
   function click(ev) {
     var card = ev.target.closest('.sumc-card'),
       add = ev.target.closest('[data-sadd]'),
-      del = ev.target.closest('[data-sdel]');
+      del = ev.target.closest('[data-sdel]'),
+      kind = ev.target.closest('[data-skind]');
+    if (ev.target.closest('[data-sline]')) return toggleLine();
     if (!card) return;
     if (ev.target.closest('[data-spic]')) return pickPic(card);
     if (ev.target.closest('[data-spicdel]')) return void putPic(card, null);
+    if (kind) {
+      card.querySelector('[data-sf="kind"]').value = kind.getAttribute('data-skind');
+      return commit(card, null);
+    }
     if (!add && !del) return;
     if (del) del.closest('.sumc-row').remove();
     else {
@@ -467,11 +541,13 @@
         ev.stopPropagation();
         var card = ev.target.closest('.sumc-card');
         if (type === 'click') click(ev);
-        else if (type === 'change' && card)
+        else if (type === 'change' && card) {
+          if (ev.target.hasAttribute('data-sfx')) addRider(ev.target);
           /* Tab 으로 다음 칸에 닿은 뒤에 적는다 — 화면을 다시 그려도 그 칸으로 돌아가게 */
           setTimeout(function () {
             if (card.isConnected) commit(card, document.activeElement);
           });
+        }
       });
     });
     box.addEventListener('dragover', function (ev) {

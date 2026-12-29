@@ -31,7 +31,7 @@ const PIC = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await card.locator('[data-sf="hp"]').press('Tab');
   await p.waitForTimeout(500);
   out.focus = await p.evaluate(() => document.activeElement.getAttribute('data-sf'));
-  if (out.focus !== 'def0') fail.push(['focus']);
+  if (out.focus !== 'mv') fail.push(['focus']);
   await card.locator('[data-sf="def0"]').fill('+2');
   await card.locator('[data-sf="def0"]').press('Tab');
   await p.waitForTimeout(400);
@@ -44,6 +44,7 @@ const PIC = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await card.scrollIntoViewIfNeeded();
   await p.waitForTimeout(200);
   await p.screenshot({ path: 'shots/' + tag + 'sum_pc.png' });
+  await p.locator('.sumc').first().screenshot({ path: 'shots/' + tag + 'sum_card.png' });
   out.line = await p.locator('textarea[data-fx="' + TOAD + '"]').inputValue();
   s = sumOf(await props());
   eq('고친 자료', [s.hp, s.dm, s.pw[0].n, s.mv], [40, { AC: 2 }, '혀', 5]);
@@ -66,8 +67,30 @@ const PIC = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.waitForTimeout(300);
   await mc.scrollIntoViewIfNeeded();
   await p.screenshot({ path: 'shots/' + tag + 'sum_mon.png' });
+  await p.locator('#tab-mon .sumc').first().screenshot({ path: 'shots/' + tag + 'sum_moncard.png' });
   out.over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (out.over > 0) fail.push(['over']);
+  /* 12-30 새 모양: 무엇 단추 · 「＋ 고르기」 · 구문 펴고 접기 */
+  const src = p.locator('[data-pi="0"] [data-mf="pw.fx"]');
+  await mc.locator('[data-skind="오브젝트"]').click();
+  await p.waitForTimeout(200);
+  eq('무엇: 물건', /^오브젝트 사막 전갈 3/.test(await src.inputValue()) && (await mc.getAttribute('class')).includes('thing'), true);
+  await mc.locator('[data-skind="미니언"]').click();
+  await p.waitForTimeout(200);
+  await mc.locator('[data-sfx]').selectOption({ index: 1 });
+  await p.waitForTimeout(200);
+  out.rider = await src.inputValue();
+  eq('고르기', /^소환 .*미니언.*→/.test(out.rider), true);
+  await mc.locator('[data-srow="atk"] [data-sf="fx"]').fill('');
+  await mc.locator('[data-srow="atk"] [data-sf="fx"]').press('Tab');
+  await p.waitForTimeout(200);
+  const open = [await src.isVisible()];
+  for (let i = 0; i < 2; i++) {
+    await p.locator('#tab-mon [data-sline]').first().click();
+    await p.waitForTimeout(200);
+    open.push(await src.isVisible());
+  }
+  eq('구문 펴고 접기', open, [false, true, false]);
   await p.click('[data-mact="save"]');
   await p.waitForTimeout(500);
   const m = await p.evaluate(() => { const x = D4EMon.all().find((y) => y.n === '사막 여왕'); return { fx: x.pw[0].fx, pw: JSON.parse(D4EMon.tokenData(x).props.pw4e) }; });
