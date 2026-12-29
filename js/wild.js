@@ -83,10 +83,10 @@
 
   /* 태세의 문턱(HP%) — 비워 두면 이 값. Lib:Wild wild_ph 와 같다 */
   var STANCE_AT = [67, 33];
-  /* 대미지컷: 태세 문턱에서 한 번에 내려가지 못하게 */
+  /* 대미지컷: 태세 문턱에서 한 번에 내려가지 못하게. 12-30 망령 「제안 좋네」: 문턱을 넘긴 만큼은 버리지 않고 절반만 들어간다(Lib:Wild wild_gate) */
   var DAMAGE_CUTS = [
-    ['half', '멈추고 한 라운드 절반', '문턱에서 피해가 멈추고, 다음 몬스터 턴까지 본체가 받는 피해가 절반이에요(부위 내구는 온전히 깎임)'],
-    ['stop', '문턱에서 멈춤', '한 방에 문턱을 넘지 못해요'],
+    ['half', '한 라운드 절반', '문턱을 넘긴 피해는 절반만 들어가고, 다음 몬스터 턴까지 본체가 받는 피해도 절반이에요(부위 내구는 온전히 깎임)'],
+    ['stop', '넘긴 만큼만 절반', '한 방이 문턱을 넘으면 넘긴 만큼은 절반만 들어가요'],
     ['', '없음', '피해가 그대로 들어가요']
   ];
   /* 분출이 닿는 사람 — Lib:Wild wild_tgs */
@@ -386,6 +386,10 @@
       var row = rowAt(w, place.replace('-', '.'));
       row.act = row.act ? '' : 1;
     },
+    /* 태세가 바뀔 때 나쁜 상태 하나 떨치기 켬/끔 */
+    shed: function (m, w, i) {
+      w.ph[+i].sh = w.ph[+i].sh === 0 ? 1 : 0;
+    },
     dcut: function (m, w, i, key) {
       w.ph[i].cut = key;
     }
@@ -447,9 +451,11 @@
     if (row.act) out.act = 1;
     return out;
   }
+  /* sh 0 = 태세가 바뀔 때 나쁜 상태를 떨치지 않음(안 적으면 하나 떨침 — 12-30 망령 「제안 좋네」, Lib:Wild wild_shed) */
   function packStance(m, p, i) {
     var out = packBurst(m, p, 'h.' + i, i + 2 + '태세');
     out.cut = damageCut(m, p);
+    if (p.sh === 0) out.sh = 0;
     out.at = String(p.at || '').trim() === '' ? STANCE_AT[i] : Math.max(0, Math.min(99, parseInt(p.at, 10) || 0));
     return out;
   }
@@ -563,7 +569,7 @@
   }
   function stanceLine(m, p, d, i) {
     if (!d.at) return '';
-    var body = joinDot([d.cut && '대미지컷(' + labelOf(DAMAGE_CUTS, d.cut) + ')', p.n, burstText(m, p)]);
+    var body = joinDot([d.cut && '대미지컷(' + labelOf(DAMAGE_CUTS, d.cut) + ')', p.sh === 0 ? '' : '나쁜 상태 하나 떨침', p.n, burstText(m, p)]);
     return blockLine(i + 2 + '태세 · HP ' + d.at + '%', body || '반응 카드를 새로 폄');
   }
   /* 스탯 블록 끝에 붙는 줄 */

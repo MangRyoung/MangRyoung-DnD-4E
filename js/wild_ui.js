@@ -592,6 +592,14 @@
             W.DAMAGE_CUTS.map(function (c) {
               return button('dcut.' + i + '.' + c[0], 'wild-seg', c[1], c[2], W.damageCut(m, p) === c[0]);
             }).join('') +
+            '</div><div class="wild-cuts"><small>바뀌는 순간</small>' +
+            button(
+              'shed.' + i,
+              'wild-seg',
+              '나쁜 상태 하나 떨침',
+              '이 태세로 바뀌는 순간 가장 무거운 나쁜 상태 하나를 풀어요. 마크 · 사냥감 · 저주와 부위가 깨진 휘청은 그대로예요',
+              p.sh !== 0
+            ) +
             '</div><details' +
             (p.fx || p.pw || p.ck || p.act ? ' open' : '') +
             '><summary>바뀌면서 터지는 것 · 이 태세부터 강해지는 것</summary>' +

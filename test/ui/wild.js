@@ -77,6 +77,7 @@ const H = require('./h');
   await set('h.0.at', '60');
   await set('h.0.n', '깨어난 포식자');
   await act('dcut.1.stop');
+  await act('shed.1');
   await p.click('.wild-stance:nth-child(1) summary');
   await set('h.0.fx', '효과: 피해 10 화염\n상시: 보정 피해+3');
   await set('hold', '3');
