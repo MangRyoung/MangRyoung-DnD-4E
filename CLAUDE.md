@@ -45,6 +45,7 @@
 - 아르마에 파워 붙이기(12-29): `js/arma_grant.js` 가 `el.r` 에 `["grant", {name, type:'Power'}]` 를 적고, 그 파워는 맵툴에서 아르마를 넣고 뺄 때 같이 켜지고 꺼진다(`06_mtdata.js` `grantTag`). 시험은 `node test/ui/arma_grant.js`(+ `m`).
 - 아르마 보상 전용 · 강화(12-29 망령 「마을 성장 보상은 아르마 강화/추가로 할 것 같아」): 강화판은 따로 만든 아르마 한 장이고, `ARMA_OPS.up`(from → id)이 가진 사람 것만 바꾼다. `sp['얻는 길'] = '보상'`(`D4EArma.isReward`)은 PL 의 고르기 · 아르마 DB · 맵툴 가방에 가진 사람에게만 나온다. 만드는 화면은 세션 노트의 대장간(`js/d4_craft.js`). 시험은 `node test/ui/arma_up.js`.
 - 그림 · 업로더(12-25): 「업로더」 탭은 웹툴 저장소의 업로더 장(`/oremas/cutter/index.html?tool=d4e`)을 그대로 띄운다(조각 `10_picin.js` `openUpTab` — 고칠 것은 웹툴에서, 여기는 `UP_PAGE` 판 번호). 고르기의 그림 탭 이름은 「포트레이트」, 시트 머리의 포트 · 토큰을 누르면 `picMenu`(자르기 · 받은 그림 · 파일). 시험은 `node test/ui/up.js` · `node test/ui/picin.js`(옆 폴더에 `../oremas`).
+- 내 이미지(12-30 망령 「세션노트 제작기 4판 모두」): 업로더 탭 안의 「내 이미지」(관리자만 · 웹툴 `js/imgbox.js`). 4판 그림은 시트 · 몬스터 · 조우 문서 안에 담겨 있어 거기서는 보기만 한다(문서에서 바꾸면 같이 사라진다). 읽는 칸은 웹툴 `js/imgbox_data.js` `listD4e` — 그림 칸을 새로 만들면 거기도 더한다.
 - 패시브 효과 화면(12-27): 「묶음 편집」 화면은 없앴다. 보는 화면에서 끌어 옮기고 눌러 고친다(조각 `17_passive_ui.js`, 자료 · 추천은 `17_passive.js`). 패시브 구문의 「명중: · 빗나감: · 치명타:」 줄은 내보낼 때 모든 무기 공격 파워에 얹힌다(`06_mtdata.js` `pasHitOps`, 아르마는 빼고). 시험은 `node test/ui/pas.js`(+ `m`).
 - 맵툴 1.18 은 토큰 그림 자리가 토큰 · 초상 · 스탠딩 셋뿐이다. 컷신은 「컷인 보관 · 이름」 GM 층 토큰으로 나간다(`keeperXml`).
 
