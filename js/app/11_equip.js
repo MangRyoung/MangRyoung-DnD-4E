@@ -251,7 +251,7 @@
       return a;
     };
     var skey = '',
-      tile = function (kind, slot, base, magic) {
+      tile = function (kind, slot, base, magic, crit) {
         var top = magic || base,
           lv = magic && magic.sp && magic.sp['Level'],
           plus = magic ? plusN(magic) : 0,
@@ -285,6 +285,7 @@
                 return '<span>' + (c[0] ? '<small>' + c[0] + '</small> ' : '') + esc(c[1]) + '</span>';
               })
               .join('') +
+            (crit || '') +
             '</div></div>'
         );
       };
@@ -305,7 +306,7 @@
           m = b;
           b = null;
         }
-        tile(kind, slot, b, m);
+        tile(kind, slot, b, m, ch === cur && (kind === 'weapon' || bk === 'impl') ? critField(ch, bk, m) : '');
         return m ? plusN(m) : -1;
       }; /* -1 = 마법 물품 없음(최소 강화 규칙은 마법 물품을 살 때만 해당) */
     var row = function (label, kind, fill) {

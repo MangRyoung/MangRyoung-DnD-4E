@@ -56,6 +56,7 @@
           ['og', '지속 피해', '지속피해', 1, 'pw pas off card rage'],
           ['dmg', '바로 피해(굴림 없이)', '피해', 1, 'pw pas off card rage'],
           ['mod', '보정(명중 · 피해 · 방어)', '보정', 1],
+          ['ca', '전투 우위(CA)', '전투우위', 1],
           ['give', '이름 붙은 상태 부여', '부여', 1, 'pw pas off card rage'],
           ['thp', '임시 HP', '임시HP', 1, 'pw pas off card rage'],
           ['heal', '회복', '회복', 1, 'pw pas off card rage'],
@@ -116,6 +117,15 @@
         return g[1];
       })
     ),
+    /* 전투우위 구문의 누구에게 */
+    ADVANTAGE = [
+      ['나에게', '대상이 나에게 전투 우위를 줌'],
+      ['아군에게', '대상이 나와 아군 모두에게 줌'],
+      ['모두에게', '대상이 누구에게나 줌(전투 불리)'],
+      ['얻기', '내 공격이 전투 우위를 얻음'],
+      ['얻기 아군모두', '나와 아군 모두의 공격이 얻음'],
+      ['이공격', '이 공격만 전투 우위']
+    ],
     /* 늘 켜진 능력은 「상시:」 로만 뜻이 있다 */
     ALWAYS = 'terr push bonus res vul regen speed imm',
     DEFENSES = ['AC', '인내', '반사', '의지'],
@@ -223,6 +233,12 @@
       part('speed', numIn('spdN', 1, '이동력') + '칸') +
       part('imm', checks('imm', F.states)) +
       part('block', checks('blkD', DEFENSES) + numIn('blkN', 4, '더할 방어')) +
+      part(
+        'ca',
+        sel('caK', ADVANTAGE, '누가 전투 우위를 얻는지') +
+          '<label><input type="checkbox" data-fb="caOne">공격 한 번만</label>' +
+          sel('caC', F.conds, '상시일 때의 조건', ['', '상시면: 조건 없이'])
+      ) +
       part(
         'walk',
         sel(
@@ -507,6 +523,10 @@
           return d + plus(n('blkN'));
         })
         .join(',');
+    },
+    ca: function (v, n, root) {
+      if (v('when') === '상시') return v('caC');
+      return v('caK') + (ticked(root, 'caOne').length && v('caK') !== '이공격' ? ' 한번' : '');
     },
     walk: function (v, n) {
       return v('walkK') === '이동력' ? '이동력' + (n('walkN') ? plus(n('walkN')) : '') : v('walkK');

@@ -473,7 +473,11 @@
       var mx = maxDice + dbonus,
         ex = [];
       /* 치명타 주사위는 마법 무기 · 도구의 치명타 속성에서만(강화가 내재 보너스에 밀려도 속성은 그대로). 내재 보너스는 치명타 주사위를 주지 않는다 — 2026-11-16 망령 님 결정 */
-      if ((isW || isI) && enhItem && (enhItem.sp || {})['Critical']) ex.push(enhItem.sp['Critical']);
+      var critAdd =
+        isW || isI
+          ? critLabel(ch, isI ? 'impl' : W && W === db.byId[(ch.eq || {}).off] && W !== db.byId[(ch.eq || {}).main] ? 'off' : 'main', enhItem)
+          : '';
+      if (critAdd) ex.push(critAdd);
       /* Wicked Blade 재주: 중검으로 하는 근접 기본 공격은 High Crit 으로 침 */
       var wicked = isW && W && has('wicked blade') && /heavy blade/i.test(wsp['Group'] || '') && /^melee basic attack$/i.test(p.n);
       if (isW && W && (wicked || /high crit/i.test(wsp['Properties'] || ''))) {

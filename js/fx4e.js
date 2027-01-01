@@ -11,6 +11,7 @@
  *          밀기 N | 당기기 N | 미끄러뜨리기 N | 순간이동 N | 시프트 N | 넘어뜨리기 | 메모 글
  *          이동 2배 | 이동 이동력+2 (맵툴이 그 토큰의 이동력 · 감속 · 고정을 보고 몇 칸인지 셈한다)
  *          막기 AC+4,반사+4 (방금 나를 맞힌 공격 하나를 다시 견줘, 빗나감이 되면 피해 · 효과를 되돌린다)
+ *          전투우위 나에게 | 아군에게 | 모두에게 (대상이 누구에게 전투 우위를 주는지) · 얻기 [아군모두] (내 공격이 전투 우위) · 이공격 — 뒤에 한번 을 적으면 공격 한 번에 풀린다
  *          횟수 2 (조우 · 일일 파워를 몇 번 쓰면 다 쓴 것으로 치는지)
  *   늘 켜진 능력(상시: 는 안 적어도 된다) : 험지무시 [물·늪] | 밀림감소 2 | 내성보너스 +5 [지속피해 | 감속,고정] | 저항 2 [화염] [무기공격] [중첩] | 취약 5 [화염] | 재생 5 | 이동력 +2 | 면역 넘어짐,감속
  *   강화 고를것 | 바꿀 것 | 바꿀 것 …  — 이미 있는 파워를 세게 하거나 바꾼다. 상시: 를 붙이면 늘, 안 붙이면 다음에 쓰는 그런 파워 하나만
@@ -1024,6 +1025,79 @@
     var m = /^(?:(\d+)배|이동력([+\-]\d+)?)$/.exec(tk.join(''));
     return m ? Object.assign(op, { k: 'walk', to: to || 's', x: +(m[1] || 1), p: parseInt(m[2], 10) || 0 }) : null;
   }
+  /* 01-01 망령 「CA 자동화도 좀 할 수 있었으면 · 아군 모두에게 전투 우위도 있어」: 전투우위 나에게 | 아군에게 | 모두에게 [한번] · 얻기 [아군모두] [한번] · 이공격 · 상시: 전투우위 [조건].
+   * 걸린 줄의 fl(caMe · caAl · caGet)과 늘 켜진 줄의 cag 를 맵툴 Lib:4E ca_why 가 읽는다 */
+  var ADV_HOW = { '나에게': 'me', '아군에게': 'al', '모두에게': 'any', '얻기': 'get', '이공격': 'now' },
+    ADV_LAB = { me: '건 사람에게 전투 우위를 줌', al: '건 쪽 모두에게 전투 우위를 줌', get: '전투 우위 얻음' },
+    ADV_FLAG = { me: 'caMe', al: 'caAl', get: 'caGet' };
+  function advantageOp(op, tk, to, dur, cnd) {
+    if (op.w === 'p') return tk.length ? null : Object.assign(op, { k: 'ca', to: 's', c: cnd || '' });
+    var how = ADV_HOW[tk[0] || '나에게'],
+      rest = tk.slice(1),
+      bad = rest.some(function (x) {
+        return x !== '한번' && !(x === '아군모두' && how === 'get');
+      });
+    if (!how || bad) return null;
+    op.d = dur || '내다음턴끝';
+    op.to = to || (how === 'get' ? 's' : 't');
+    if (how === 'any') return Object.assign(op, { k: 'st', s: ['전투불리'] });
+    if (how === 'now') Object.assign(op, { w: 'e', to: 's' });
+    return Object.assign(op, { k: 'ca', how: how, one: rest.indexOf('한번') >= 0, all: rest.indexOf('아군모두') >= 0 });
+  }
+  function advantageText(o) {
+    if (o.w === 'p') return '전투우위' + (o.c ? ' ' + cko(o.c) : '');
+    var how = Object.keys(ADV_HOW).filter(function (k) {
+      return ADV_HOW[k] === o.how;
+    })[0];
+    if (o.how === 'now') return '전투우위 이공격';
+    return (
+      '전투우위 ' +
+      how +
+      (o.all ? ' 아군모두' : '') +
+      (o.one ? ' 한번' : '') +
+      (o.to === (o.how === 'get' ? 's' : 't') ? '' : o.to === 's' ? ' 자신' : ' 대상') +
+      (o.d !== '내다음턴끝' ? ' ' + o.d : '')
+    );
+  }
+  function advantageOut(o, b) {
+    if (o.w === 'p') return { w: 'p', k: 'pm', hit: 0, dmg: 0, c: o.c, cag: 1, lab: (o.c ? cl(o.c) + ' ' : '') + '전투 우위' };
+    if (o.how === 'now') return Object.assign(b, { k: 'caa' });
+    var d = DUR[o.d],
+      out = Object.assign(b, {
+        k: 'fx',
+        lab: ADV_LAB[o.how] + (o.one ? ' (한 번)' : ''),
+        st: '',
+        og: 0,
+        ogt: '',
+        fl: ADV_FLAG[o.how],
+        x: o.one ? '1' : ''
+      });
+    Object.assign(out, { end: d[0], es: d[1] });
+    if (d[2]) out.ns = 1;
+    if (o.all) out.al = 1;
+    return out;
+  }
+  /* 한국어 효과 글 한 문장 → 전투우위 구문(지속은 부른 쪽이 붙인다). 「전투 우위를 얻고 있으면」 같은 조건 글은 거는 것이 아니다 */
+  function advantageKo(s) {
+    if (
+      /전투\s*우위(?:를|도)?\s*(?:얻고 있|얻은|얻었|얻는 |얻지|내주는|내준 |내주고 있|내주지|내어주지|허용하지|허용하는|주지|주는|주고 있)|전투\s*우위(?:이|가|일|인)/.test(
+        s
+      )
+    )
+      return '';
+    var gives = /전투\s*우위(?:를|도)?\s*(?:내준|내줍|내주며|내주고|내어|허용|준다|줍니다)/.test(s),
+      gains = /전투\s*우위(?:를|도)?\s*(?:얻|받)/.test(s),
+      allies = /아군/.test(s);
+    if (!gives && !gains) return '';
+    if (/이(?:번)?\s*공격(?:에|은|에서|에 대해)/.test(s)) return '전투우위 이공격';
+    if (gives && /^\s*(?:효과[:：]\s*)?(?:나는|자신은)/.test(s)) return '상태 전투불리 자신';
+    var once = /(?:다음|첫)\s*(?:번째\s*)?공격/.test(s) ? ' 한번' : '',
+      mine = /(?:나|내|자신)(?:에)?게[^.]*전투\s*우위/.test(s);
+    if (gives)
+      return allies && /아군[^.,]*에게[^.]*전투\s*우위/.test(s) ? '전투우위 아군에게' + once : mine ? '전투우위 나에게' + once : '상태 전투불리';
+    if (/(?:대상|적|공격자|크리처)[^.,]*에게[^.]*전투\s*우위/.test(s)) return '전투우위 ' + (allies ? '아군에게' : '나에게') + once;
+    return '전투우위 얻기' + (allies ? ' 아군모두' : '') + once;
+  }
   function walkText(o) {
     return '이동력' + (o.x > 1 ? '의 ' + o.x + '배' : '') + (o.p ? sign(o.p) : '') + '만큼 이동';
   }
@@ -1031,6 +1105,7 @@
   var ACT_MORE = {
     '막기': [blockOp, '막기 뒤에는 AC+4,반사+4 처럼 방어와 수가 와요'],
     '이동': [walkOp, '이동 뒤에는 2배 · 이동력+2 가 와요'],
+    '전투우위': [advantageOp, '전투우위 뒤에는 나에게 · 아군에게 · 모두에게 · 얻기(아군모두) · 이공격, 그다음 한번 · 지속이 와요. 상시: 에는 조건만'],
     '피해': [damageOp, '피해 뒤에는 양(식), 그다음 속성이 와요 (피해 5+지혜 화염)'],
     '횟수': [
       function (op, tk) {
@@ -1156,7 +1231,7 @@
       } else if (TO[last] && !to) {
         to = TO[last];
         tk.pop();
-      } else if (head === '보정' && cndOf(last) && !cnd) {
+      } else if ((head === '보정' || (head === '전투우위' && w === 'p')) && cndOf(last) && !cnd) {
         cnd = cndOf(last);
         tk.pop();
       } else break;
@@ -1190,7 +1265,7 @@
     if (head === '내성굴림') {
       return saveOp(op, tk, to) || err('내성굴림 뒤에는 +2 같은 보정, 지속피해+5, 감속,고정 같은 상태 이름만 와요');
     }
-    if (ACT_MORE[head]) return ACT_MORE[head][0](op, tk, to) || err(ACT_MORE[head][1]);
+    if (ACT_MORE[head]) return ACT_MORE[head][0](op, tk, to, dur, cnd) || err(ACT_MORE[head][1]);
     if (head === '피해전환') {
       op.k = 'trade';
       op.to = to || 's';
@@ -1323,6 +1398,7 @@
         (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'block') t = '막기 ' + modText(o.m);
     else if (o.k === 'dmg') t = '피해 ' + o.v + (o.ty ? ' ' + o.ty : '') + (o.to === 's' ? ' 자신' : '');
+    else if (o.k === 'ca') t = advantageText(o);
     else if (o.k === 'walk') t = '이동 ' + (o.x > 1 ? o.x + '배' : '이동력' + (o.p ? sign(o.p) : '')) + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'trade') t = '피해전환' + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'mod')
@@ -1390,6 +1466,7 @@
     block: function (o, b) {
       return Object.assign(b, { k: 'block', t: modText(o.m).replace(/,/g, ' · ') }, defenseSum(o.m));
     },
+    ca: advantageOut,
     walk: function (o, b) {
       return Object.assign(b, { k: 'note', t: walkText(o), wx: o.x, wp: o.p });
     },
@@ -1685,8 +1762,12 @@
             return all;
           }
         );
-        if (/\b(the|each|that) target grants? combat advantage|\bit grants? combat advantage|and grants? combat advantage/.test(sen))
-          by.t.push('전투불리');
+        if (/\b(?:(?:the|each|that) (?:target|enemy|creature)|it|and) (?:also )?grants? combat advantage/.test(sen)) {
+          var toMe = /grants? combat advantage to (you(?: and your allies)?)/.exec(sen);
+          if (toMe) push('전투우위 ' + (toMe[1] === 'you' ? '나에게' : '아군에게') + (dur && dur !== '내다음턴끝' ? ' ' + dur : ''));
+          else by.t.push('전투불리');
+        } else if (/\byou (?:gain|have) combat advantage against (?:the|each|that) (?:target|enemy)/.test(sen) && !/^(?:if|when|while)\b/.test(sen))
+          push('전투우위 나에게' + (dur && dur !== '내다음턴끝' ? ' ' + dur : ''));
         ['t', 's'].forEach(function (k) {
           if (by[k].length) push('상태 ' + by[k].join(',') + (k === 's' ? ' 자신' : '') + (dur && dur !== '내다음턴끝' ? ' ' + dur : ''));
         });
@@ -1805,6 +1886,7 @@
     return { tr: q.w === 'b' ? 'bl' : 'init', n: name, fx: fx };
   }
   root.D4EFx = {
+    advantageKo: advantageKo,
     alwaysRow: alwaysRow,
     triggerRow: triggerRow,
     condLabel: function (c) {

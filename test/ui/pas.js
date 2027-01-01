@@ -82,6 +82,18 @@ const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); };
   await press(p.locator('#sheet .fxb [data-fxb-add]'));
   await settle();
   ok(/명중: 넘어뜨리기$/.test(await p.inputValue('#sheet .pas-in')) && (await p.inputValue('#sheet .fxb [data-fb="when"]')) === '명중', '조합기');
+  /* 전투 우위(01-01): 조합기에서 고른 것과 상시 조건 */
+  const adv = async (when, set, want) => {
+    await p.selectOption('#sheet .fxb [data-fb="when"]', when);
+    await p.selectOption('#sheet .fxb [data-fb="act"]', 'ca');
+    await p.selectOption('#sheet .fxb [data-fb="' + set[0] + '"]', set[1]);
+    await press(p.locator('#sheet .fxb [data-fxb-add]'));
+    await settle();
+    const last = (await p.inputValue('#sheet .pas-in')).split('\n').pop();
+    ok(want.test(last) && (await p.evaluate((l) => !D4EFx.parse(l, false).errs.length, last)), '전투 우위 조합기 ' + last);
+  };
+  await adv('명중', ['caK', '아군에게'], /^명중: 전투우위 아군에게/);
+  await adv('상시', ['caC', '대상혈흔'], /^상시: 전투우위 대상혈흔/);
   await p.fill('#sheet .pas-in', '넘어뜨리기');
   await press(p.locator('#sheet .pas-ed [data-pasdo="done"]'));
   await settle();

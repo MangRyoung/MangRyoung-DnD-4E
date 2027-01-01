@@ -44,9 +44,10 @@
       }
     ],
     [
-      /전투\s*우위를\s*(?:내준|허용)/,
+      /전투\s*우위/,
       function (m, c, dur) {
-        return '상태 전투불리' + (dur ? ' ' + dur : '');
+        var line = F().advantageKo(c);
+        return line && line + (dur && !/이공격$/.test(line) ? ' ' + dur : '');
       }
     ],
     [

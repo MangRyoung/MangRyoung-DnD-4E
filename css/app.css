@@ -282,6 +282,7 @@ body:not(.is-gm) button.gm{display:none}select.mini{padding:1px 6px;font-size:13
 .gt-plus{font-style:normal;font-weight:800;font-size:13px;color:#fff;background:var(--gc);border-radius:6px;padding:0 6px;flex:none}
 .gt-base{font-size:12px;color:var(--sub);cursor:pointer;margin-top:1px}.gt-base::before{content:"바탕 · "}
 .gt-c{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.gt-c span{font-size:12px;background:var(--bg);border-radius:6px;padding:1px 7px}.gt-c small{color:var(--sub);font-size:11px}
+.gt-crit{display:flex;align-items:center;gap:6px;margin-top:6px;cursor:text}.gt-crit small{color:var(--sub);font-size:11px;white-space:nowrap}.gt-crit input{flex:1;min-width:0;max-width:150px;font:inherit;font-size:12.5px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit}
 .ftiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
 .ftile{border:1px solid var(--line);border-radius:9px;padding:6px 10px;cursor:pointer;background:var(--card);border-left:4px solid var(--acc);transition:background .12s}.ftile:hover{background:var(--acc2)}
 .ftile b{display:block;font-size:14px}.ftile small{display:block;font-size:12px;color:var(--sub);line-height:1.35;margin-top:1px}

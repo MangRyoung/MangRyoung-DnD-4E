@@ -2424,7 +2424,11 @@
       var mx = maxDice + dbonus,
         ex = [];
       /* 치명타 주사위는 마법 무기 · 도구의 치명타 속성에서만(강화가 내재 보너스에 밀려도 속성은 그대로). 내재 보너스는 치명타 주사위를 주지 않는다 — 2026-11-16 망령 님 결정 */
-      if ((isW || isI) && enhItem && (enhItem.sp || {})['Critical']) ex.push(enhItem.sp['Critical']);
+      var critAdd =
+        isW || isI
+          ? critLabel(ch, isI ? 'impl' : W && W === db.byId[(ch.eq || {}).off] && W !== db.byId[(ch.eq || {}).main] ? 'off' : 'main', enhItem)
+          : '';
+      if (critAdd) ex.push(critAdd);
       /* Wicked Blade 재주: 중검으로 하는 근접 기본 공격은 High Crit 으로 침 */
       var wicked = isW && W && has('wicked blade') && /heavy blade/i.test(wsp['Group'] || '') && /^melee basic attack$/i.test(p.n);
       if (isW && W && (wicked || /high crit/i.test(wsp['Properties'] || ''))) {
@@ -2556,6 +2560,85 @@
     pa.after(d);
   });
 
+  /* ── 조각 05_crit_dice.js — 치명타 추가 주사위(마법 무기 · 도구의 글, 손으로 적은 값, High Crit) ── */
+  /* 01-01 망령 「제작기에서 무기 크리티컬 추가 다이스 설정하는 방법 없음?」: 무기 · 도구 칸에 적은 값(eq.crit[main · off · impl])이 있으면 마법 물품의 글 대신 그것.
+   * 「+1d6 damage per plus」 는 강화 수만큼 곱한다. 맵툴에는 High Crit 까지 더해 나간다(속성 CritRoll) */
+  var CRIT_SLOTS = ['main', 'off', 'impl'];
+  /* 「+2d8」 · 「2d8 + 5」 → 「2d8+5」. 안 쓰면 「0」, 못 읽으면 null */
+  function critText(t) {
+    var x = String(t || '')
+      .replace(/\s+/g, '')
+      .replace(/^\+/, '')
+      .toLowerCase();
+    if (x === '없음') return '0';
+    return /^(?:\d+d\d+|\d+)(?:\+(?:\d+d\d+|\d+))*$/.test(x) ? x : null;
+  }
+  /* 마법 물품의 치명타 글에서 주사위만 */
+  function critOfItem(item) {
+    var t = ((item && item.sp) || {})['Critical'] || '',
+      m = /(\d+)d(\d+)/.exec(t);
+    if (!m) return '0';
+    return m[1] * (/per plus/i.test(t) ? plusN(item) || 1 : 1) + 'd' + m[2];
+  }
+  function critSet(ch, slot) {
+    return ((ch.eq || {}).crit || {})[slot] || '';
+  }
+  /* High Crit 무기: 영웅 1[W] · 패러곤 2[W] · 에픽 3[W] */
+  function highCrit(w, level) {
+    var sp = (w && w.sp) || {},
+      die = /(\d+)d(\d+)/.exec(sp['Damage'] || '');
+    if (!die || !/high crit/i.test(sp['Properties'] || '')) return '';
+    return (level >= 21 ? 3 : level >= 11 ? 2 : 1) * die[1] + 'd' + die[2];
+  }
+  /* 맵툴 CritRoll 한 줄 */
+  function critRoll(ch, slot, item, w) {
+    return (
+      [critSet(ch, slot) || critOfItem(item), highCrit(w, ch.level || 1)]
+        .filter(function (x) {
+          return x && x !== '0';
+        })
+        .join('+') || '0'
+    );
+  }
+  /* 파워 카드의 치명타 글: 적은 값 > 마법 물품의 글 */
+  function critLabel(ch, slot, item) {
+    var own = critSet(ch, slot);
+    if (own) return own === '0' ? '' : '+' + own;
+    var t = ((item && item.sp) || {})['Critical'] || '';
+    return /per plus/i.test(t) ? t.replace(/\d+d\d+/, critOfItem(item)).replace(/\s*per plus/i, '') : t;
+  }
+  /* 시트 장비 칸의 입력 */
+  function critField(ch, slot, item) {
+    var own = critSet(ch, slot),
+      auto = critOfItem(item);
+    return (
+      '<label class="gt-crit" title="치명타 때 더 굴릴 주사위. 비우면 마법 무기 · 도구의 치명타 글을 따라가요. 안 굴리려면 0"><small>치명타 추가</small><input type="text" data-crit="' +
+      slot +
+      '" value="' +
+      esc(own) +
+      '" placeholder="' +
+      (auto === '0' ? '예: 2d6' : auto + ' (자동)') +
+      '"></label>'
+    );
+  }
+  document.addEventListener('change', function (ev) {
+    var slot = ev.target.getAttribute && ev.target.getAttribute('data-crit');
+    if (!cur || CRIT_SLOTS.indexOf(slot) < 0) return;
+    var raw = ev.target.value.trim(),
+      v = raw ? critText(raw) : '';
+    if (v === null) {
+      toast('주사위는 2d6 · 1d8+3 처럼 적어 주세요');
+      ev.target.value = critSet(cur, slot);
+      return;
+    }
+    var q = (cur.eq = cur.eq || {}),
+      all = Object.assign({}, q.crit);
+    if (v) all[slot] = v;
+    else delete all[slot];
+    if (Object.keys(all).length) q.crit = all;
+    else delete q.crit;
+    rebuild();
+  });
   /* ── 조각 05_item_attack.js — 아르마 파워의 공격 계산(고정 명중 · 사용자 명중) ── */
   /* 12-23 망령(비단화살 님 「고정 명중 or 복사해간 사람 명중」): sp._Atk(js/arma_atk.js)를 읽어 attackInfo 와 같은 꼴로 돌려준다 */
   function itemAttackInfo(p, ctx) {
@@ -2851,10 +2934,6 @@
       I = db.byId[q.implM] || db.byId[q.impl],
       O = db.byId[q.off],
       Om = db.byId[q.offM];
-    var itemCrit = function (m) {
-      var c = /(\d+d\d+)/.exec((m && m.sp && m.sp['Critical']) || '');
-      return c ? c[1] : '0';
-    };
     var has = function (n) {
       for (var k in r.owned) if (lc(r.owned[k].n) === n) return true;
       return false;
@@ -2864,18 +2943,25 @@
       var m = /Brutal (\d)/.exec(((w && w.sp) || {})['Full Text'] || '');
       return m ? +m[1] : 0;
     };
-    var wset = function (w, m) {
+    var wset = function (w, m, slot) {
       var wsp = (w && w.sp) || {},
         die = /(\d+)d(\d+)/.exec(wsp['Damage'] || '1d4') || [0, 1, 4],
         enh = Math.max(inh, plusN(m));
       var prof = w && (has(lc(wsp['Weapon Category'])) || has('weapon proficiency (' + lc(w.n) + ')')) ? +(wsp['Proficiency Bonus'] || 0) : 0;
-      return { hit: half + prof + enh, W: die[1] + 'd' + die[2], WMax: +die[1] * +die[2], Dmg: enh, Crit: itemCrit(m), Brutal: brutalOf(w) };
+      return {
+        hit: half + prof + enh,
+        W: die[1] + 'd' + die[2],
+        WMax: +die[1] * +die[2],
+        Dmg: enh,
+        Crit: critRoll(ch, slot, m, w),
+        Brutal: brutalOf(w)
+      };
     };
-    var s1 = wset(W, Wm),
+    var s1 = wset(W, Wm, 'main'),
       s2 = I
-        ? { hit: half + Math.max(inh, plusN(I)), W: '1d4', WMax: 4, Dmg: Math.max(inh, plusN(I)), Crit: itemCrit(I) }
+        ? { hit: half + Math.max(inh, plusN(I)), W: '1d4', WMax: 4, Dmg: Math.max(inh, plusN(I)), Crit: critRoll(ch, 'impl', I) }
         : O && O.t === 'Weapon'
-          ? wset(O, Om)
+          ? wset(O, Om, 'off')
           : { hit: half + inh, W: '1d4', WMax: 4, Dmg: inh, Crit: '0' };
     /* 캠페인 매크로는 Hit 과 Hit2 를 값으로 견주므로, 둘이 같으면 공격 줄이 두 번 찍힌다. 같을 때는 Hit2 를 1 낮추고 그만큼 능력 쪽 보정에 얹는다 */
     if (s2.hit === s1.hit) s2.hit -= 1;
@@ -4776,6 +4862,7 @@
         armaDo({ k: 'slots', d: +sl.getAttribute('data-arma-slot') });
         return;
       }
+      if (ev.target.closest('.gt-crit')) return;
       var ga = ev.target.closest('[data-gadd]'),
         gk = ev.target.closest('[data-gkey]'),
         gs = ev.target.closest('[data-gslot]');
@@ -7258,7 +7345,7 @@
       return a;
     };
     var skey = '',
-      tile = function (kind, slot, base, magic) {
+      tile = function (kind, slot, base, magic, crit) {
         var top = magic || base,
           lv = magic && magic.sp && magic.sp['Level'],
           plus = magic ? plusN(magic) : 0,
@@ -7292,6 +7379,7 @@
                 return '<span>' + (c[0] ? '<small>' + c[0] + '</small> ' : '') + esc(c[1]) + '</span>';
               })
               .join('') +
+            (crit || '') +
             '</div></div>'
         );
       };
@@ -7312,7 +7400,7 @@
           m = b;
           b = null;
         }
-        tile(kind, slot, b, m);
+        tile(kind, slot, b, m, ch === cur && (kind === 'weapon' || bk === 'impl') ? critField(ch, bk, m) : '');
         return m ? plusN(m) : -1;
       }; /* -1 = 마법 물품 없음(최소 강화 규칙은 마법 물품을 살 때만 해당) */
     var row = function (label, kind, fill) {

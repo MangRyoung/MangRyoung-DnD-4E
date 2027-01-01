@@ -588,6 +588,7 @@
         armaDo({ k: 'slots', d: +sl.getAttribute('data-arma-slot') });
         return;
       }
+      if (ev.target.closest('.gt-crit')) return;
       var ga = ev.target.closest('[data-gadd]'),
         gk = ev.target.closest('[data-gkey]'),
         gs = ev.target.closest('[data-gslot]');
