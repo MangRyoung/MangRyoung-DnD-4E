@@ -1472,6 +1472,7 @@
     saveSumKeepers: saveSumKeepers,
     xe: xe,
     md5: md5,
+    pngOf: pngOf,
     powerMacro: powerMacro,
     skillMacro: skillMacro,
     tokenXml: tokenXml,

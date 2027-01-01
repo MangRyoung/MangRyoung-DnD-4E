@@ -564,7 +564,7 @@ i.tchip{font-style:normal;font-size:11px;font-weight:700;color:#fff;border-radiu
 .encpick{max-height:340px}.encboardwrap.drop{outline:3px dashed var(--acc);outline-offset:-3px}.encdrophint{position:absolute;left:16px;top:12px;font-size:13px;color:#6a6252;background:rgba(255,255,255,.75);border-radius:8px;padding:4px 10px;pointer-events:none}
 /* 몬스터 그림 · 조우 판 보기 조절 */
 .mb-h{align-items:center}.mb-img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.8);flex:none;margin-right:2px}.mb-t{flex:1;min-width:0}
-.mf-img{display:flex;gap:12px;align-items:center;margin-bottom:10px}.mf-imgbox{width:84px;height:84px;border-radius:50%;overflow:hidden;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:12px;flex:none;background:var(--card)}.mf-imgbox:not(.none){border-style:solid}.mf-imgbox img{width:100%;height:100%;object-fit:cover}.mf-imgbox.drop{border-color:var(--acc);background:var(--acc2)}
+.mf-imgbox{width:84px;height:84px;border-radius:50%;overflow:hidden;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:12px;flex:none;background:var(--card)}.mf-imgbox:not(.none){border-style:solid}.mf-imgbox img{width:100%;height:100%;object-fit:cover}.mf-imgbox.drop{border-color:var(--acc);background:var(--acc2)}
 .mrow-img{width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none}
 .encgrid.wide{grid-template-columns:1fr}.encgrid.wide .encside{display:none}.encmain{min-width:0}
 .enczoom{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:5px;font-size:12.5px}.enczoom input[type=range]{width:150px}.enczoom b{min-width:42px;text-align:right}
@@ -1040,3 +1040,41 @@ body.embed .mform>.mbar{top:0}
 .wild-hpbar i{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink);cursor:ew-resize;touch-action:none}.wild-hpbar i::after{content:'';position:absolute;top:-22px;bottom:-4px;left:-9px;right:-9px}.wild-hpbar b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;font-style:normal;line-height:1.4;white-space:nowrap}.wild-hpbar .low b{bottom:auto;top:100%}.wild-hpbar.two{margin-bottom:26px}.wild-stance h6{display:flex;align-items:center;gap:6px}.wild-sec .wild-stance h6 .mini{margin:0 0 0 auto}
 .wild-two>.wild-stance.wild-stance{flex:1 1 300px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.wild-stance .wild-f{margin-top:6px}.wild-cuts{margin-top:8px}.wild-cuts small{display:block;margin-bottom:3px;font-size:12px;color:var(--sub)}.wild-stance details{margin-top:8px}.wild-stance summary{cursor:pointer;font-size:12.5px;color:var(--sub)}
 .wild-burst{align-items:flex-end;margin-bottom:6px}.wild-burst select{width:100%}.wild-burst .bad{color:var(--red,#b03a2e)}
+/* 몬스터 그림 칸(js/mon_pic.js) — 모양 고르기 · 토큰 · 스탠딩. 01-01 망령 「네모나게 할 수 있는 버튼도 · 스탠디로도」 */
+.mpic{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}
+.mpic-body{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:7px}.mpic-body .hint{margin:0}
+.mpic-btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.mpic-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+.mpic-seg button{display:inline-flex;align-items:center;gap:6px;background:none;color:var(--ink);border:0;border-radius:0;padding:5px 12px;font-size:13px}
+.mpic-seg button+button{border-left:1px solid var(--line)}
+.mpic-seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.mpic-i{width:12px;height:12px;border:2px solid currentColor;border-radius:50%;box-sizing:border-box}
+.mpic-i.square{border-radius:2px}
+.mpic-i.standee{width:10px;height:14px;border-radius:5px 5px 0 0;border-bottom-width:4px}
+.mf-imgbox.sh-square,.mb-img.sh-square,.mrow-img.sh-square{border-radius:10%}
+.mf-imgbox.sh-standee{border-radius:10px 10px 4px 4px}.mf-imgbox.sh-standee:not(.none){border-color:transparent;background:none;overflow:visible}
+.mf-imgbox.sh-standee img,.mb-img.sh-standee,.mrow-img.sh-standee{object-fit:contain;border-radius:0;border:0}
+.mpic-full{display:flex;flex-direction:column;gap:5px;align-items:center;flex:none}
+.mpic-fullbox{width:66px;height:84px;border:2px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:12px;cursor:pointer;overflow:hidden;background:var(--card)}
+.mpic-fullbox:not(.none){border-style:solid}.mpic-fullbox img{width:100%;height:100%;object-fit:contain}
+.encboard .etok.sh-square{border-radius:6%}
+.encboard .etok.sh-standee{border-color:transparent;border-radius:0;box-shadow:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.encboard .etok.sh-standee.ov{filter:drop-shadow(0 0 3px #e0503a) drop-shadow(0 0 5px #e0503a)}
+.crop-box .mpic-seg{align-self:flex-start}
+.crop-stage[class*=sh-]{background:repeating-conic-gradient(#d9d4ca 0% 25%,#f4f1ea 0% 50%) 50%/20px 20px}
+.crop-stage.sh-square .crop-ring{border-radius:0}.crop-stage.sh-standee .crop-ring{display:none}
+.mshot{position:absolute;left:-10000px;top:0;display:inline-flex;gap:14px;align-items:flex-start}
+.mshot.many{padding:14px;background:#d8cfb8}.mshot.many>div{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.mshot-card{display:flex;align-items:stretch;border-radius:10px;overflow:hidden;background:var(--mr,#555)}
+.mshot .mblock{width:var(--card-w);max-width:none;box-sizing:border-box;border-color:#cfc5ab;flex:1 0 auto;border-radius:10px}
+.mshot .mblock.wide{width:calc(var(--card-w)*2)}.mshot .mb-fl i{color:#6d6350}
+.mshot-cols{display:flex;align-items:stretch}.mshot-cols>div{flex:1;min-width:0}.mshot-cols>div+div{border-left:1px solid #cfc5ab}
+.mshot-art{width:220px;box-sizing:border-box;flex:none;padding:14px 10px;display:flex;justify-content:center;align-items:flex-start}
+.mshot-art+.mblock{border-radius:0 10px 10px 0}.mshot.nofx .mb-fx{display:none}
+.mshot-box{max-width:min(980px,100%);max-height:100%}.mshot-box b{color:var(--ink);font-size:14px}.mshot-box .sp{flex:1}
+.mshot-box label{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.mshot-view{flex:1 1 auto;min-height:160px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:grid;place-items:start center;padding:10px}
+.mshot-view img{max-width:100%;grid-area:1/1}.mshot-view span{grid-area:1/1;place-self:center;color:var(--sub);z-index:1}
+.mshot-back:not(.busy) .mshot-view span{display:none}.mshot-back.busy .mshot-view img{opacity:.35}
+.mshot-back.busy :is([data-mshot=copy],[data-mshot=save]){opacity:.5;pointer-events:none}.mshot-msg:empty{display:none}
+.mshot,.mshot *{font-variant-numeric:normal;font-feature-settings:normal;letter-spacing:normal}.mshot .mb-ic{display:inline-block;line-height:13px;padding:0 5px 4px}

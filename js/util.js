@@ -31,6 +31,34 @@
   function safeName(s) {
     return String(s || '').replace(/[\\/:*?"'<>|\s]+/g, '_');
   }
+  /* 화면 조각을 두 배 크기 PNG 로 그린다(한 장 요약 · 몬스터 스탯 그림). 그리는 도구는 처음 쓸 때만 받는다 */
+  var drawTool = null;
+  function loadDrawTool() {
+    if (window.html2canvas) return Promise.resolve();
+    drawTool =
+      drawTool ||
+      new Promise(function (ok, no) {
+        var sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+        sc.onload = ok;
+        sc.onerror = function () {
+          drawTool = null;
+          no(new Error('그림 도구를 불러오지 못했어요'));
+        };
+        document.head.appendChild(sc);
+      });
+    return drawTool;
+  }
+  async function shootPng(el, opt) {
+    await loadDrawTool();
+    var cv = await window.html2canvas(el, Object.assign({ scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false }, opt));
+    return new Promise(function (ok, no) {
+      cv.toBlob(function (b) {
+        if (b) ok(b);
+        else no(new Error('그림이 너무 커요'));
+      }, 'image/png');
+    });
+  }
   /* 맵툴 패시브 단추의 줄과 「발동」 효과(PC · 몬스터 같이). rows = [[줄 글, 효과 또는 null]] → {lines, pfx}
    * 12-16: 효과 없는 줄 자리에 null 을 두면 Lib:4E pw_use 가 그 칸을 집어 「json.get … must be an integer」 로 멈춘다(바위 벌레에서 확인).
    * 행동판은 줄 번호 = pfx 번호로 짝을 맞추므로, 발동할 것이 있는 줄을 앞으로 모아 빈칸을 없앤다 */
@@ -51,5 +79,5 @@
       })
     };
   }
-  window.D4EUtil = { $: $, esc: esc, lc: lc, download: download, safeName: safeName, passiveRows: passiveRows };
+  window.D4EUtil = { $: $, esc: esc, lc: lc, download: download, shootPng: shootPng, safeName: safeName, passiveRows: passiveRows };
 })();

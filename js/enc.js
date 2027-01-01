@@ -1023,7 +1023,7 @@
               '" title="눌러서 올리기 · 판으로 끌어다 놓기"><i>' +
               (s.lv || 1) +
               '</i>' +
-              (x[0].img ? '<img class="mrow-img" src="' + esc(x[0].img) + '" alt="" draggable="false">' : '') +
+              D4EMonPic.imgTag(x[0], 'mrow-img') +
               '<b>' +
               esc(s.n) +
               '</b><span>' +
@@ -1114,6 +1114,7 @@
       i +
       '">' +
       selToolsHtml(i, t) +
+      D4EMonPic.panelHtml(enc.mons[t.m], true) +
       M().block(enc.mons[t.m]) +
       '</div>';
   }
@@ -1152,6 +1153,7 @@
             (i === selTok ? ' on' : '') +
             (m.tier === 'Elite' ? ' elite' : m.tier === 'Solo' ? ' solo' : m.tier === 'Minion' || m.role === 'Minion' ? ' minion' : '') +
             (t.ov ? ' ov' : '') +
+            (D4EMonPic.srcOf(m) ? ' sh-' + D4EMonPic.shapeOf(m) : m.imgShape === 'square' ? ' sh-square' : '') +
             '" data-ti="' +
             i +
             '" style="left:' +
@@ -1163,14 +1165,13 @@
             'px;height:' +
             s * c +
             'px;background:' +
-            (m.img ? 'url(' + m.img + ') center/cover ' : '') +
-            col +
+            D4EMonPic.boardBg(m, col) +
             ';font-size:' +
             Math.max(9, Math.round(c * 0.26)) +
             'px" title="' +
             esc(label(i)) +
             '"><span' +
-            (m.img ? ' class="cap"' : '') +
+            (D4EMonPic.srcOf(m) ? ' class="cap"' : '') +
             '>' +
             esc(shortLabel(i)) +
             '</span></div>'
@@ -1314,6 +1315,7 @@
         ovsz: t.ovsz || ''
       });
       addAsset(p.hash, p.bytes, p.name, 'png');
+      if (p.full) addAsset(p.full.hash, p.full.bytes, p.name + ' 스탠딩', 'png');
       parts.push(p);
       p.sumKeepers.forEach(addKeeper);
     }
@@ -1786,6 +1788,10 @@
         drawRoster();
         drawBoard();
         drawSel();
+      } else if (t.closest('[data-tshot]')) {
+        shotMons([enc.toks[+t.closest('[data-tshot]').getAttribute('data-tshot')].m]);
+      } else if (t.id === 'encShotAll') {
+        shotMons(selKinds().ks);
       } else if (t.closest('[data-tedit]')) {
         var tk = enc.toks[+t.closest('[data-tedit]').getAttribute('data-tedit')];
         if (!tk) return;
@@ -1824,13 +1830,8 @@
           drawSel();
         }
       } else if (t.id === 'encDup') duplicate();
-      else if (t.closest('[data-timg]')) {
-        var it = enc.toks[+t.closest('[data-timg]').getAttribute('data-timg')];
-        if (it) {
-          imgFor = it.m;
-          $('encTokImgFile').click();
-        }
-      } else if (t.id === 'encMapPick') $('encMapFile').click();
+      else if (!monEdit && t.closest('.encsel [data-mpic]')) picClick(ev);
+      else if (t.id === 'encMapPick') $('encMapFile').click();
       else if (t.id === 'encZi') setZoom(zoom * 1.2);
       else if (t.id === 'encZo') setZoom(zoom / 1.2);
       else if (t.id === 'encZ1') setZoom(1);
@@ -2002,18 +2003,6 @@
         drawPick();
       }
     });
-    root.addEventListener('change', function (ev) {
-      var t = ev.target;
-      if (!enc || t.id !== 'encTokImgFile') return;
-      var f = t.files && t.files[0];
-      t.value = '';
-      if (f)
-        M()
-          .readImg(f)
-          .then(function (u) {
-            setMonImg(imgFor, u);
-          }, M().imgFail);
-    });
     root.addEventListener('input', function (ev) {
       if (enc && ev.target.id === 'encNote') {
         enc.note = ev.target.value;
@@ -2144,7 +2133,8 @@
     root.addEventListener(
       'drop',
       function (ev) {
-        var mi = monZone(ev);
+        var mi = monZone(ev),
+          slot = ev.target;
         if (mi < 0 || !M().dragOk(ev)) return;
         ev.preventDefault();
         ev.stopPropagation();
@@ -2152,15 +2142,11 @@
           x.classList.remove('drop');
         });
         M()
-          .dropImg(ev)
-          .then(function (u) {
-            if (!enc || !enc.mons[mi]) return;
-            enc.mons[mi].img = u;
-            touch();
-            drawBoard();
-            drawSel();
-            msg('「' + enc.mons[mi].n + '」에 그림을 넣었어요. 이 조우의 사본에만 들어가요.');
-          }, M().imgFail);
+          .dropFile(ev)
+          .then(function (file) {
+            return takeImgFor(enc.mons[mi], file, slot);
+          })
+          .catch(M().imgFail);
       },
       true
     );
@@ -2476,9 +2462,10 @@
     var pics = {};
     return Promise.all(
       enc.mons.map(function (m, i) {
-        if (!/^data:image\//.test(m.img || '')) return null;
+        var src = D4EMonPic.srcOf(m);
+        if (!/^data:image\//.test(src)) return null;
         var im = new Image();
-        im.src = m.img;
+        im.src = src;
         return im.decode().then(
           function () {
             pics[i] = im;
@@ -2503,10 +2490,12 @@
       cv.width = 320;
       cv.height = Math.max(120, Math.min(320, Math.round(H * k)));
       var finish = function () {
-        var dot = function (cx, cy, size, color, pic) {
+        var dot = function (cx, cy, size, color, pic, shape) {
           var rad = Math.max(pic ? 9 : 3, (size * cell * k) / 2);
+          if (pic && shape === 'standee') return x.drawImage(pic, cx - rad, cy - rad, rad * 2, rad * 2);
           x.beginPath();
-          x.arc(cx, cy, rad, 0, 7);
+          if (shape === 'square') x.rect(cx - rad, cy - rad, rad * 2, rad * 2);
+          else x.arc(cx, cy, rad, 0, 7);
           x.fillStyle = color;
           x.fill();
           if (pic) {
@@ -2522,7 +2511,14 @@
         enc.toks.forEach(function (t) {
           var s = t.s || 1,
             m = enc.mons[t.m] || {};
-          dot(((enc.ox || 0) + (t.x + s / 2) * cell) * k, ((enc.oy || 0) + (t.y + s / 2) * cell) * k, s, M().ROLE_COL[m.role] || '#555', pics[t.m]);
+          dot(
+            ((enc.ox || 0) + (t.x + s / 2) * cell) * k,
+            ((enc.oy || 0) + (t.y + s / 2) * cell) * k,
+            s,
+            M().ROLE_COL[m.role] || '#555',
+            pics[t.m],
+            D4EMonPic.shapeOf(m)
+          );
         });
         (enc.pcs || []).forEach(function (pc) {
           dot(((enc.ox || 0) + (pc.x + 0.5) * cell) * k, ((enc.oy || 0) + (pc.y + 0.5) * cell) * k, 1, '#2f6aa3');
@@ -2590,25 +2586,54 @@
   }
 
   /* 토큰 그림: 조우에 올린 사본(enc.mons)에만 들어간다 */
-  var imgFor = -1;
-  function setMonImg(mi, u) {
-    if (!enc || !enc.mons[mi]) return;
-    enc.mons[mi].img = u;
+  function setMonPic(m, patch) {
+    if (!enc || enc.mons.indexOf(m) < 0) return;
+    D4EMonPic.apply(m, patch);
     touch();
     drawBoard();
     drawSel();
-    msg('「' + enc.mons[mi].n + '」에 그림을 넣었어요. 이 조우의 사본에만 들어가요.');
+    msg('「' + m.n + '」의 그림을 바꿨어요. 이 조우의 사본에만 들어가요.');
+  }
+  function takeImgFor(m, file, slot) {
+    return D4EMonPic.take(m, file, slot).then(function (patch) {
+      setMonPic(m, patch);
+    });
+  }
+  /* 모든 몬스터를 같은 모양으로. 스탠디는 그림이 따로라 스탠디 그림이 있는 것만 바뀐다 */
+  function shapeAll(shape) {
+    var can = enc.mons.filter(function (m) {
+      return shape !== 'standee' || m.imgSd;
+    });
+    can.forEach(function (m) {
+      m.imgShape = shape;
+    });
+    touch();
+    drawBoard();
+    drawSel();
+    var left = enc.mons.length - can.length;
+    msg('몬스터 ' + can.length + '종의 모양을 바꿨어요.' + (left ? ' 스탠디 그림이 없는 ' + left + '종은 그대로예요.' : ''));
+  }
+  function picClick(ev) {
+    var t = enc.toks[+ev.target.closest('.encsel').getAttribute('data-ti')],
+      m = t && enc.mons[t.m];
+    if (!m) return;
+    D4EMonPic.click(
+      ev,
+      m,
+      function (patch) {
+        setMonPic(m, patch);
+      },
+      shapeAll
+    );
   }
   function wantsImg() {
     return view === 'enc' && !!enc && !monEdit;
   }
-  function giveImg(u) {
+  /* 붙여 넣은 그림: 판에서 고른 토큰의 몬스터에 */
+  async function takeImg(file, slot) {
     var t = enc && enc.toks[selTok];
-    if (!t) {
-      msg('그림을 넣을 토큰을 판에서 먼저 눌러 주세요.');
-      return;
-    }
-    setMonImg(t.m, u);
+    if (!t) msg('그림을 넣을 토큰을 판에서 먼저 눌러 주세요.');
+    else await takeImgFor(enc.mons[t.m], file, slot);
   }
 
   /* 목록의 몬스터를 판으로 끌어 올리기(마우스). 그냥 누르면 예전처럼 빈칸에 올라간다 */
@@ -2719,7 +2744,7 @@
       '>저장</button>' +
       mtMenuHtml() +
       moreMenuHtml() +
-      '<input type="file" id="encTokInFile" accept=".rptok,.rpmap" multiple hidden><input type="file" id="encTokImgFile" accept="image/*" hidden></div>'
+      '<input type="file" id="encTokInFile" accept=".rptok,.rpmap" multiple hidden></div>'
     );
   }
   function mtMenuHtml() {
@@ -2734,6 +2759,7 @@
   }
   function moreMenuHtml() {
     var items =
+      '<button class="ghost" id="encShotAll" title="이 조우에 올린 몬스터의 스탯 카드를 그림 한 장에 모아요">몬스터 스탯 모두 <small>PNG</small></button>' +
       ((enc.pcs || []).length ? '<button class="ghost" id="encPcClr">일행 빼기</button>' : '') +
       (enc.id
         ? '<button class="ghost" id="encDup" title="이 조우를 그대로 베껴 새 조우를 만들어요(맵 · 배치 포함). 저장을 눌러야 남아요">복사해서 새로</button><button class="ghost danger" id="encDel">지우기</button>'
@@ -2838,6 +2864,13 @@
       '</div>'
     );
   }
+  /* 01-01 망령 「몹 스텟시트 png 이미지 한장으로」: 한 마리면 그 카드, 여럿이면 이 조우의 몬스터를 모아 한 장으로 */
+  function shotMons(keys) {
+    var mons = keys.map(function (k) {
+      return enc.mons[k];
+    });
+    D4EMonShot.open(mons, mons.length === 1 ? mons[0].n : (enc.name || '조우') + ' · 몬스터 스탯');
+  }
   function selToolsHtml(i, t) {
     return (
       '<div class="mbar encseltools"><b>' +
@@ -2863,11 +2896,11 @@
       OV_LOOK.map(function (o) {
         return '<option value="' + o[0] + '"' + (ovKey(t) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') +
-      '</select></label><button class="mini ghost" data-timg="' +
+      '</select></label><button class="mini" data-tedit="' +
       i +
-      '" title="이 몬스터의 그림을 골라요. 복사한 그림을 Ctrl+V 로 붙여 넣어도 돼요">그림</button><button class="mini" data-tedit="' +
+      '" title="이 조우에 올린 사본을 고쳐요">고치기</button><button class="mini ghost" data-tshot="' +
       i +
-      '" title="이 조우에 올린 사본을 고쳐요">고치기</button><button class="mini ghost" data-tdel="' +
+      '" title="이 몬스터의 스탯 카드를 그림 한 장으로 받거나 복사해요">스탯 PNG</button><button class="mini ghost" data-tdel="' +
       i +
       '" title="이 토큰 하나를 판에서 빼요">빼기</button></div>'
     );
@@ -2934,6 +2967,6 @@
     fromUrl: fromUrl,
     sumOf: sumOf,
     wantsImg: wantsImg,
-    giveImg: giveImg
+    takeImg: takeImg
   };
 })();

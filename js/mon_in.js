@@ -83,13 +83,15 @@
     var m = /-?\d+/.exec(String(v == null ? '' : v));
     return m ? m[0] : d == null ? '' : d;
   }
-  /* 토큰 XML 한 덩이 → { m: 몬스터, x, y, size, img: 그림 해시 } */
+  /* 토큰 XML 한 덩이 → { m: 몬스터, x, y, size, img: 그림 해시, full: 스탠딩 그림 해시 } */
   function token(x) {
     var o = { m: null, x: +tag(x, 'x') || 0, y: +tag(x, 'y') || 0, size: 1, img: '' };
     var fm = /<sizeMap>[\s\S]*?<baGUID>([^<]+)<\/baGUID>/.exec(x);
     if (fm && FOOT[fm[1]]) o.size = FOOT[fm[1]];
     var im = /<imageAssetMap>[\s\S]*?<id>([0-9a-f]{32})<\/id>/.exec(x);
     if (im) o.img = im[1];
+    var full = /<charsheetImage>\s*<id>([0-9a-f]{32})<\/id>/.exec(x);
+    if (full) o.full = full[1];
     var P = {};
     x.replace(/<key>([^<]*)<\/key>\s*<value class="string">([\s\S]*?)<\/value>/g, function (a, k, v) {
       P[unesc(k).toLowerCase()] = unesc(v);
@@ -280,17 +282,21 @@
       b = await f.async('blob');
     return new File([b], (name || 'asset') + '.' + ext, { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) });
   }
-  /* .rptok → { m, x, y, size } (그림은 m.img 에 넣어 둠) */
+  /* 토큰이 든 그림(토큰 · 스탠딩)을 몬스터의 그림 칸에. 못 읽은 그림은 비워 둔다 */
+  async function takePics(zip, o) {
+    try {
+      await D4EMonPic.fromToken(o.m, {
+        tok: await assetAsFile(zip, o.img, 'tok'),
+        full: o.full ? await assetAsFile(zip, o.full, 'full') : null
+      });
+    } catch (e) {}
+  }
+  /* .rptok → { m, x, y, size } (그림은 몬스터의 그림 칸에 넣어 둠) */
   async function tokenFile(file) {
     var r = await unzip(file),
       o = token(r.xml);
     if (!o.m) throw new Error('토큰을 읽지 못했어요.');
-    var im = await assetAsFile(r.zip, o.img, 'tok');
-    if (im && !o.m.img) {
-      try {
-        o.m.img = await window.D4EMon.readImg(im, true);
-      } catch (e) {}
-    }
+    await takePics(r.zip, o);
     delete o.m.id;
     return o;
   }
@@ -329,12 +335,7 @@
         if (mi == null) {
           o.m.n = base;
           delete o.m.id;
-          var im = await assetAsFile(r.zip, o.img, 'tok');
-          if (im && !o.m.img) {
-            try {
-              o.m.img = await window.D4EMon.readImg(im, true);
-            } catch (e) {}
-          }
+          await takePics(r.zip, o);
           mi = byKey[key] = out.mons.length;
           out.mons.push(o.m);
         }

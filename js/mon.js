@@ -499,7 +499,7 @@
       ' t-' +
       esc(String(m.tier || '').toLowerCase()) +
       '"><div class="mb-h">' +
-      (m.img ? '<img class="mb-img" src="' + esc(m.img) + '" alt="">' : '') +
+      D4EMonPic.imgTag(m, 'mb-img') +
       '<div class="mb-t"><b>' +
       esc(m.n) +
       (m.n_en ? ' <small>' + esc(m.n_en) + '</small>' : '') +
@@ -658,7 +658,7 @@
               '"><i>' +
               (m.trap && !+m.lv ? '-' : m.lv || 1) +
               '</i>' +
-              (m.img ? '<img class="mrow-img" src="' + esc(m.img) + '" alt="">' : '') +
+              D4EMonPic.imgTag(m, 'mrow-img') +
               '<b title="' +
               esc(m.n) +
               '">' +
@@ -733,6 +733,7 @@
       tabs +
       '<button data-mact="tok" title="맵툴 토큰 파일(.rptok)로 받아요. 맵 위로 끌어다 놓으면 돼요">맵툴 토큰</button>' +
       (window.D4EMt ? D4EMt.fmtSelect() : '') +
+      '<button class="ghost" data-mact="shot" title="아래 스탯 카드를 그림 한 장으로 받거나 복사해요">스탯 PNG</button>' +
       (m._pack
         ? '<button data-mact="base">이걸 바탕으로 새로 만들기</button>'
         : '<button data-mact="edit">고치기</button><button class="ghost" data-mact="base">복사해서 새로</button><button class="ghost" data-mact="del">지우기</button>') +
@@ -1308,14 +1309,6 @@
     return '<section class="mf-sec"><h4>' + title + (hint ? '<small>' + hint + '</small>' : '') + '</h4>' + html + '</section>';
   }
   function statSections(m, r, lab) {
-    var img =
-      '<div class="mf-img"><div class="mf-imgbox' +
-      (m.img ? '' : ' none') +
-      '" id="monImgBox" data-mact="img" title="눌러서 그림 고르기 · 파일을 여기로 끌어다 놓아도 돼요">' +
-      (m.img ? '<img src="' + esc(m.img) + '" alt="">' : '<span>그림</span>') +
-      '</div><div><button class="mini" data-mact="img">그림 넣기</button> <button class="mini ghost" data-mact="imgurl" title="그림 주소(https://…)를 적어 넣어요">주소로 넣기</button> <button class="mini ghost" data-mact="imgcut" title="포트레이트 따기를 열어 얼굴 쪽으로 자르거나 배경을 지워요">✂ 자르기</button> ' +
-      (m.img ? '<button class="mini ghost" data-mact="imgdel">빼기</button>' : '') +
-      '<p class="hint">파일을 끌어다 놓거나, 복사한 그림을 <b>Ctrl+V</b> 로 붙여 넣어도 돼요. 넣을 때 토큰으로 쓸 곳을 맞출 수 있어요.</p><input type="file" id="monImgFile" accept="image/*" hidden></div></div>';
     var basic =
       '<div class="mf-g">' +
       lab('이름', inp('n', m.n, '100%')) +
@@ -1406,7 +1399,7 @@
       lab('장비', inp('eq', m.eq, '100%')) +
       '</div>';
     return (
-      formSec('기본', '', img + basic + kind) +
+      formSec('기본', '', D4EMonPic.panelHtml(m) + basic + kind) +
       formSec('전투 수치', 'HP · 방어 · 우선권 — 표준 수치로 한 번에 채울 수 있어요', fill + def) +
       formSec('감각 · 이동 · 면역 · 저항', '', sense + res) +
       formSec('능력치', '', abil) +
@@ -1536,8 +1529,8 @@
       m.role2 = m.role === 'Minion' ? m.role2 : m.role;
     }
   }
-  /* 몬스터 그림: 정사각형 256px, 되도록 작게(공유 DB에 들어가므로).
-   * 12-08 망령 「이미지 넣기도 쉬웠으면」: 자를 곳을 고르는 창(js/imgcrop.js)을 거친다. auto 면 묻지 않고 가운데(세로로 길면 위쪽)를 자른다 — 토큰 파일을 불러올 때 */
+  /* 그림 파일 읽기 · 정사각으로 자르기(되도록 작게 — 공유 DB에 들어가므로). 몬스터 그림의 모양 · 칸은 js/mon_pic.js.
+   * 12-08 망령 「이미지 넣기도 쉬웠으면」: 자를 곳을 고르는 창(js/imgcrop.js)을 거친다. cropAuto 는 묻지 않고 가운데(세로로 길면 위쪽)를 자른다 — 이미 맞춘 그림 · 토큰 파일을 불러올 때 */
   function loadImg(file) {
     return new Promise(function (ok, no) {
       if (!file || (!/^image\//.test(file.type || '') && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name || '')))
@@ -1559,20 +1552,19 @@
       fr.readAsDataURL(file);
     });
   }
-  function cropAuto(im) {
+  function cropAuto(im, size) {
     var sz = Math.min(im.width, im.height),
       cv = document.createElement('canvas'),
       x = cv.getContext('2d');
-    cv.width = cv.height = 256;
+    cv.width = cv.height = size;
     x.fillStyle = '#fff';
-    x.fillRect(0, 0, 256, 256);
-    x.drawImage(im, (im.width - sz) / 2, im.height > im.width ? 0 : (im.height - sz) / 2, sz, sz, 0, 0, 256, 256);
+    x.fillRect(0, 0, size, size);
+    x.drawImage(im, (im.width - sz) / 2, im.height > im.width ? 0 : (im.height - sz) / 2, sz, sz, 0, 0, size, size);
     var u = cv.toDataURL('image/webp', 0.86);
     return u.indexOf('data:image/webp') === 0 ? u : cv.toDataURL('image/jpeg', 0.86);
   }
-  function readImg(file, auto) {
+  function readImg(file) {
     return loadImg(file).then(function (im) {
-      if (auto || !window.D4ECrop) return cropAuto(im);
       return D4ECrop.open(im).then(function (u) {
         if (u) return u;
         var e = new Error('');
@@ -1586,7 +1578,7 @@
     if (e && !e.cancel) alert(e.message);
   }
   var IMG_BLOCKED = '그 사이트가 그림을 바로 가져가지 못하게 막아 두었어요. 그림을 복사해서 Ctrl+V 로 붙여 넣거나, 저장한 파일을 끌어다 놓아 주세요.';
-  function urlImg(url) {
+  function urlFile(url) {
     return fetch(url)
       .then(function (r) {
         if (!r.ok) throw new Error('x');
@@ -1598,15 +1590,16 @@
       })
       .catch(function () {
         throw new Error(IMG_BLOCKED);
-      })
-      .then(function (f) {
-        return readImg(f);
       });
   }
-  /* 얻은 그림을 지금 보고 있는 몬스터에 넣는다: 고치는 중이면 그 몬스터, 아니면 목록에서 고른 몬스터(자료집이면 사본을 연다) */
-  async function giveImg(u) {
+  /* 얻은 그림(mon_pic.js 의 patch)을 지금 보고 있는 몬스터에 넣는다: 고치는 중이면 그 몬스터, 아니면 목록에서 고른 몬스터(자료집이면 사본을 연다) */
+  /* 그림을 받을 몬스터: 고치는 중이면 그 몬스터, 아니면 목록에서 고른 몬스터 */
+  function picTarget() {
+    return editing || (sel && byId(sel));
+  }
+  async function giveImg(patch) {
     if (editing) {
-      editing.img = u;
+      D4EMonPic.apply(editing, patch);
       renderView();
       return;
     }
@@ -1617,12 +1610,12 @@
     }
     if (m._pack) {
       startBase(m);
-      editing.img = u;
+      D4EMonPic.apply(editing, patch);
       renderView();
       note('자료집 몬스터는 고칠 수 없어서, 그림을 넣은 사본을 열었어요. 「저장」을 누르면 만든 몬스터로 남아요.');
       return;
     }
-    m.img = u;
+    D4EMonPic.apply(m, patch);
     try {
       await save(m);
       renderList();
@@ -1651,51 +1644,32 @@
       var got = clipImg(ev);
       if (!got) return;
       var inEnc = !editing && window.D4EEnc && D4EEnc.wantsImg && D4EEnc.wantsImg();
-      if (!editing && !inEnc && !(sel && byId(sel))) return;
+      if (!inEnc && !picTarget()) return;
       ev.preventDefault();
       if (editing) readForm();
-      var p = got.file ? readImg(got.file) : urlImg(got.url);
-      p.then(function (u) {
-        return inEnc ? D4EEnc.giveImg(u) : giveImg(u);
-      }).catch(imgFail);
+      var hovered = document.querySelector('[data-mpicfull]:hover');
+      Promise.resolve(got.file || urlFile(got.url))
+        .then(function (file) {
+          return inEnc ? D4EEnc.takeImg(file, hovered) : D4EMonPic.take(picTarget(), file, hovered).then(giveImg);
+        })
+        .catch(imgFail);
     });
   }
   /* 12-25 망령 「4판 제작기, 세션 노트에 업로더에 있는 기능들 이식하자」: 몬스터 그림도 포트레이트 따기(배경 지우기 · 얼굴 쪽으로)와 「받은 그림」 으로.
    * 따기 창에서 이미 맞춘 그림이라 자를 곳을 다시 묻지 않는다(auto) */
-  function putCutImg(file) {
-    readForm();
-    return readImg(file, true).then(giveImg);
-  }
-  function cutMonImg() {
-    D4EPicIn.cutter()
-      .then(function (c) {
-        return c.open({ label: '몬스터 그림', src: editing.img || '', shape: 'square' });
-      })
-      .then(function (got) {
-        if (got.length && editing) return putCutImg(got[0]);
-      })
-      .catch(imgFail);
-  }
   function monPicIn(box) {
-    var host = box.querySelector('.mf-img');
+    var host = box.querySelector('.mpic');
     if (!host) return;
     host.parentNode.insertBefore(
       D4EPicIn.strip({
-        slots: [['img', '이 몬스터에']],
+        slots: D4EMonPic.SLOTS,
         put: function (key, file) {
-          return putCutImg(file);
+          readForm();
+          return D4EMonPic.putReceived(editing, key, file).then(giveImg);
         }
       }),
       host.nextSibling
     );
-  }
-  function setImg(file) {
-    if (!editing) return;
-    readForm();
-    readImg(file).then(function (u) {
-      editing.img = u;
-      renderView();
-    }, imgFail);
   }
   function render() {
     var root = $('tab-mon');
@@ -1776,9 +1750,6 @@
       } else if (t.id === 'monKind') {
         F.kind = t.value;
         renderList();
-      } else if (t.id === 'monImgFile') {
-        setImg(t.files && t.files[0]);
-        t.value = '';
       } else if (t.id === 'monTokFile') {
         var fl = Array.prototype.slice.call(t.files || []);
         t.value = '';
@@ -1903,6 +1874,11 @@
         sel = null;
         renderList();
         renderView();
+        return;
+      }
+      if (editing && t.closest('.mform [data-mpic]')) {
+        readForm();
+        D4EMonPic.click(ev, editing, giveImg);
         return;
       }
       if (t.id === 'monPick') {
@@ -2079,6 +2055,8 @@
           alert('토큰을 만들지 못했어요: ' + e.message);
         }
         act.disabled = false;
+      } else if (a === 'shot' && m) {
+        D4EMonShot.open([shown(m)], shown(m).n);
       } else if (a === 'edit' && m) {
         editing = JSON.parse(JSON.stringify(m));
         foldInit(editing);
@@ -2123,20 +2101,6 @@
       } else if (a === 'fill' && editing) {
         readForm();
         fill(editing, true);
-        renderView();
-      } else if (a === 'img' && editing) {
-        $('monImgFile').click();
-      } else if (a === 'imgurl' && editing) {
-        var iu = prompt('그림 주소를 적어 주세요 (https://…)', '');
-        if (iu && iu.trim()) {
-          readForm();
-          urlImg(iu.trim()).then(giveImg, imgFail);
-        }
-      } else if (a === 'imgcut' && editing) {
-        cutMonImg();
-      } else if (a === 'imgdel' && editing) {
-        readForm();
-        delete editing.img;
         renderView();
       } else if (a === 'cancel' && ext) {
         var cb0 = ext.cb;
@@ -2356,6 +2320,8 @@
     var keep = clean(m);
     delete keep.id;
     delete keep.img;
+    delete keep.imgSd;
+    delete keep.imgFull;
     delete keep.sumImg;
     delete keep.by;
     delete keep.fold;
@@ -2499,13 +2465,14 @@
   function monTokenXml(m, img, hash, o) {
     var d = monTokenData(m);
     if (m._pics && m._pics !== '{}') d.props.sum_pics = m._pics;
+    d.full = m._full;
     if (o && o.ov) {
       d.props.ov4e = '1';
       if (o.ovsz) d.props.ov4esz = o.ovsz;
     }
     return packTokenXml(d, img, hash, o);
   }
-  /* 틀에 속성 · 단추 · 그림 · 자리를 채운 토큰 xml. d = {name, label, props, macros, fresh} (몬스터는 monTokenData, 조우 기믹 메모 토큰은 enc_gim.js) */
+  /* 틀에 속성 · 단추 · 그림 · 자리를 채운 토큰 xml. d = {name, label, props, macros, fresh, full 스탠딩 그림 해시} (몬스터는 monTokenData, 조우 기믹 메모 토큰은 enc_gim.js) */
   function packTokenXml(d, img, hash, o) {
     var T = window.D4E_MONT,
       U = window.D4EMt,
@@ -2572,6 +2539,7 @@
         .replace('@@ID@@', o && o.id ? o.id : U.guid())
         .replace('@@EXP@@', U.guid())
         .replace('@@IMG@@', hash)
+        .replace('</imageAssetMap>', '</imageAssetMap>' + (d.full ? '\n<charsheetImage>\n<id>' + d.full + '</id>\n</charsheetImage>' : ''))
         .replace('@@NAME@@', function () {
           return xe(d.name);
         })
@@ -2604,65 +2572,14 @@
     Obstacle: '#6d5a3a',
     Warder: '#2f6f6a'
   };
-  /* 토큰 그림: 몬스터에 넣어 둔 그림이 있으면 원형으로, 없으면 역할 색 원에 이름 첫 글자 */
-  function monImage(m) {
-    return new Promise(function (ok) {
-      var cv = document.createElement('canvas');
-      cv.width = cv.height = 256;
-      var x = cv.getContext('2d');
-      var done = function () {
-        x.lineWidth = 10;
-        x.strokeStyle = m.tier === 'Solo' ? '#d4af37' : m.tier === 'Elite' ? '#c0c0c0' : '#222';
-        x.beginPath();
-        x.arc(128, 128, 121, 0, 7);
-        x.stroke();
-        cv.toBlob(function (b) {
-          b.arrayBuffer().then(function (ab) {
-            ok({ bytes: new Uint8Array(ab), w: 256, h: 256 });
-          });
-        }, 'image/png');
-      };
-      var blank = function () {
-        x.fillStyle = ROLE_COL[m.role] || '#555';
-        x.beginPath();
-        x.arc(128, 128, 124, 0, 7);
-        x.fill();
-        x.fillStyle = '#fff';
-        x.font = 'bold 120px sans-serif';
-        x.textAlign = 'center';
-        x.textBaseline = 'middle';
-        x.fillText(
-          String(m.n || '?')
-            .trim()
-            .charAt(0),
-          128,
-          136
-        );
-        done();
-      };
-      if (!m.img) return blank();
-      var im = new Image();
-      im.onload = function () {
-        var s = Math.min(im.width, im.height);
-        x.save();
-        x.beginPath();
-        x.arc(128, 128, 124, 0, 7);
-        x.clip();
-        x.drawImage(im, (im.width - s) / 2, 0, s, s, 0, 0, 256, 256);
-        x.restore();
-        done();
-      };
-      im.onerror = blank;
-      im.src = m.img;
-    });
-  }
   /* 토큰 파일 하나의 내용(zip blob). nameAs 를 주면 토큰 이름을 그것으로(조우 판의 「고블린 2」 같은 번호 붙은 이름) */
   /* 맵 파일(.rpmap)에 넣을 토큰 한 개: 자리(x, y) · 쌓이는 순서(z) · 크기(칸 수)를 받아 토큰 글과 그림을 돌려준다 */
   async function monTokenPart(m, nameAs, o) {
     var U = window.D4EMt;
     if (!window.D4E_MONT || !U) throw new Error('토큰 본을 읽지 못했어요.');
     var mm = nameAs ? Object.assign({}, m, { n: nameAs }) : m,
-      img = await monImage(m),
+      img = await D4EMonPic.tokenPng(m),
+      full = await D4EMonPic.fullAsset(m),
       hash = U.md5(img.bytes),
       sa = await U.sumAssets(m.sumImg),
       id = U.guid();
@@ -2670,8 +2587,9 @@
       id: id,
       hash: hash,
       bytes: img.bytes,
+      full: full,
       name: mm.n,
-      xml: monTokenXml(Object.assign({}, mm, { _pics: U.sumPics(sa) }), img, hash, {
+      xml: monTokenXml(Object.assign({}, mm, { _pics: U.sumPics(sa), _full: full && full.hash }), img, hash, {
         id: id,
         x: o.x,
         y: o.y,
@@ -2687,8 +2605,9 @@
     var U = window.D4EMt;
     if (!window.D4E_MONT || !U) throw new Error('토큰 본을 읽지 못했어요.');
     await U.loadZip();
-    var mm = Object.assign({}, m, { _pics: U.sumPics(await U.sumAssets(m.sumImg)) }, nameAs ? { n: nameAs } : {}),
-      img = await monImage(m),
+    var full = await D4EMonPic.fullAsset(m),
+      mm = Object.assign({}, m, { _pics: U.sumPics(await U.sumAssets(m.sumImg)), _full: full && full.hash }, nameAs ? { n: nameAs } : {}),
+      img = await D4EMonPic.tokenPng(m),
       hash = U.md5(img.bytes),
       zip = new window.JSZip(),
       xe = U.xe;
@@ -2697,15 +2616,19 @@
       'properties.xml',
       '<map>\n  <entry>\n    <string>version</string>\n    <string>' + window.D4E_MONT.version + '</string>\n  </entry>\n</map>'
     );
-    zip.file(
-      'assets/' + hash,
-      '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' +
-        hash +
-        '</id>\n  </id>\n  <name>' +
-        xe(mm.n) +
-        '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>'
-    );
-    zip.file('assets/' + hash + '.png', img.bytes);
+    var addPng = function (id, bytes) {
+      zip.file(
+        'assets/' + id,
+        '<net.rptools.maptool.model.Asset>\n  <id>\n    <id>' +
+          id +
+          '</id>\n  </id>\n  <name>' +
+          xe(mm.n) +
+          '</name>\n  <extension>png</extension>\n  <type>IMAGE</type>\n</net.rptools.maptool.model.Asset>'
+      );
+      zip.file('assets/' + id + '.png', bytes);
+    };
+    addPng(hash, img.bytes);
+    if (full) addPng(full.hash, full.bytes);
     zip.file('thumbnail', img.bytes);
     zip.file('thumbnail_large', img.bytes);
     return await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
@@ -2723,7 +2646,7 @@
     var ts = Array.prototype.slice.call((ev.dataTransfer && ev.dataTransfer.types) || []);
     return ts.indexOf('Files') >= 0 || ts.indexOf('text/uri-list') >= 0 || ts.indexOf('text/html') >= 0;
   }
-  function dropImg(ev) {
+  function dropFile(ev) {
     var dt = ev.dataTransfer,
       f =
         dt &&
@@ -2731,7 +2654,7 @@
         Array.prototype.filter.call(dt.files, function (x) {
           return /^image\//.test(x.type || '') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(x.name || '');
         })[0];
-    if (f) return readImg(f);
+    if (f) return Promise.resolve(f);
     var url = '',
       html = dt ? dt.getData('text/html') : '',
       mm = /<img[^>]+src=["']([^"']+)["']/i.exec(html || '');
@@ -2742,7 +2665,7 @@
           return x && x.charAt(0) !== '#';
         })[0] || '';
     if (!url) return Promise.reject(new Error('그림 파일이 아니에요.'));
-    return urlImg(url);
+    return urlFile(url);
   }
   function startBase(m) {
     editing = JSON.parse(JSON.stringify(clean(shown(m))));
@@ -2870,7 +2793,13 @@
         x.classList.remove('imgdrop');
       });
       if (editing) readForm();
-      dropImg(ev).then(giveImg, imgFail);
+      var slot = ev.target;
+      dropFile(ev)
+        .then(function (file) {
+          return D4EMonPic.take(picTarget(), file, slot);
+        })
+        .then(giveImg)
+        .catch(imgFail);
     });
   }
   wirePaste();
@@ -2878,7 +2807,9 @@
     borrowAt: borrowBox,
     readImg: readImg,
     imgFail: imgFail,
-    urlImg: urlImg,
+    urlFile: urlFile,
+    loadImg: loadImg,
+    cropAuto: cropAuto,
     importFiles: importFiles,
     fill: function (m) {
       return fill(m, false);
@@ -2889,7 +2820,7 @@
       return (window.D4E_MONT || {}).version || '';
     },
     dragOk: dragOk,
-    dropImg: dropImg,
+    dropFile: dropFile,
     editIn: editIn,
     editEnd: editEnd,
     tokenBlob: monTokenBlob,

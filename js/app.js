@@ -6112,7 +6112,7 @@
   }
   /* 12-25 망령 「탭 만들어서 그냥 포트 따고 bgm 올리고 할 수 있는 곳도 있어야 할거 아냐」: 「업로더」 탭.
    * 웹툴 저장소의 업로더 장(포트레이트 따기 · BGM · 파일 올리기 · 받은 것)을 그대로 띄운다 — 세션 노트의 업로더 탭과 같은 장. 처음 열 때 한 번만 부른다 */
-  var UP_PAGE = '/oremas/cutter/index.html?tool=d4e&v=202612302200ib';
+  var UP_PAGE = '/oremas/cutter/index.html?tool=d4e&v=202701011840ib';
   function openUpTab() {
     if (!$('upFrame').getAttribute('src')) $('upFrame').src = UP_PAGE;
   }
@@ -9073,35 +9073,18 @@
       '</div>'
     );
   }
-  function savePng(el, name, btn) {
-    var go = function () {
-      var t0 = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = '만드는 중…';
-      window
-        .html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true })
-        .then(function (cv) {
-          cv.toBlob(function (b) {
-            D4EUtil.download(b, name.replace(/[\\/:*?"<>|]/g, '_'), 4000);
-            btn.disabled = false;
-            btn.textContent = t0;
-            toast('PNG 로 저장했어요');
-          }, 'image/png');
-        })
-        .catch(function (e) {
-          btn.disabled = false;
-          btn.textContent = t0;
-          toast('PNG 를 만들지 못했어요: ' + e.message, true);
-        });
-    };
-    if (window.html2canvas) return go();
-    var sc = document.createElement('script');
-    sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-    sc.onload = go;
-    sc.onerror = function () {
-      toast('그림 도구를 불러오지 못했어요', true);
-    };
-    document.head.appendChild(sc);
+  async function savePng(el, name, btn) {
+    var t0 = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '만드는 중…';
+    try {
+      D4EUtil.download(await D4EUtil.shootPng(el), name.replace(/[\\/:*?"<>|]/g, '_'), 4000);
+      toast('PNG 로 저장했어요');
+    } catch (e) {
+      toast('PNG 를 만들지 못했어요: ' + e.message, true);
+    }
+    btn.disabled = false;
+    btn.textContent = t0;
   }
   function openOnePage(ch, r, owner) {
     var box = $('onePage');

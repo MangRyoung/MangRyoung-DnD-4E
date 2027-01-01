@@ -40,14 +40,16 @@ const fs = require('fs');
   // 그림: 세로로 긴 그림을 넣고 자르기 창
   const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#356'; x.fillRect(0, 0, 300, 600); x.fillStyle = '#fc8'; x.beginPath(); x.arc(150, 120, 80, 0, 7); x.fill(); return c.toDataURL('image/png').split(',')[1]; });
   fs.writeFileSync('/tmp/tall.png', Buffer.from(png, 'base64'));
-  await p.setInputFiles('#monImgFile', '/tmp/tall.png');
+  const pick = p.waitForEvent('filechooser');
+  await p.click('button[data-mpic="file"]');
+  await (await pick).setFiles('/tmp/tall.png');
   await p.waitForSelector('.crop-box');
   await p.screenshot({ path: 'shots/' + tag + 'crop.png' });
   await p.click('[data-crop="ok"]');
   await p.waitForSelector('.mf-imgbox img');
   out.img = await p.$eval('.mf-imgbox img', (i) => i.src.slice(0, 22));
   // 붙여넣기
-  await p.click('[data-mact="imgdel"]');
+  await p.click('[data-mpic="del"]');
   await p.evaluate(async (b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const dt = new DataTransfer(); dt.items.add(new File([u], 'c.png', { type: 'image/png' })); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, png);
   await p.waitForSelector('.crop-box'); await p.keyboard.press('Enter');
   await p.waitForSelector('.mf-imgbox img');
