@@ -38,6 +38,7 @@
     },
     ACT = { '보조': '간략', '표준': '일반', minor: '간략', move: '이동', standard: '일반', free: '자유' },
     TYPE_KO = '불|화염|냉기|산성|번개|천둥|독|사령|광휘|정신|역장',
+    TYPES_KO = '(?:' + TYPE_KO + ')(?:\\s*(?:[,·/]|와|과|및)\\s*(?:' + TYPE_KO + '))*',
     STATE_EN = {
       blinded: '실명',
       dazed: '멍함',
@@ -110,8 +111,8 @@
     var one = Object.keys(root.D4EFx.types).join('|'),
       m = ko
         ? new RegExp(
-            '((?:\\d+d\\d+|\\d+)(?:\\s*\\+\\s*(?:\\d+|[가-힣]+\\s*수정치))*|[가-힣]{2}\\s*수정치)(?:만큼의)?\\s*(' + TYPE_KO + ')?\\s*피해'
-          ).exec(s) || swap(new RegExp('(?:(' + TYPE_KO + ')\\s*)?피해\\s*(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?|\\d+)').exec(s))
+            '((?:\\d+d\\d+|\\d+)(?:\\s*\\+\\s*(?:\\d+|[가-힣]+\\s*수정치))*|[가-힣]{2}\\s*수정치)(?:만큼의)?\\s*(' + TYPES_KO + ')?\\s*피해'
+          ).exec(s) || swap(new RegExp('(?:(' + TYPES_KO + ')\\s*)?피해\\s*(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?|\\d+)').exec(s))
         : new RegExp('(?:takes?|deals?) (?!ongoing|extra)(.+?) (?:((?:' + one + ')(?:(?:,| and|, and) (?:' + one + '))*) )?damage').exec(s);
     if (!m || /지속|추가|ongoing|extra/.test(m[0]) || /(?:지속|추가)\s*$/.test(s.slice(0, m.index))) return '';
     var e = exprOf(m[1], ko);
@@ -121,7 +122,7 @@
   function typesOf(t) {
     var T = root.D4EFx.types;
     return t
-      .split(/,? and |, /)
+      .split(/,? and |\s*[,·/]\s*|\s*(?:와|과|및)\s*/)
       .map(function (x) {
         return T[x] || (x === '불' ? '화염' : x);
       })

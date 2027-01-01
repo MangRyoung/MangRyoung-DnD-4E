@@ -1,6 +1,20 @@
 /* 한글 구문 추천기(js/fx_ko.js · 12-21): 효과 글 → 구문 줄. 표를 고치면 여기 기대값과 맞는지 본다. node test/ui/fxko.js
  * [글, 파워 단추 줄들, 패시브 줄들(없으면 안 봄)] */
 const H = require('./h');
+/* 01-01: 속성을 여럿 적는 여러 꼴 — [구문, 패시브인지, 읽은 속성] */
+const TWO = [
+  ['피해 5 화염, 광휘', false, '화염,광휘'],
+  ['지속피해 5 화염·광휘', false, '화염,광휘'],
+  ['상시: 저항 5 화염과 광휘', true, '화염,광휘'],
+  ['상시: 취약 5 화염/광휘', true, '화염,광휘'],
+  ['피해 5 화염', false, '화염']
+];
+/* 몬스터 공격 글 — [글, 주사위 뒤 속성] */
+const TWO_MON = [
+  ['근접 1; +11 vs. AC; 2d6 + 4 화염, 광휘 피해.', '화염,광휘'],
+  ['근접 1; +11 vs. AC; 2d6 + 4 화염 피해.', '화염'],
+  ['근접 1; +11 vs. AC; 2d8 + 2 피해, 넘어진 대상에게는 추가 피해.', '']
+];
 const CASES = [
   ['3칸 순보합니다.', ['시프트 3 자신']],
   ['5칸 순간이동합니다.', ['순간이동 5 자신']],
@@ -13,6 +27,9 @@ const CASES = [
   ['자신의 다음 차례 시작까지 모든 방어에 +2 보너스를 받습니다.', ['보정 모든방어+2 자신 내다음턴시작']],
   ['공격 하나에 대하여 AC와 반사 방어에 +4 아르마 보너스를 받습니다.', ['막기 AC+4,반사+4']],
   ['대상은 지속 독 피해 5를 받습니다(내성 종료).', ['지속피해 5 독']],
+  /* 01-01 망령 「피해 유형을 두 가지를 넣으면(화염, 광휘 피해 등) 피해 자동화가 안되는 오류」 */
+  ['대상은 지속 화염, 광휘 피해 5를 받습니다(내성 종료).', ['지속피해 5 화염,광휘']],
+  ['대상은 자신의 다음 차례 종료시까지 화염과 광휘 피해에 취약 5를 얻습니다.', ['기타 취약 5 화염,광휘 대상 내다음턴끝']],
   ['대상은 감속 상태가 되고 지속 냉기 피해 5를 받습니다(내성 종료 양쪽).', ['상태 감속 내성', '지속피해 5 냉기']],
   ['자신의 다음 차례 종료시까지 근접 공격에 지속 화염 피해 5(내성 종료)를 추가합니다.', []],
   ['대상은 자신의 다음 차례 종료시까지 모든 피해에 취약 5를 얻습니다.', ['기타 취약 5 대상 내다음턴끝']],
@@ -42,6 +59,26 @@ const CASES = [
     if (c[1] && JSON.stringify(c[1]) !== JSON.stringify(got[i][0])) bad.push({ 글: c[0], 기대: c[1], 나옴: got[i][0] });
     if (c[2] && JSON.stringify(c[2]) !== JSON.stringify(got[i][1])) bad.push({ 글: c[0], 패시브기대: c[2], 나옴: got[i][1] });
   });
+  const two = await p.evaluate(
+    ([lines, mons]) => [
+      lines.map((c) => {
+        const r = D4EFx.parse(c[0], c[1]);
+        return r.errs.length ? r.errs[0].msg : r.ops[0].ty;
+      }),
+      mons.map((c) => {
+        const a = D4EMon.parsePw({ k: 'A', n: '시험', act: '표준', use: '무제한', t: c[0] });
+        return [a.dice, D4EFx.joinTypes(a.dtype.replace(/피해\.?$/, '').trim()), D4EMon.pwSplit({ t: c[0] }).dice];
+      })
+    ],
+    [TWO, TWO_MON]
+  );
+  TWO.forEach((c, i) => {
+    if (two[0][i] !== c[2]) bad.push({ 글: c[0], 기대: c[2], 나옴: two[0][i] });
+  });
+  TWO_MON.forEach((c, i) => {
+    const g = two[1][i];
+    if (!/^2d/.test(g[0]) || !/^2d/.test(g[2]) || g[1] !== c[1]) bad.push({ 글: c[0], 기대: c[1], 나옴: g });
+  });
   const out = await p.evaluate(() => ({
     /* 한글로 적은 홈브류 공격 파워: 칸마다 때가 붙는다 */
     power: D4EFxKo.power({ Hit: '2d6 피해를 주고 대상을 2칸 밀어냅니다.', Miss: '절반의 피해.', Effect: '자신은 2칸 순보합니다.' }, true),
@@ -49,7 +86,7 @@ const CASES = [
     tpl: D4EFxKo.templates.reduce((n, g) => n + g[1].length, 0),
     tplBad: [].concat(...D4EFxKo.templates.map((g) => g[1])).filter((x) => !/상태이름|ID_/.test(x[1]) && D4EFx.parse(x[1], false).errs.length).map((x) => x[1])
   }));
-  console.log(JSON.stringify({ cases: CASES.length, bad, ...out }, null, 1));
+  console.log(JSON.stringify({ cases: CASES.length + TWO.length + TWO_MON.length, bad, ...out }, null, 1));
   console.log('errors', t.errors.concat(bad.length ? ['기대와 다른 추천 ' + bad.length + '개'] : []));
   await t.close();
 })().catch((e) => {

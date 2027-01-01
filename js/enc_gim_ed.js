@@ -65,13 +65,10 @@
   /* 메모 글에 적힌 「+12 vs 반사 … 2d10+5 화염 피해」 → 공격 자료. 못 읽으면 null */
   function atkFromText(text) {
     var hit = /([+-]\s*\d+)\s*vs\.?\s*(AC|체질|인내|반사|의지)/i.exec(text),
-      dmg = /(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s*(?:점의?\s*)?([가-힣]{2,3})?\s*피해/.exec(text),
-      types = Object.keys(D4EFx.types).map(function (k) {
-        return D4EFx.types[k];
-      });
+      dmg = /(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s*(?:점의?\s*)?([가-힣,]+)?\s*피해/.exec(D4EFx.joinTypes(text));
     var sure = !hit && /(?:확정|자동)(?:으로)?\s*명중/.test(text);
     if (!hit && !sure) return null;
-    var ty = dmg && types.indexOf(dmg[2]) >= 0 ? ' ' + dmg[2] : '';
+    var ty = dmg && dmg[2] && D4EFx.typesKo(dmg[2]) ? ' ' + dmg[2] : '';
     return D4EArmaAtk.split(
       '공격: 고정 ' +
         (sure ? '확정 명중' : hit[1].replace(/\s/g, '') + ' vs ' + hit[2]) +

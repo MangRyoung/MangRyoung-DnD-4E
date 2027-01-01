@@ -42,15 +42,17 @@
     [/의지|Will/i, '의지'],
     [/모든\s*방어/, '모든방어']
   ];
-  var TYPES = '화염|냉기|산성|번개|천둥|독|사령|광휘|정신|역장';
+  var TYPES = '화염|냉기|산성|번개|천둥|독|사령|광휘|정신|역장',
+    /* 01-01: 「화염, 광휘」 · 「화염과 광휘」 처럼 여럿 적은 속성 */
+    TYPE_LIST = '(?:' + TYPES + ')(?:\\s*(?:[,·/]|와|과|및)\\s*(?:' + TYPES + '))*';
   /* 12-29 망령 「험지 무시, 밀림 줄임, 지속 피해 내성 +5, 이동력 두 배는 글로만 있고 … 이런 패시브도 적용 있어야지 · 기존 파워의 강화나 변형도」
    * 늘 켜진 능력과 강화를 읽는 표. 표 한 줄 = [무리, 정규식, 줄 만들기(m, 문장)] — 패시브 칸 추천에만 쓴다(passive) */
   var ACT_KO = { '간략': '간략', '이동': '이동', '자유': '자유', '표준': '일반', '일반': '일반' };
   function resistLine(m, s, text) {
-    var ty = new RegExp('(' + TYPES + ')').exec(m[0]);
+    var ty = new RegExp(TYPE_LIST).exec(m[0]);
     return [
       '저항 ' + m[1],
-      ty && ty[1],
+      ty && root.D4EFx.joinTypes(ty[0]),
       /무기\s*공격/.test(s) && '무기공격',
       /저항(?:과|에|은|이)[^.]*(?:중첩|겹(?:침|쳐|칩)|더해집)/.test(text) && !/중첩(?:되지|하지|\s*안)/.test(text) && '중첩'
     ]
@@ -87,7 +89,7 @@
         return /굴립|굴린|굴려/.test(s) ? '' : '내성보너스 +' + m[1];
       }
     ],
-    ['res', new RegExp('(?:(?:' + TYPES + ')(?:\\s*피해)?(?:에)?\\s*)?저항\\s*(\\d+)(?:\\s*\\([^)]*\\))?'), resistLine],
+    ['res', new RegExp('(?:' + TYPE_LIST + '(?:\\s*피해)?(?:에)?\\s*)?저항\\s*(\\d+)(?:\\s*\\([^)]*\\))?'), resistLine],
     [
       'regen',
       /재생\s*(\d+)/,
@@ -309,9 +311,11 @@
     /* 대상에게: 취약 · 표식 */
     [
       'vuln',
-      new RegExp('(모든 피해|' + TYPES + ')(?:\\s*피해)?에\\s*(?:대한\\s*|대해\\s*)?취약\\s*(\\d+)|취약\\s*(\\d+)\\s*\\(?(모든 피해|' + TYPES + ')?'),
+      new RegExp(
+        '(모든 피해|' + TYPE_LIST + ')(?:\\s*피해)?에\\s*(?:대한\\s*|대해\\s*)?취약\\s*(\\d+)|취약\\s*(\\d+)\\s*\\(?(모든 피해|' + TYPE_LIST + ')?'
+      ),
       function (m, s) {
-        var ty = m[1] || m[4] || '';
+        var ty = root.D4EFx.joinTypes(m[1] || m[4] || '');
         return '기타 취약 ' + (m[2] || m[3]) + (ty && ty !== '모든 피해' ? ' ' + ty : '') + ' 대상' + tail(s);
       }
     ],
@@ -529,8 +533,8 @@
     [
       /지속\s*피해\s*(\d+)/,
       function (m, s) {
-        var ty = new RegExp(TYPES).exec(s);
-        return '명중: 지속피해 ' + m[1] + (ty ? ' ' + ty[0] : '');
+        var ty = new RegExp(TYPE_LIST).exec(s);
+        return '명중: 지속피해 ' + m[1] + (ty ? ' ' + root.D4EFx.joinTypes(ty[0]) : '');
       }
     ]
   ];

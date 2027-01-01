@@ -889,6 +889,11 @@
     if (vs === SURE) return '확정 명중';
     return b === '' ? '' : (/^[+\-]/.test(b) ? b : '+' + b) + ' vs. ' + (vs || 'AC');
   }
+  /* 01-01 망령 「피해 유형을 두 가지를 넣으면(화염, 광휘 피해 등) 피해 자동화가 안되는 오류」: 쉼표로 여럿 적은 속성은 아래 두 곳의 정규식이
+   * 못 읽어 피해 주사위까지 사라졌다. 그 꼴만 따로 읽는다. m[1] 주사위 · m[2] 종류와 「피해」 */
+  function manyTypes(text) {
+    return /^(\d+d\d+(?:\s*[+\-]\s*\d+)?|\d+)\s+((?:[^\s\d,.;(]+\s*,\s*)+(?:[^\s\d,.;(]+\s*){0,3}?(?:damage|피해))/i.exec(text);
+  }
   function pwSplit(p) {
     var x = { trigger: '', range: '', target: '', bonus: '', vs: 'AC', dice: '', dtype: '', hit: '', miss: '', effect: '' },
       main = [];
@@ -931,10 +936,10 @@
         else x.range = y;
       });
     var rest = t.slice(am.end).replace(/^\s*[;,.]\s*/, ''),
-      dm = /^(\d+d\d+(?:\s*[+\-]\s*\d+)?|\d+)\s+((?:[^,.;(]*?\s)?)(?:damage|피해)/i.exec(rest);
+      dm = /^(\d+d\d+(?:\s*[+\-]\s*\d+)?|\d+)\s+((?:[^,.;(]*?\s)?)(?:damage|피해)/i.exec(rest) || manyTypes(rest);
     if (dm) {
       x.dice = dm[1];
-      x.dtype = dm[2].trim();
+      x.dtype = dm[2].replace(/(?:damage|피해)$/i, '').trim();
       x.hit = rest
         .slice(dm[0].length)
         .replace(/^\s*[,;]\s*/, '')
@@ -2253,7 +2258,7 @@
     if (!o.range) o.range = p.k === 'm' || p.k === 'M' ? '근접 1' : p.k === 'r' || p.k === 'R' ? '원거리 10' : '';
     if (!o.target && /^[CcAa]$/.test(p.k || '')) o.target = '범위 내 모든 크리처';
     var rest = t.slice(am.end).replace(/^\s*[;,.]\s*/, ''),
-      dm = /^(\d+d\d+(?:\s*[+\-]\s*\d+)?|\d+)\s+([^,.;(]*?(?:damage|피해))/i.exec(rest);
+      dm = /^(\d+d\d+(?:\s*[+\-]\s*\d+)?|\d+)\s+([^,.;(]*?(?:damage|피해))/i.exec(rest) || manyTypes(rest);
     if (dm) {
       o.dice = dm[1].replace(/\s+/g, '');
       o.dtype = dm[2].replace(/damage/i, '피해').trim() + '.';

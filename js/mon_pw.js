@@ -480,7 +480,7 @@
       var v = +bonus + delta;
       return (v >= 0 ? '+' : '') + v + rest;
     });
-    return out.replace(/(\d+d\d+(?:\s*[+\-]\s*\d+)?)(\s+(?:[^\s,.;(]+\s)?피해)/, function (all, expr, rest) {
+    return out.replace(/(\d+d\d+(?:\s*[+\-]\s*\d+)?)(\s+(?:[^\s,.;(]+\s*,\s*)*(?:[^\s,.;(]+\s)?피해)/, function (all, expr, rest) {
       var avg = avgOf(expr);
       return (avg == null ? expr : dice(Math.max(1, avg + delta), false)) + rest;
     });

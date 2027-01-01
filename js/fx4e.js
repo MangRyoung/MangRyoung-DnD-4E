@@ -308,9 +308,19 @@
     return isExpr(t) && !/d/i.test(t) ? t : '';
   }
   function typeKo(t) {
-    return Object.keys(EN_TY).some(function (k) {
-      return EN_TY[k] === t;
+    return TYPE_NAMES.indexOf(t) >= 0;
+  }
+  /* 01-01 망령 「공격시 피해 유형을 두 가지를 넣으면(화염, 광휘 피해 등) 피해 자동화가 안되는 오류」:
+   * 속성을 여럿 적은 꼴(화염, 광휘 · 화염·광휘 · 화염/광휘 · 화염과 광휘 · 화염 및 광휘 · 화염 광휘)을 「화염,광휘」 하나로 모은다 */
+  function joinTypes(t) {
+    var one = '(?:' + TYPE_NAMES.join('|') + ')',
+      gap = '(?:\\s*[,，·/]\\s*|\\s*(?:와|과|및)\\s*|\\s+)';
+    return String(t).replace(new RegExp(one + '(?:' + gap + one + ')+(?![가-힣])', 'g'), function (list) {
+      return list.match(new RegExp(one, 'g')).join(',');
     });
+  }
+  function typesKo(t) {
+    return String(t).split(/[,，]/).every(typeKo);
   }
   function stateNames(t) {
     return String(t)
@@ -327,7 +337,7 @@
         if (x === '무기공격') return (out.wp = 1);
         if (x === '중첩') return (out.stk = 1);
         out.ty = x;
-        return x.split(/[,，]/).every(typeKo);
+        return typesKo(x);
       });
     return out.v && ok ? out : null;
   }
@@ -491,10 +501,11 @@
       }
     ],
     [
-      /^속성\s+(\S+)$/,
+      /^속성\s+(.+)$/,
       'ty',
       function (m) {
-        return typeKo(m[1]) ? m[1] : null;
+        var ty = joinTypes(m[1].trim());
+        return typesKo(ty) ? ty : null;
       }
     ]
   ];
@@ -738,7 +749,7 @@
     var a = { n: m[1] || '공격', b: m[2], vs: m[3], v: '', ty: '', rng: '근접 1', fx: [] },
       bits = (m[4] || '').split(/\s*→\s*/),
       rng = /\(([^()]+)\)\s*$/.exec(bits[0]),
-      dmg = /^피해\s+(\S+)(?:\s+(\S+))?$/.exec(bits[0].replace(/\([^()]+\)\s*$/, '').trim());
+      dmg = /^피해\s+(\S+)(?:\s+(\S+))?$/.exec(joinTypes(bits[0].replace(/\([^()]+\)\s*$/, '')).trim());
     if (rng) a.rng = rng[1].trim();
     if (dmg) {
       a.v = dmg[1];
@@ -746,7 +757,7 @@
     } else if (bits[0].replace(/\([^()]+\)\s*$/, '').trim())
       return '공격을 못 읽었어요: ' + bits[0] + ' (공격 물기 +12 vs AC 피해 1d8+4 화염 (근접 1))';
     if (a.v && !isExpr(a.v)) return '공격의 피해를 못 읽었어요: ' + a.v;
-    if (a.ty && !a.ty.split(/[,，]/).every(typeKo)) return '모르는 속성: ' + a.ty;
+    if (a.ty && !typesKo(a.ty)) return '모르는 속성: ' + a.ty;
     for (var i = 1; i < bits.length; i++) {
       var line = parseLine(bits[i], true);
       if (line.err) return line.err;
@@ -1075,6 +1086,7 @@
       hasC = 'has:' + ht.join(' ');
       line = line.slice(0, hm.index) + (back.length ? ' ' + back.join(' ') : '');
     }
+    if (/^(피해|지속피해|저항|취약)\s/.test(line)) line = joinTypes(line);
     var tk = line.split(/\s+/),
       head = tk.shift(),
       op = { w: w, k: '', to: 't' },
@@ -1483,6 +1495,9 @@
     psychic: '정신',
     force: '역장'
   };
+  var TYPE_NAMES = Object.keys(EN_TY).map(function (k) {
+    return EN_TY[k];
+  });
   function enDur(s) {
     if (/save ends/.test(s)) return '내성';
     if (/until the end of your next turn/.test(s)) return '내다음턴끝';
@@ -1827,6 +1842,8 @@
     calc: calc,
     enExpr: enExpr,
     types: EN_TY,
+    typesKo: typesKo,
+    joinTypes: joinTypes,
     states: ST.map(function (x) {
       return x[0];
     }),
