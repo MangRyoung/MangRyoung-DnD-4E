@@ -162,7 +162,8 @@
     ['기습당함', 'Surprised'],
     ['무의식', 'Unconscious'],
     ['약화', 'Weakened'],
-    ['전투불리', 'Disadvantage']
+    ['전투불리', 'Disadvantage'],
+    ['투명', 'Invisible']
   ];
   var ST_ALIAS = {
     '멍해짐': '멍함',
@@ -178,7 +179,8 @@
     '놀람': '기습당함',
     '기습': '기습당함',
     '전투 불리': '전투불리',
-    '전투우위허용': '전투불리'
+    '전투우위허용': '전투불리',
+    '투명화': '투명'
   };
   var ST_KEY = {};
   ST.forEach(function (x) {
@@ -1614,8 +1616,7 @@
       /\byou (?:become|are|gain|have) (insubstantial|invisible|concealment|total concealment)\b(?! to)/,
       function (m, d) {
         return (
-          '기타 ' +
-          { insubstantial: '비실체', invisible: '투명화', concealment: '엄폐', 'total concealment': '완전 엄폐' }[m[1]] +
+          { insubstantial: '기타 비실체', invisible: '상태 투명', concealment: '기타 엄폐', 'total concealment': '기타 완전 엄폐' }[m[1]] +
           ' 자신' +
           (d || ' 내다음턴끝')
         );
