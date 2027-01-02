@@ -81,6 +81,19 @@
     });
     return out;
   }
+  /* 클래스 · 종족의 수치 칸: [{k, label, html}]. 고르기 창의 비교표도 이것을 읽는다 */
+  function mechCells(e) {
+    var sp = e.sp || {};
+    return (MECH[e.t] || [])
+      .filter(function (k) {
+        return sp[k];
+      })
+      .map(function (k) {
+        var v = (tview(e) && TR(e) && (TR(e).f || {})[k]) || sp[k];
+        if (k === 'Role' || k === 'Power Source') v = v.split('.')[0];
+        return { k: k, label: MECH_KO[k], html: esc(v) };
+      });
+  }
   function richDetail(e) {
     var sp = e.sp || {},
       used = {},
@@ -98,21 +111,17 @@
     var trfl = tview(e) && TR(e) && TR(e).fl;
     if (trfl) h += '<p class="fl"><span class="mine">' + esc(trfl) + '</span></p>';
     if (e.pre || e.pp) h += '<p><b>선행 조건</b> ' + esc(e.pp || e.pre) + '</p>';
-    var mech = (MECH[e.t] || []).filter(function (k) {
-      return sp[k];
-    });
-    if (mech.length) {
-      h += '<div class="mech">';
-      mech.forEach(function (k) {
-        used[k] = 1;
-        var v = sp[k],
-          tk = tview(e) && TR(e) && (TR(e).f || {})[k];
-        if (tk) v = tk;
-        if (k === 'Role' || k === 'Power Source') v = v.split('.')[0];
-        h += '<div><small>' + MECH_KO[k] + '</small><span>' + esc(v) + '</span></div>';
-      });
-      h += '</div>';
-    }
+    var mech = mechCells(e);
+    if (mech.length)
+      h +=
+        '<div class="mech">' +
+        mech
+          .map(function (c) {
+            used[c.k] = 1;
+            return '<div><small>' + c.label + '</small><span>' + c.html + '</span></div>';
+          })
+          .join('') +
+        '</div>';
     var g = gives(e),
       feats = g.filter(function (x) {
         return x.el.t !== 'Power';
@@ -277,9 +286,42 @@
       return db.byId[id] ? db.byId[id].n : id;
     });
   };
+  var ITEM_TYPES = /^(Armor|Weapon|Gear|Magic Item|Superior Implement|Item Set|Ritual|Ritual Scroll)$/;
+  /* 재주 · 물품 카드의 칸: chip = 짧은 값(위의 네모 칸), 아니면 글 줄. 고르기 창의 비교표도 이것을 읽는다 */
+  function cardCells(e) {
+    var sp = e.sp || {},
+      own = (tview(e) && TR(e) && TR(e).f) || {},
+      out = [],
+      skip = {
+        'Tier': 1,
+        'Rarity': 1,
+        'Short Description': 1,
+        'Level': ITEM_TYPES.test(e.t),
+        'Magic Item Type': 1,
+        'type': 1,
+        'Type': 1,
+        'Full Text': 1,
+        'Associated Power Info': 1,
+        'Associated Powers': 1,
+        'Container': 1
+      };
+    Object.keys(sp).forEach(function (k) {
+      var v = String(sp[k]).trim();
+      if (!v || v === '-' || skip[k] || k.charAt(0) === '_') return;
+      v = idNames(v);
+      if (k === 'Gold') v = Number(v).toLocaleString() + ' gp';
+      if (k === 'Weight') v = v + ' lb';
+      if (k === 'Proficiency Bonus' || k === 'Armor Bonus') v = '+' + v.replace(/^\+/, '');
+      var tk = /^(Gold|Weight|Proficiency Bonus|Armor Bonus)$/.test(k) ? '' : own[k];
+      if (v.length <= 30 && v.indexOf('\n') < 0)
+        out.push({ k: k, chip: true, label: rowLabel(k), html: tk ? '<span class="mine">' + esc(tk) + '</span>' : esc(v) });
+      else out.push({ k: k, label: F_KO[k] || gloss(k) || k, html: k === '하우스룰' ? rich(v) : tx(e, k, v) });
+    });
+    return out;
+  }
   function cardHtml(e, preState) {
     var sp = e.sp || {},
-      isItem = /^(Armor|Weapon|Gear|Magic Item|Superior Implement|Item Set|Ritual|Ritual Scroll)$/.test(e.t),
+      isItem = ITEM_TYPES.test(e.t),
       isFeat = e.t === 'Feat';
     var tier = lc(sp['Tier']),
       rar = lc(sp['Rarity']) || (isItem && e.t !== 'Magic Item' ? 'mundane' : '');
@@ -296,40 +338,10 @@
       '<div class="gc ' + cls + '"><div class="gh"><span class="pn">' + tname(e, nm(e)) + '</span><span class="pd">' + esc(right) + '</span></div>';
     if (sp['Short Description']) h += '<div class="gm">' + tx(e, 'Short Description', sp['Short Description']) + '</div>';
     var chips = '',
-      rows = '',
-      skip = {
-        'Tier': 1,
-        'Rarity': 1,
-        'Short Description': 1,
-        'Level': isItem,
-        'Magic Item Type': 1,
-        'type': 1,
-        'Type': 1,
-        'Full Text': 1,
-        'Associated Power Info': 1,
-        'Associated Powers': 1,
-        'Container': 1
-      };
-    Object.keys(sp).forEach(function (k) {
-      var v = String(sp[k]).trim();
-      if (!v || v === '-' || skip[k] || k.charAt(0) === '_') return;
-      v = idNames(v);
-      if (k === 'Gold') v = Number(v).toLocaleString() + ' gp';
-      if (k === 'Weight') v = v + ' lb';
-      if (k === 'Proficiency Bonus' || k === 'Armor Bonus') v = '+' + v.replace(/^\+/, '');
-      var tk = tv && TR(e) && (TR(e).f || {})[k];
-      if (tk && (k === 'Gold' || k === 'Weight' || k === 'Proficiency Bonus' || k === 'Armor Bonus')) tk = '';
-      if (v.length <= 30 && v.indexOf('\n') < 0)
-        chips += '<div><small>' + esc(rowLabel(k)) + '</small><span>' + (tk ? '<span class="mine">' + esc(tk) + '</span>' : esc(v)) + '</span></div>';
-      else
-        rows +=
-          '<div class="pr' +
-          (k === '하우스룰' ? ' hr' : '') +
-          '"><b>' +
-          esc(F_KO[k] || gloss(k) || k) +
-          '</b><span>' +
-          (k === '하우스룰' ? rich(v) : tx(e, k, v)) +
-          '</span></div>';
+      rows = '';
+    cardCells(e).forEach(function (c) {
+      if (c.chip) chips += '<div><small>' + esc(c.label) + '</small><span>' + c.html + '</span></div>';
+      else rows += '<div class="pr' + (c.k === '하우스룰' ? ' hr' : '') + '"><b>' + esc(c.label) + '</b><span>' + c.html + '</span></div>';
     });
     var pre = readablePre(e);
     if (pre)

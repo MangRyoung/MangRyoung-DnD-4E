@@ -6000,21 +6000,11 @@
           chips.appendChild(c);
         });
         if (s.swap && s.picked.length) {
-          var use = /encounter|daily|utility/i.exec(s.category || ''),
-            uw = use ? lc(use[0]) : '',
-            cand = [];
-          res.selects.forEach(function (o) {
-            if (o.type !== 'Power' || o.key === s.key || !new RegExp(uw, 'i').test((o.category || '') + ' ' + (o.name || ''))) return;
-            o.picked.forEach(function (id) {
-              var e = db.get(id, 'Power');
-              if (e && cand.indexOf(e) < 0) cand.push(e);
-            });
-          });
           var os = document.createElement('select');
           os.className = 'mini swp';
           os.innerHTML =
             '<option value="">대신 뺄 파워를 고르세요</option>' +
-            cand
+            swapCands(s)
               .map(function (e) {
                 return '<option value="' + esc(e.id) + '"' + (s.out[0] === e.id ? ' selected' : '') + '>' + esc(e.n) + ' 빼기</option>';
               })
@@ -7647,28 +7637,9 @@
       );
       return;
     }
-    var ks = keys.split(','),
-      one = function (k) {
-        var sl = byKey[k];
-        openSearch(
-          slotTitle(k, sl),
-          function (x) {
-            return [
-              {
-                label: '이걸로 차기',
-                fn: function () {
-                  q[k] = x.id;
-                  syncEquip();
-                  rebuild();
-                }
-              }
-            ];
-          },
-          eqList(slotTest(k, sl))
-        );
-      };
+    var ks = keys.split(',');
     if (ks.length === 1 && !q[ks[0]]) {
-      one(ks[0]);
+      openSlot(ks[0]);
       return;
     }
     /* 자리가 여럿이거나 이미 찬 자리: 무엇을 할지 먼저 묻는다 */
@@ -7709,7 +7680,7 @@
       }
       if (!g) return;
       box.style.display = 'none';
-      if (g.charAt(0) === 'p') one(g.slice(2));
+      if (g.charAt(0) === 'p') openSlot(g.slice(2));
       else {
         delete q[g.slice(2)];
         syncEquip();
@@ -7803,22 +7774,7 @@
           rebuild();
           return;
         }
-        openSearch(
-          slotTitle(key, sl),
-          function (x) {
-            return [
-              {
-                label: '이걸로 차기',
-                fn: function () {
-                  q[key] = x.id;
-                  syncEquip();
-                  rebuild();
-                }
-              }
-            ];
-          },
-          eqList(slotTest(key, sl))
-        );
+        openSlot(key);
       };
       return d;
     }
@@ -7978,6 +7934,19 @@
     });
     return out;
   }
+  /* 클래스 · 종족의 수치 칸: [{k, label, html}]. 고르기 창의 비교표도 이것을 읽는다 */
+  function mechCells(e) {
+    var sp = e.sp || {};
+    return (MECH[e.t] || [])
+      .filter(function (k) {
+        return sp[k];
+      })
+      .map(function (k) {
+        var v = (tview(e) && TR(e) && (TR(e).f || {})[k]) || sp[k];
+        if (k === 'Role' || k === 'Power Source') v = v.split('.')[0];
+        return { k: k, label: MECH_KO[k], html: esc(v) };
+      });
+  }
   function richDetail(e) {
     var sp = e.sp || {},
       used = {},
@@ -7995,21 +7964,17 @@
     var trfl = tview(e) && TR(e) && TR(e).fl;
     if (trfl) h += '<p class="fl"><span class="mine">' + esc(trfl) + '</span></p>';
     if (e.pre || e.pp) h += '<p><b>선행 조건</b> ' + esc(e.pp || e.pre) + '</p>';
-    var mech = (MECH[e.t] || []).filter(function (k) {
-      return sp[k];
-    });
-    if (mech.length) {
-      h += '<div class="mech">';
-      mech.forEach(function (k) {
-        used[k] = 1;
-        var v = sp[k],
-          tk = tview(e) && TR(e) && (TR(e).f || {})[k];
-        if (tk) v = tk;
-        if (k === 'Role' || k === 'Power Source') v = v.split('.')[0];
-        h += '<div><small>' + MECH_KO[k] + '</small><span>' + esc(v) + '</span></div>';
-      });
-      h += '</div>';
-    }
+    var mech = mechCells(e);
+    if (mech.length)
+      h +=
+        '<div class="mech">' +
+        mech
+          .map(function (c) {
+            used[c.k] = 1;
+            return '<div><small>' + c.label + '</small><span>' + c.html + '</span></div>';
+          })
+          .join('') +
+        '</div>';
     var g = gives(e),
       feats = g.filter(function (x) {
         return x.el.t !== 'Power';
@@ -8174,9 +8139,42 @@
       return db.byId[id] ? db.byId[id].n : id;
     });
   };
+  var ITEM_TYPES = /^(Armor|Weapon|Gear|Magic Item|Superior Implement|Item Set|Ritual|Ritual Scroll)$/;
+  /* 재주 · 물품 카드의 칸: chip = 짧은 값(위의 네모 칸), 아니면 글 줄. 고르기 창의 비교표도 이것을 읽는다 */
+  function cardCells(e) {
+    var sp = e.sp || {},
+      own = (tview(e) && TR(e) && TR(e).f) || {},
+      out = [],
+      skip = {
+        'Tier': 1,
+        'Rarity': 1,
+        'Short Description': 1,
+        'Level': ITEM_TYPES.test(e.t),
+        'Magic Item Type': 1,
+        'type': 1,
+        'Type': 1,
+        'Full Text': 1,
+        'Associated Power Info': 1,
+        'Associated Powers': 1,
+        'Container': 1
+      };
+    Object.keys(sp).forEach(function (k) {
+      var v = String(sp[k]).trim();
+      if (!v || v === '-' || skip[k] || k.charAt(0) === '_') return;
+      v = idNames(v);
+      if (k === 'Gold') v = Number(v).toLocaleString() + ' gp';
+      if (k === 'Weight') v = v + ' lb';
+      if (k === 'Proficiency Bonus' || k === 'Armor Bonus') v = '+' + v.replace(/^\+/, '');
+      var tk = /^(Gold|Weight|Proficiency Bonus|Armor Bonus)$/.test(k) ? '' : own[k];
+      if (v.length <= 30 && v.indexOf('\n') < 0)
+        out.push({ k: k, chip: true, label: rowLabel(k), html: tk ? '<span class="mine">' + esc(tk) + '</span>' : esc(v) });
+      else out.push({ k: k, label: F_KO[k] || gloss(k) || k, html: k === '하우스룰' ? rich(v) : tx(e, k, v) });
+    });
+    return out;
+  }
   function cardHtml(e, preState) {
     var sp = e.sp || {},
-      isItem = /^(Armor|Weapon|Gear|Magic Item|Superior Implement|Item Set|Ritual|Ritual Scroll)$/.test(e.t),
+      isItem = ITEM_TYPES.test(e.t),
       isFeat = e.t === 'Feat';
     var tier = lc(sp['Tier']),
       rar = lc(sp['Rarity']) || (isItem && e.t !== 'Magic Item' ? 'mundane' : '');
@@ -8193,40 +8191,10 @@
       '<div class="gc ' + cls + '"><div class="gh"><span class="pn">' + tname(e, nm(e)) + '</span><span class="pd">' + esc(right) + '</span></div>';
     if (sp['Short Description']) h += '<div class="gm">' + tx(e, 'Short Description', sp['Short Description']) + '</div>';
     var chips = '',
-      rows = '',
-      skip = {
-        'Tier': 1,
-        'Rarity': 1,
-        'Short Description': 1,
-        'Level': isItem,
-        'Magic Item Type': 1,
-        'type': 1,
-        'Type': 1,
-        'Full Text': 1,
-        'Associated Power Info': 1,
-        'Associated Powers': 1,
-        'Container': 1
-      };
-    Object.keys(sp).forEach(function (k) {
-      var v = String(sp[k]).trim();
-      if (!v || v === '-' || skip[k] || k.charAt(0) === '_') return;
-      v = idNames(v);
-      if (k === 'Gold') v = Number(v).toLocaleString() + ' gp';
-      if (k === 'Weight') v = v + ' lb';
-      if (k === 'Proficiency Bonus' || k === 'Armor Bonus') v = '+' + v.replace(/^\+/, '');
-      var tk = tv && TR(e) && (TR(e).f || {})[k];
-      if (tk && (k === 'Gold' || k === 'Weight' || k === 'Proficiency Bonus' || k === 'Armor Bonus')) tk = '';
-      if (v.length <= 30 && v.indexOf('\n') < 0)
-        chips += '<div><small>' + esc(rowLabel(k)) + '</small><span>' + (tk ? '<span class="mine">' + esc(tk) + '</span>' : esc(v)) + '</span></div>';
-      else
-        rows +=
-          '<div class="pr' +
-          (k === '하우스룰' ? ' hr' : '') +
-          '"><b>' +
-          esc(F_KO[k] || gloss(k) || k) +
-          '</b><span>' +
-          (k === '하우스룰' ? rich(v) : tx(e, k, v)) +
-          '</span></div>';
+      rows = '';
+    cardCells(e).forEach(function (c) {
+      if (c.chip) chips += '<div><small>' + esc(c.label) + '</small><span>' + c.html + '</span></div>';
+      else rows += '<div class="pr' + (c.k === '하우스룰' ? ' hr' : '') + '"><b>' + esc(c.label) + '</b><span>' + c.html + '</span></div>';
     });
     var pre = readablePre(e);
     if (pre)
@@ -8278,6 +8246,370 @@
   function short(e) {
     var sp = e.sp || {};
     return sp['Display'] || sp['Short Description'] || (sp['Tier'] ? sp['Tier'] : '') || (e.src ? e.src[0] : '');
+  }
+  /* ── 조각 13_picker_compare.js — 고르기 창의 「지금 고른 것」 · 바꿀 것과 나란히 보기 ── */
+  /* 01-02 망령 「고르기 할 때 이미 골라져있는게 있으면 현재 골라진거 표시해주고 교체 예정인거랑 비교하기 쉽게 해줘」:
+   * 지금 것은 목록 맨 위에 붙박이로 두고, 다른 것을 누르면 ① 바꾼 셈으로 다시 낸 내 수치 ② 두 것의 칸 ③ 카드 두 장을 나란히 보인다.
+   * 선택 칸(openPicker)과 장비 칸(openSearch)이 같이 쓴다. */
+  var CMP_STATS = [
+    ['HP', 'hit points'],
+    ['원기 횟수', 'healing surges'],
+    ['AC', 'ac'],
+    ['Fort', 'fortitude defense'],
+    ['Ref', 'reflex defense'],
+    ['Will', 'will defense'],
+    ['이동 속도', 'speed'],
+    ['우선권', 'initiative']
+  ];
+  var CMP_MAX = { atk: 5, names: 8, text: 400 };
+  function signed(n) {
+    return (n >= 0 ? '+' : '') + n;
+  }
+  /* 비교표 한 줄: diff = 좋아졌는지(1) · 나빠졌는지(-1) · 숫자가 아님(0) */
+  function cmpRow(label, now, next, dir) {
+    return { label: label, now: now, next: next, dir: dir || 0, same: now === next };
+  }
+  /* 수치(HP · 방어 · 능력치 · 기술)에서 달라지는 줄만 */
+  function cmpStatRows(a, b) {
+    var list = CMP_STATS.concat(
+      E.ABILITIES.map(function (x) {
+        return [AB_KO[x], lc(x)];
+      }),
+      (db.byType['Skill'] || []).map(function (sk) {
+        return [koName('Skill', sk.n) || sk.n, lc(sk.n)];
+      })
+    );
+    return list
+      .map(function (x) {
+        var v = a.r.stats[x[1]] || 0,
+          w = b.r.stats[x[1]] || 0;
+        return cmpRow(x[0], String(v), w + ' <i>' + signed(w - v) + '</i>', w - v);
+      })
+      .filter(function (x) {
+        return x.dir;
+      });
+  }
+  function cmpPowers(c) {
+    return ownedOf(c.r, 'Power').filter(function (p) {
+      return p.sp && p.sp['Power Usage'] && !/^ID_INTERNAL/.test(p.id) && !isChildOwned(c.r, p) && (c.ch.hidePw || []).indexOf(p.id) < 0;
+    });
+  }
+  function atkText(p, ctx) {
+    var i = attackInfo(p, ctx),
+      m = i && i.main;
+    return m ? atkWords(m) + (m.dmg ? ' · ' + m.dmg : '') : '';
+  }
+  /* 둘 다 가지고 있는 파워 가운데 명중 · 피해가 달라지는 것 */
+  function cmpAttackRows(a, b, skip) {
+    var rows = cmpPowers(a)
+      .filter(function (p) {
+        return b.r.owned[p.id] && skip.indexOf(p.id) < 0;
+      })
+      .map(function (p) {
+        return cmpRow(nm(p), esc(atkText(p, a)), esc(atkText(p, b)));
+      })
+      .filter(function (x) {
+        return !x.same;
+      });
+    var more = rows.length - CMP_MAX.atk;
+    if (more > 0) rows = rows.slice(0, CMP_MAX.atk).concat(cmpRow('그 밖의 파워', '', more + '개도 달라져요'));
+    return rows;
+  }
+  /* 딸려 오고 가는 것: 한쪽에만 있는 재주 · 파워 · 특성의 이름 */
+  function cmpOnlyIn(x, y, skip) {
+    var names = Object.keys(x.r.owned)
+      .map(function (id) {
+        return x.r.owned[id];
+      })
+      .filter(function (e) {
+        return (
+          /^(Power|Class Feature|Racial Trait|Feat)$/.test(e.t) &&
+          !y.r.owned[e.id] &&
+          skip.indexOf(e.id) < 0 &&
+          !/^ID_INTERNAL/.test(e.id) &&
+          !(e.t === 'Power' && !(e.sp || {})['Power Usage'])
+        );
+      })
+      .map(nm)
+      .filter(function (n, i, all) {
+        return all.indexOf(n) === i;
+      });
+    var more = names.length - CMP_MAX.names;
+    return names.slice(0, CMP_MAX.names).join(', ') + (more > 0 ? ' 외 ' + more + '개' : '');
+  }
+  function cmpMeRows(a, b, skip) {
+    var lost = cmpOnlyIn(a, b, skip),
+      got = cmpOnlyIn(b, a, skip),
+      rows = cmpStatRows(a, b).concat(cmpAttackRows(a, b, skip));
+    if (lost || got) rows.push(cmpRow('딸린 것', lost ? '사라져요: ' + esc(lost) : '—', got ? '생겨요: ' + esc(got) : '—'));
+    return rows;
+  }
+  /* 한 요소의 짧은 칸들: [[이름, 글 HTML], …]. 긴 글은 아래 카드에서 본다 */
+  function cmpFacts(e, ctx) {
+    if (!e) return [];
+    var sp = e.sp || {},
+      out = [],
+      add = function (label, html) {
+        if (html) out.push([label, String(html)]);
+      },
+      cell = function (c) {
+        if (c.html.length <= CMP_MAX.text) add(c.label, c.html);
+      };
+    if (e.t === 'Power' && sp['Power Usage']) {
+      var info = attackInfo(e, ctx),
+        m = info && info.main,
+        act = sp['Action Type'] || '';
+      add('레벨', esc(sp['Level'] || ''));
+      add('사용', esc(usageKo(e)));
+      add('행동', esc(gloss(act) || ACT_KO[lc(act)] || act));
+      add('거리', sp['Attack Type'] && tx(e, 'Attack Type', sp['Attack Type']));
+      add('대상', sp['Target'] && tx(e, 'Target', sp['Target']));
+      add('공격', m && esc(atkWords(m)));
+      add('피해', m && esc(m.dmg));
+      add('키워드', sp['Keywords'] && tx(e, 'Keywords', sp['Keywords']));
+      ['Trigger', 'Requirement', 'Hit', 'Miss', 'Effect'].forEach(function (k) {
+        add(ROW_KO[k], sp[k] && tx(e, k, sp[k]));
+      });
+      return out;
+    }
+    if (sp['Short Description']) add('요약', tx(e, 'Short Description', sp['Short Description']));
+    add('선행 조건', esc(readablePre(e)));
+    if (RICH_TYPES.test(e.t)) mechCells(e).forEach(cell);
+    else {
+      add('레벨', esc(sp['Level'] || ''));
+      add('티어', esc(TIER_KO[lc(sp['Tier'])] || ''));
+      add('희귀도', esc(RAR_KO[lc(sp['Rarity'])] || ''));
+      cardCells(e).forEach(cell);
+    }
+    return out;
+  }
+  function cmpFactRows(now, next, a, b) {
+    var x = cmpFacts(now, a),
+      y = cmpFacts(next, b),
+      val = function (list, label) {
+        var hit = list.filter(function (f) {
+          return f[0] === label;
+        })[0];
+        return hit ? hit[1] : '—';
+      },
+      labels = x.concat(y).map(function (f) {
+        return f[0];
+      });
+    return labels
+      .filter(function (l, i) {
+        return labels.indexOf(l) === i;
+      })
+      .map(function (l) {
+        return cmpRow(l, val(x, l), val(y, l));
+      });
+  }
+  function cmpRowsHtml(title, rows) {
+    if (!rows.length) return '';
+    return (
+      '<tr class="cmp-g"><th colspan="3">' +
+      title +
+      '</th></tr>' +
+      rows
+        .map(function (r) {
+          return (
+            '<tr class="' +
+            (r.same ? 'same' : 'diff') +
+            (r.dir > 0 ? ' up' : r.dir < 0 ? ' dn' : '') +
+            '"><th>' +
+            esc(r.label) +
+            '</th><td>' +
+            r.now +
+            '</td><td>' +
+            r.next +
+            '</td></tr>'
+          );
+        })
+        .join('')
+    );
+  }
+  /* 카드는 제 셈(지금 시트 · 바꾼 셈)의 명중 · 피해로 그린다 */
+  function cmpCard(e, ctx, pre) {
+    var keep = calcCtx;
+    calcCtx = ctx;
+    try {
+      return fields(e, pre);
+    } finally {
+      calcCtx = keep;
+    }
+  }
+  /* now = 지금 것 · next = 눌러 본 것 · ch2 = 바꾼 셈의 캐릭터 · label = 지금 것의 이름표 · pre = next 의 선행 조건 상태 */
+  function compareHtml(o) {
+    var a = { ch: cur, r: res },
+      b = { ch: o.ch2, r: E.build(db, o.ch2) },
+      skip = [o.now.id, o.next.id],
+      me = cmpMeRows(a, b, skip),
+      side = function (k, label, e, ctx, pre) {
+        return '<div class="cmp-card ' + k + '"><small>' + label + '</small>' + cmpCard(e, ctx, pre) + '</div>';
+      };
+    return (
+      '<div class="cmp" data-see="next"><table class="cmp-t"><thead><tr><th></th><th class="now"><small>' +
+      o.label +
+      '</small>' +
+      esc(nm(o.now)) +
+      '</th><th class="next"><small>바꿀 것</small>' +
+      esc(nm(o.next)) +
+      '</th></tr></thead><tbody>' +
+      cmpRowsHtml('바꾸면 달라지는 내 캐릭터', me) +
+      cmpRowsHtml('내용', cmpFactRows(o.now, o.next, a, b)) +
+      '</tbody></table>' +
+      (me.length ? '' : '<p class="hint">바꿔도 시트의 숫자는 그대로예요.</p>') +
+      '<div class="cmp-seg"><button type="button" data-cmpsee="now">' +
+      o.label +
+      '</button><button type="button" data-cmpsee="next">바꿀 것</button></div><div class="cmp-cards">' +
+      side('now', o.label, o.now, a) +
+      side('next', '바꿀 것', o.next, b, o.pre) +
+      '</div></div>'
+    );
+  }
+  /* 지금 것을 그대로 볼 때의 머리 */
+  function nowHtml(e, label) {
+    return '<p class="cmp-nowh"><b>' + label + '</b> 다른 것을 누르면 이것과 나란히 비교해요.</p>' + fields(e);
+  }
+  /* 좁은 화면에서는 카드를 한 장씩: 「지금 것 | 바꿀 것」 */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-cmpsee]');
+    if (b) b.closest('.cmp').setAttribute('data-see', b.getAttribute('data-cmpsee'));
+  });
+  /* 목록 맨 위의 붙박이. rows = [{e, active}] · open(e) = 눌렀을 때 */
+  function pinNow(box, label, rows, open) {
+    if (!rows.length) return;
+    var pin = document.createElement('div');
+    pin.className = 'mnow';
+    pin.innerHTML = '<b>' + label + '</b>';
+    rows.forEach(function (x) {
+      var d = document.createElement('div');
+      d.className = x.active ? 'on' : '';
+      d.innerHTML = '✔ ' + esc(nm(x.e)) + '<small>' + esc(x.small) + '</small>';
+      d.onclick = function () {
+        open(x.e);
+      };
+      pin.appendChild(d);
+    });
+    box.appendChild(pin);
+  }
+  /* 비교할 것이 있으면 창을 넓게 */
+  function compareWide(on) {
+    $('modal').querySelector('.box').classList.toggle('cmpw', !!on);
+  }
+
+  /* ---------- 선택 칸(재주 · 파워 · 종족 · 클래스 · 패러곤 …)의 비교 ---------- */
+  /* 교체 칸에서 대신 뺄 수 있는 파워: 같은 쓰임의 다른 칸에서 고른 것 */
+  function swapCands(s) {
+    var use = /encounter|daily|utility/i.exec(s.category || ''),
+      re = new RegExp(use ? use[0] : '', 'i'),
+      cand = [];
+    res.selects.forEach(function (o) {
+      if (o.type !== 'Power' || o.key === s.key || !re.test((o.category || '') + ' ' + (o.name || ''))) return;
+      o.picked.forEach(function (id) {
+        var e = db.get(id, 'Power');
+        if (e && cand.indexOf(e) < 0) cand.push(e);
+      });
+    });
+    return cand;
+  }
+  /* 견줄 상대들: 이 칸에서 고른 것(at = 몇 번째) + 교체 칸이면 뺄 수 있는 파워(out) */
+  function compareBases(s, chosen) {
+    var list = [];
+    chosen.forEach(function (id, i) {
+      var e = db.get(id, s.type);
+      if (e) list.push({ e: e, at: i, label: '지금 고른 것' });
+    });
+    if (s.swap && !chosen.length)
+      swapCands(s).forEach(function (e) {
+        list.push({ e: e, at: -1, out: true, label: '대신 뺄 파워' });
+      });
+    return list;
+  }
+  /* 처음에 견줄 것: 칸이 찼으면 첫 번째, 교체 칸이면 이미 정해 둔 뺄 파워 */
+  function firstBase(s, bases, full) {
+    return (
+      bases.filter(function (b) {
+        return b.out ? (s.out || [])[0] === b.e.id : full;
+      })[0] || null
+    );
+  }
+  /* base 자리에 e 를 넣은 고르기: 바뀐 칸만 {열쇠: 목록} */
+  function swappedChoices(s, chosen, e, base) {
+    var c = chosen.slice(),
+      o = {};
+    if (base && base.at >= 0) c[base.at] = e.id;
+    else c.push(e.id);
+    o[s.key] = c;
+    if (base && base.out) o[s.key + ':out'] = [base.e.id];
+    return o;
+  }
+  function baseChips(bases, base) {
+    if (bases.length < 2 && base) return '';
+    return (
+      '<div class="cmp-with"><small>' +
+      (bases[0].out ? '대신 뺄 파워' : '비교할 것') +
+      '</small>' +
+      bases
+        .map(function (b, i) {
+          return (
+            '<button type="button" class="opt' + (base && b.e === base.e ? ' on' : '') + '" data-cmpwith="' + i + '">' + esc(nm(b.e)) + '</button>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  /* 고르기 창 바닥의 단추: 빼기 · 그냥 고르기 · 견준 것과 바꾸기 */
+  function pickButtons(on, owned, full, base) {
+    var b = function (k, label, ghost) {
+      return '<button data-pick="' + k + '"' + (ghost ? ' class="ghost"' : '') + '>' + label + '</button> ';
+    };
+    if (on) return b('drop', '빼기');
+    if (owned) return '<button disabled>이미 가지고 있어요</button>';
+    if (!base) return b('add', '이걸로 고르기');
+    var swap = '「' + esc(koName(base.e.t, base.e.n) || base.e.n) + '」 ' + (base.out ? '빼고 이걸로 고르기' : '대신 이걸로 바꾸기');
+    return b('swap', swap) + (full || base.out ? '' : b('add', '바꾸지 않고 더하기', true));
+  }
+  function preNote(state) {
+    if (state === 'no') return ' <span class="hint bad">선행 조건에 맞지 않아요.</span>';
+    if (state === 'unk') return ' <span class="hint">선행 조건을 자동으로 풀지 못했어요. 직접 확인해 주세요.</span>';
+    return '';
+  }
+
+  /* ---------- 장비 칸의 비교 ---------- */
+  /* 그 자리에 찬 것을 표시하고, 다른 것을 누르면 바꿔 찬 셈과 견준다 */
+  function openSlot(key) {
+    var q = (cur.eq = cur.eq || {}),
+      sl = EQ_SLOTS.filter(function (x) {
+        return x[0] === key;
+      })[0],
+      now = db.byId[q[key]];
+    openSearch(
+      slotTitle(key, sl),
+      function (x) {
+        return [
+          {
+            label: now ? '이걸로 바꿔 차기' : '이걸로 차기',
+            fn: function () {
+              q[key] = x.id;
+              syncEquip();
+              rebuild();
+            }
+          }
+        ];
+      },
+      eqList(slotTest(key, sl)),
+      false,
+      now && {
+        e: now,
+        label: '지금 찬 것',
+        ch2: function (x) {
+          var eq = Object.assign({}, q);
+          eq[key] = x.id;
+          return Object.assign({}, cur, { eq: eq, equip: equipIds(eq) });
+        }
+      }
+    );
   }
   /* ── 조각 13_picker_filter.js — 고르기 창의 걸러 보기 · 상세 ── */
   /* ---------- 고르기 창의 걸러 보기 ----------
@@ -8558,7 +8890,9 @@
     all.sort(function (a, b) {
       return rank[pre[a.id]] - rank[pre[b.id]] || plv(b) - plv(a) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0);
     });
-    var chosen = (cur.choices[s.key] || []).slice(),
+    var chosen = (cur.choices[s.key] || []).filter(function (id) {
+        return db.get(id, s.type);
+      }),
       active = null,
       nNo = all.filter(function (e) {
         return pre[e.id] === 'no';
@@ -8584,46 +8918,76 @@
     $('mList').hidden = false;
     $('modal').querySelector('.mbody').style.gridTemplateColumns = '';
     $('mDetail').innerHTML = '<p class="hint">왼쪽에서 하나를 누르면 내용이 보여요.</p>';
+    var base; /* 견줄 상대(compareBases 의 한 줄) · null = 견주지 않음 */
+    function setBases() {
+      var bases = compareBases(s, chosen);
+      base = firstBase(s, bases, chosen.length >= s.number);
+      compareWide(bases.length);
+    }
+    function take(o) {
+      Object.assign(cur.choices, o);
+      chosen = o[s.key];
+      rebuild();
+      setBases();
+    }
+    function add(e, b) {
+      if (pre[e.id] === 'no' && !confirm('선행 조건(' + (e.pp || e.pre) + ')에 맞지 않아요. 그래도 고를까요?')) return;
+      take(swappedChoices(s, chosen, e, b));
+      if (chosen.length >= s.number) closeModal();
+      else {
+        s =
+          res.selects.filter(function (x) {
+            return x.key === s.key;
+          })[0] || s;
+        show(e);
+      }
+    }
+    function drop(e) {
+      var o = {};
+      o[s.key] = chosen.filter(function (x) {
+        return x !== e.id && x !== e.n;
+      });
+      take(o);
+      show(e);
+    }
+    function isOn(e) {
+      return chosen.indexOf(e.id) >= 0 || chosen.indexOf(e.n) >= 0;
+    }
     function show(e) {
       active = e;
-      var on = chosen.indexOf(e.id) >= 0,
-        owned = !!res.owned[e.id] && !on;
+      var on = isOn(e),
+        owned = !!res.owned[e.id] && !on && !(base && base.out && base.e === e),
+        bases = on || owned ? [] : compareBases(s, chosen),
+        full = chosen.length >= s.number,
+        state = e.pre ? pre[e.id] : '';
       $('mDetail').innerHTML =
-        fields(e, e.pre ? pre[e.id] : '') +
-        '<div class="pick"><button id="mPick">' +
-        (on ? '빼기' : owned ? '이미 가지고 있어요' : '이걸로 고르기') +
-        '</button>' +
-        (pre[e.id] === 'no'
-          ? ' <span class="hint bad">선행 조건에 맞지 않아요.</span>'
-          : pre[e.id] === 'unk'
-            ? ' <span class="hint">선행 조건을 자동으로 풀지 못했어요. 직접 확인해 주세요.</span>'
-            : '') +
+        (bases.length ? baseChips(bases, base) : '') +
+        (on
+          ? nowHtml(e, '지금 고른 것')
+          : bases.length && base
+            ? compareHtml({
+                now: base.e,
+                next: e,
+                label: base.label,
+                pre: state,
+                ch2: Object.assign({}, cur, { choices: Object.assign({}, cur.choices, swappedChoices(s, chosen, e, base)) })
+              })
+            : fields(e, state)) +
+        '<div class="pick">' +
+        pickButtons(on, owned, full, bases.length ? base : null) +
+        (on ? '' : preNote(pre[e.id])) +
         '</div>';
-      $('mPick').disabled = owned;
-      $('mPick').onclick = function () {
-        if (!on && pre[e.id] === 'no' && !confirm('선행 조건(' + (e.pp || e.pre) + ')에 맞지 않아요. 그래도 고를까요?')) return;
-        if (on)
-          chosen = chosen.filter(function (x) {
-            return x !== e.id;
-          });
-        else {
-          if (s.number === 1) chosen = [e.id];
-          else if (chosen.length < s.number) chosen.push(e.id);
-          else {
-            alert(s.number + '개까지만 고를 수 있어요. 먼저 하나를 빼 주세요.');
-            return;
-          }
-        }
-        cur.choices[s.key] = chosen;
-        rebuild();
-        if (chosen.length >= s.number) closeModal();
-        else {
-          s =
-            res.selects.filter(function (x) {
-              return x.key === s.key;
-            })[0] || s;
-          list();
+      $('mDetail').scrollTop = 0;
+      $('mDetail').onclick = function (ev) {
+        var w = ev.target.closest('[data-cmpwith]'),
+          k = ev.target.closest('[data-pick]');
+        if (w) {
+          var hit = compareBases(s, chosen)[+w.getAttribute('data-cmpwith')];
+          base = !full && base && base.e === hit.e ? null : hit;
           show(e);
+        } else if (k) {
+          if (k.getAttribute('data-pick') === 'drop') drop(e);
+          else add(e, k.getAttribute('data-pick') === 'swap' ? base : null);
         }
       };
       list();
@@ -8634,10 +8998,23 @@
         n = 0,
         total = 0;
       box.innerHTML = '';
+      pinNow(
+        box,
+        '지금 고른 것',
+        compareBases(s, chosen)
+          .filter(function (b) {
+            return !b.out;
+          })
+          .map(function (b) {
+            return { e: b.e, active: active === b.e, small: short(b.e) };
+          }),
+        show
+      );
       for (var i = 0; i < all.length; i++) {
         var e = all[i];
+        if (isOn(e)) continue;
         if (q && lc(nm(e)).indexOf(q) < 0 && lc(short(e)).indexOf(q) < 0 && lc(e.pre).indexOf(q) < 0) continue;
-        if (onlyOk && pre[e.id] === 'no' && chosen.indexOf(e.id) < 0) continue;
+        if (onlyOk && pre[e.id] === 'no') continue;
         if (!ftest(e)) continue;
         total++;
         if (n >= 300) continue;
@@ -8645,13 +9022,13 @@
         n++;
         d.className =
           (active === e ? 'on ' : '') +
-          ((res.owned[e.id] && chosen.indexOf(e.id) < 0) || pre[e.id] === 'no' ? 'dim' : '') +
+          (res.owned[e.id] || pre[e.id] === 'no' ? 'dim' : '') +
           (e.t === 'Power' ? ' pl ' + usageClass(e) : e.t === 'Feat' ? ' fl t-' + (lc((e.sp || {})['Tier']) || 'heroic') : '');
         var tr0 = e.t === 'Feat' ? lc((e.sp || {})['Tier']) || 'heroic' : '';
         d.innerHTML =
-          (chosen.indexOf(e.id) >= 0 ? '✔ ' : '') +
           (tr0 ? '<i class="tchip t-' + tr0 + '">' + ({ heroic: '영웅', paragon: '패러곤', epic: '에픽' }[tr0] || tr0) + '</i>' : '') +
           esc(nm(e)) +
+          (res.owned[e.id] ? '<span class="badge">이미 가짐</span>' : '') +
           PRE_BADGE[pre[e.id]] +
           '<small>' +
           (e.t === 'Power' && (e.sp || {})['Level'] ? esc(e.sp['Level']) + '레벨 · ' : '') +
@@ -8672,14 +9049,17 @@
         m.textContent = total + '개 중 300개만 보여요. 걸러 보기나 검색으로 좁혀 주세요.';
         box.appendChild(m);
       }
-      if (!n) box.innerHTML = '<div class="dim">맞는 후보가 없어요.</div>';
+      if (!n) box.insertAdjacentHTML('beforeend', '<div class="dim">맞는 후보가 없어요.</div>');
     }
     $('mSearch').oninput = list;
-    list();
+    setBases();
+    if (base && !base.out) show(base.e);
+    else list();
     $('modal').hidden = false;
   }
-  /* 모든 요소에서 찾기 (하우스룰용). actions(e) → [{label, fn, ghost}] */
-  function openSearch(title, actions, given, needQuery) {
+  /* 모든 요소에서 찾기 (하우스룰용). actions(e) → [{label, fn, ghost}]. now = 바꿀 자리에 지금 있는 것 {e, label, ch2(x) 바꾼 셈의 캐릭터} */
+  function openSearch(title, actions, given, needQuery, now) {
+    var active = null;
     trCtx = { map: shTr({}), edit: false };
     $('mOpt').hidden = true;
     $('modal').querySelector('.box').classList.remove('few');
@@ -8704,7 +9084,15 @@
     $('modal').querySelector('.mbody').style.gridTemplateColumns = '';
     $('mDetail').innerHTML = '<p class="hint">찾아서 하나를 누르면 내용이 보여요.</p>';
     function show(e) {
-      $('mDetail').innerHTML = fields(e) + '<div class="pick" id="mActs"></div>';
+      var on = now && now.e === e;
+      active = e;
+      $('mDetail').innerHTML =
+        (on ? nowHtml(e, now.label) : now ? compareHtml({ now: now.e, next: e, label: now.label, ch2: now.ch2(e) }) : fields(e)) +
+        '<div class="pick" id="mActs"></div>';
+      $('mDetail').scrollTop = 0;
+      $('mDetail').onclick = null;
+      list();
+      if (on) return;
       actions(e).forEach(function (a) {
         var b = document.createElement('button');
         b.textContent = a.label;
@@ -8726,9 +9114,11 @@
         box.innerHTML = '<div class="dim">이름을 두 글자 넘게 적어 주세요.</div>';
         return;
       }
+      if (now) pinNow(box, now.label, [{ e: now.e, active: active === now.e, small: eqLine(now.e) }], show);
       var total = 0;
       for (var i = 0; i < all.length; i++) {
         var e = all[i];
+        if (now && now.e === e) continue;
         if (q && lc(nm(e)).indexOf(q) < 0 && lc(given && !needQuery ? eqLine(e) : '').indexOf(q) < 0) continue;
         if (!ftest2(e)) continue;
         total++;
@@ -8738,6 +9128,7 @@
         if (needQuery && e.t === 'Power') d.className = 'pl ' + usageClass(e);
         else if (given && e.t === 'Magic Item') d.className = 'il r-' + (lc((e.sp || {})['Rarity']) || 'common');
         else if (given) d.className = 'il r-mundane';
+        if (active === e) d.className += ' on';
         d.innerHTML =
           esc(nm(e)) +
           '<small>' +
@@ -8761,17 +9152,19 @@
         m.textContent = total + '개 중 200개만 보여요. 걸러 보기나 검색으로 좁혀 주세요.';
         box.appendChild(m);
       }
-      if (!n) box.innerHTML = '<div class="dim">맞는 요소가 없어요.</div>';
+      if (!n) box.insertAdjacentHTML('beforeend', '<div class="dim">맞는 요소가 없어요.</div>');
     }
     $('mSearch').oninput = list;
-    list();
+    compareWide(now);
+    if (now) show(now.e);
+    else list();
     $('modal').hidden = false;
     $('mSearch').focus();
   }
   function closeModal() {
     if (cur && !$('tab-edit').hidden) trCtx = { map: shTr(cur.tr || (cur.tr = {})), edit: true };
     $('modal').hidden = true;
-    $('modal').querySelector('.box').classList.remove('fit', 'few');
+    $('modal').querySelector('.box').classList.remove('fit', 'few', 'cmpw');
   }
 
   /* ── 조각 14_sign_gm.js — 서명 · GM ── */

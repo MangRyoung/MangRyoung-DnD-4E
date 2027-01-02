@@ -929,21 +929,11 @@
           chips.appendChild(c);
         });
         if (s.swap && s.picked.length) {
-          var use = /encounter|daily|utility/i.exec(s.category || ''),
-            uw = use ? lc(use[0]) : '',
-            cand = [];
-          res.selects.forEach(function (o) {
-            if (o.type !== 'Power' || o.key === s.key || !new RegExp(uw, 'i').test((o.category || '') + ' ' + (o.name || ''))) return;
-            o.picked.forEach(function (id) {
-              var e = db.get(id, 'Power');
-              if (e && cand.indexOf(e) < 0) cand.push(e);
-            });
-          });
           var os = document.createElement('select');
           os.className = 'mini swp';
           os.innerHTML =
             '<option value="">대신 뺄 파워를 고르세요</option>' +
-            cand
+            swapCands(s)
               .map(function (e) {
                 return '<option value="' + esc(e.id) + '"' + (s.out[0] === e.id ? ' selected' : '') + '>' + esc(e.n) + ' 빼기</option>';
               })

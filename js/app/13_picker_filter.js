@@ -277,7 +277,9 @@
     all.sort(function (a, b) {
       return rank[pre[a.id]] - rank[pre[b.id]] || plv(b) - plv(a) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0);
     });
-    var chosen = (cur.choices[s.key] || []).slice(),
+    var chosen = (cur.choices[s.key] || []).filter(function (id) {
+        return db.get(id, s.type);
+      }),
       active = null,
       nNo = all.filter(function (e) {
         return pre[e.id] === 'no';
@@ -303,46 +305,76 @@
     $('mList').hidden = false;
     $('modal').querySelector('.mbody').style.gridTemplateColumns = '';
     $('mDetail').innerHTML = '<p class="hint">왼쪽에서 하나를 누르면 내용이 보여요.</p>';
+    var base; /* 견줄 상대(compareBases 의 한 줄) · null = 견주지 않음 */
+    function setBases() {
+      var bases = compareBases(s, chosen);
+      base = firstBase(s, bases, chosen.length >= s.number);
+      compareWide(bases.length);
+    }
+    function take(o) {
+      Object.assign(cur.choices, o);
+      chosen = o[s.key];
+      rebuild();
+      setBases();
+    }
+    function add(e, b) {
+      if (pre[e.id] === 'no' && !confirm('선행 조건(' + (e.pp || e.pre) + ')에 맞지 않아요. 그래도 고를까요?')) return;
+      take(swappedChoices(s, chosen, e, b));
+      if (chosen.length >= s.number) closeModal();
+      else {
+        s =
+          res.selects.filter(function (x) {
+            return x.key === s.key;
+          })[0] || s;
+        show(e);
+      }
+    }
+    function drop(e) {
+      var o = {};
+      o[s.key] = chosen.filter(function (x) {
+        return x !== e.id && x !== e.n;
+      });
+      take(o);
+      show(e);
+    }
+    function isOn(e) {
+      return chosen.indexOf(e.id) >= 0 || chosen.indexOf(e.n) >= 0;
+    }
     function show(e) {
       active = e;
-      var on = chosen.indexOf(e.id) >= 0,
-        owned = !!res.owned[e.id] && !on;
+      var on = isOn(e),
+        owned = !!res.owned[e.id] && !on && !(base && base.out && base.e === e),
+        bases = on || owned ? [] : compareBases(s, chosen),
+        full = chosen.length >= s.number,
+        state = e.pre ? pre[e.id] : '';
       $('mDetail').innerHTML =
-        fields(e, e.pre ? pre[e.id] : '') +
-        '<div class="pick"><button id="mPick">' +
-        (on ? '빼기' : owned ? '이미 가지고 있어요' : '이걸로 고르기') +
-        '</button>' +
-        (pre[e.id] === 'no'
-          ? ' <span class="hint bad">선행 조건에 맞지 않아요.</span>'
-          : pre[e.id] === 'unk'
-            ? ' <span class="hint">선행 조건을 자동으로 풀지 못했어요. 직접 확인해 주세요.</span>'
-            : '') +
+        (bases.length ? baseChips(bases, base) : '') +
+        (on
+          ? nowHtml(e, '지금 고른 것')
+          : bases.length && base
+            ? compareHtml({
+                now: base.e,
+                next: e,
+                label: base.label,
+                pre: state,
+                ch2: Object.assign({}, cur, { choices: Object.assign({}, cur.choices, swappedChoices(s, chosen, e, base)) })
+              })
+            : fields(e, state)) +
+        '<div class="pick">' +
+        pickButtons(on, owned, full, bases.length ? base : null) +
+        (on ? '' : preNote(pre[e.id])) +
         '</div>';
-      $('mPick').disabled = owned;
-      $('mPick').onclick = function () {
-        if (!on && pre[e.id] === 'no' && !confirm('선행 조건(' + (e.pp || e.pre) + ')에 맞지 않아요. 그래도 고를까요?')) return;
-        if (on)
-          chosen = chosen.filter(function (x) {
-            return x !== e.id;
-          });
-        else {
-          if (s.number === 1) chosen = [e.id];
-          else if (chosen.length < s.number) chosen.push(e.id);
-          else {
-            alert(s.number + '개까지만 고를 수 있어요. 먼저 하나를 빼 주세요.');
-            return;
-          }
-        }
-        cur.choices[s.key] = chosen;
-        rebuild();
-        if (chosen.length >= s.number) closeModal();
-        else {
-          s =
-            res.selects.filter(function (x) {
-              return x.key === s.key;
-            })[0] || s;
-          list();
+      $('mDetail').scrollTop = 0;
+      $('mDetail').onclick = function (ev) {
+        var w = ev.target.closest('[data-cmpwith]'),
+          k = ev.target.closest('[data-pick]');
+        if (w) {
+          var hit = compareBases(s, chosen)[+w.getAttribute('data-cmpwith')];
+          base = !full && base && base.e === hit.e ? null : hit;
           show(e);
+        } else if (k) {
+          if (k.getAttribute('data-pick') === 'drop') drop(e);
+          else add(e, k.getAttribute('data-pick') === 'swap' ? base : null);
         }
       };
       list();
@@ -353,10 +385,23 @@
         n = 0,
         total = 0;
       box.innerHTML = '';
+      pinNow(
+        box,
+        '지금 고른 것',
+        compareBases(s, chosen)
+          .filter(function (b) {
+            return !b.out;
+          })
+          .map(function (b) {
+            return { e: b.e, active: active === b.e, small: short(b.e) };
+          }),
+        show
+      );
       for (var i = 0; i < all.length; i++) {
         var e = all[i];
+        if (isOn(e)) continue;
         if (q && lc(nm(e)).indexOf(q) < 0 && lc(short(e)).indexOf(q) < 0 && lc(e.pre).indexOf(q) < 0) continue;
-        if (onlyOk && pre[e.id] === 'no' && chosen.indexOf(e.id) < 0) continue;
+        if (onlyOk && pre[e.id] === 'no') continue;
         if (!ftest(e)) continue;
         total++;
         if (n >= 300) continue;
@@ -364,13 +409,13 @@
         n++;
         d.className =
           (active === e ? 'on ' : '') +
-          ((res.owned[e.id] && chosen.indexOf(e.id) < 0) || pre[e.id] === 'no' ? 'dim' : '') +
+          (res.owned[e.id] || pre[e.id] === 'no' ? 'dim' : '') +
           (e.t === 'Power' ? ' pl ' + usageClass(e) : e.t === 'Feat' ? ' fl t-' + (lc((e.sp || {})['Tier']) || 'heroic') : '');
         var tr0 = e.t === 'Feat' ? lc((e.sp || {})['Tier']) || 'heroic' : '';
         d.innerHTML =
-          (chosen.indexOf(e.id) >= 0 ? '✔ ' : '') +
           (tr0 ? '<i class="tchip t-' + tr0 + '">' + ({ heroic: '영웅', paragon: '패러곤', epic: '에픽' }[tr0] || tr0) + '</i>' : '') +
           esc(nm(e)) +
+          (res.owned[e.id] ? '<span class="badge">이미 가짐</span>' : '') +
           PRE_BADGE[pre[e.id]] +
           '<small>' +
           (e.t === 'Power' && (e.sp || {})['Level'] ? esc(e.sp['Level']) + '레벨 · ' : '') +
@@ -391,14 +436,17 @@
         m.textContent = total + '개 중 300개만 보여요. 걸러 보기나 검색으로 좁혀 주세요.';
         box.appendChild(m);
       }
-      if (!n) box.innerHTML = '<div class="dim">맞는 후보가 없어요.</div>';
+      if (!n) box.insertAdjacentHTML('beforeend', '<div class="dim">맞는 후보가 없어요.</div>');
     }
     $('mSearch').oninput = list;
-    list();
+    setBases();
+    if (base && !base.out) show(base.e);
+    else list();
     $('modal').hidden = false;
   }
-  /* 모든 요소에서 찾기 (하우스룰용). actions(e) → [{label, fn, ghost}] */
-  function openSearch(title, actions, given, needQuery) {
+  /* 모든 요소에서 찾기 (하우스룰용). actions(e) → [{label, fn, ghost}]. now = 바꿀 자리에 지금 있는 것 {e, label, ch2(x) 바꾼 셈의 캐릭터} */
+  function openSearch(title, actions, given, needQuery, now) {
+    var active = null;
     trCtx = { map: shTr({}), edit: false };
     $('mOpt').hidden = true;
     $('modal').querySelector('.box').classList.remove('few');
@@ -423,7 +471,15 @@
     $('modal').querySelector('.mbody').style.gridTemplateColumns = '';
     $('mDetail').innerHTML = '<p class="hint">찾아서 하나를 누르면 내용이 보여요.</p>';
     function show(e) {
-      $('mDetail').innerHTML = fields(e) + '<div class="pick" id="mActs"></div>';
+      var on = now && now.e === e;
+      active = e;
+      $('mDetail').innerHTML =
+        (on ? nowHtml(e, now.label) : now ? compareHtml({ now: now.e, next: e, label: now.label, ch2: now.ch2(e) }) : fields(e)) +
+        '<div class="pick" id="mActs"></div>';
+      $('mDetail').scrollTop = 0;
+      $('mDetail').onclick = null;
+      list();
+      if (on) return;
       actions(e).forEach(function (a) {
         var b = document.createElement('button');
         b.textContent = a.label;
@@ -445,9 +501,11 @@
         box.innerHTML = '<div class="dim">이름을 두 글자 넘게 적어 주세요.</div>';
         return;
       }
+      if (now) pinNow(box, now.label, [{ e: now.e, active: active === now.e, small: eqLine(now.e) }], show);
       var total = 0;
       for (var i = 0; i < all.length; i++) {
         var e = all[i];
+        if (now && now.e === e) continue;
         if (q && lc(nm(e)).indexOf(q) < 0 && lc(given && !needQuery ? eqLine(e) : '').indexOf(q) < 0) continue;
         if (!ftest2(e)) continue;
         total++;
@@ -457,6 +515,7 @@
         if (needQuery && e.t === 'Power') d.className = 'pl ' + usageClass(e);
         else if (given && e.t === 'Magic Item') d.className = 'il r-' + (lc((e.sp || {})['Rarity']) || 'common');
         else if (given) d.className = 'il r-mundane';
+        if (active === e) d.className += ' on';
         d.innerHTML =
           esc(nm(e)) +
           '<small>' +
@@ -480,16 +539,18 @@
         m.textContent = total + '개 중 200개만 보여요. 걸러 보기나 검색으로 좁혀 주세요.';
         box.appendChild(m);
       }
-      if (!n) box.innerHTML = '<div class="dim">맞는 요소가 없어요.</div>';
+      if (!n) box.insertAdjacentHTML('beforeend', '<div class="dim">맞는 요소가 없어요.</div>');
     }
     $('mSearch').oninput = list;
-    list();
+    compareWide(now);
+    if (now) show(now.e);
+    else list();
     $('modal').hidden = false;
     $('mSearch').focus();
   }
   function closeModal() {
     if (cur && !$('tab-edit').hidden) trCtx = { map: shTr(cur.tr || (cur.tr = {})), edit: true };
     $('modal').hidden = true;
-    $('modal').querySelector('.box').classList.remove('fit', 'few');
+    $('modal').querySelector('.box').classList.remove('fit', 'few', 'cmpw');
   }
 

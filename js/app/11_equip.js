@@ -418,28 +418,9 @@
       );
       return;
     }
-    var ks = keys.split(','),
-      one = function (k) {
-        var sl = byKey[k];
-        openSearch(
-          slotTitle(k, sl),
-          function (x) {
-            return [
-              {
-                label: '이걸로 차기',
-                fn: function () {
-                  q[k] = x.id;
-                  syncEquip();
-                  rebuild();
-                }
-              }
-            ];
-          },
-          eqList(slotTest(k, sl))
-        );
-      };
+    var ks = keys.split(',');
     if (ks.length === 1 && !q[ks[0]]) {
-      one(ks[0]);
+      openSlot(ks[0]);
       return;
     }
     /* 자리가 여럿이거나 이미 찬 자리: 무엇을 할지 먼저 묻는다 */
@@ -480,7 +461,7 @@
       }
       if (!g) return;
       box.style.display = 'none';
-      if (g.charAt(0) === 'p') one(g.slice(2));
+      if (g.charAt(0) === 'p') openSlot(g.slice(2));
       else {
         delete q[g.slice(2)];
         syncEquip();
@@ -574,22 +555,7 @@
           rebuild();
           return;
         }
-        openSearch(
-          slotTitle(key, sl),
-          function (x) {
-            return [
-              {
-                label: '이걸로 차기',
-                fn: function () {
-                  q[key] = x.id;
-                  syncEquip();
-                  rebuild();
-                }
-              }
-            ];
-          },
-          eqList(slotTest(key, sl))
-        );
+        openSlot(key);
       };
       return d;
     }
