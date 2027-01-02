@@ -35,7 +35,7 @@
   function userAttack(p, ctx, a, d) {
     var q = ctx.ch.eq || {},
       hasW = !!q.main,
-      hasI = !!(q.impl || q.implM),
+      hasI = !!implBase(q),
       tools = a.tool ? [a.tool] : d && d.w ? ['무기'] : [hasW && '무기', hasI && '도구'].filter(Boolean),
       best = null;
     (tools.length ? tools : ['능력만']).forEach(function (tool) {
@@ -48,7 +48,7 @@
     var q = ctx.ch.eq || {},
       ab = abilityOf(a.abil, ctx.r.stats),
       W = tool === '무기' ? db.byId[q.main] || null : null,
-      I = tool === '도구' ? db.byId[q.impl] || db.byId[q.implM] || null : null,
+      I = tool === '도구' ? implBase(q) : null,
       enh = tool === '무기' ? db.byId[q.mainM] : tool === '도구' ? db.byId[q.implM] || I : null,
       dice = d && d.n ? (d.w ? d.n + '[W]' : d.n + 'd' + d.die) : '',
       sp = Object.assign({}, p.sp, {

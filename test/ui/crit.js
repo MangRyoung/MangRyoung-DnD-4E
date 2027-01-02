@@ -40,6 +40,24 @@ const H = require('./h');
   };
   const want = { 없음: '0', 적음: '2d8+3', 글: '3d8', 곱: '3d6', 덮음: '1d12', 하이크릿: '3d6+2d12', 끔: '0' };
   const bad = Object.keys(want).filter((k) => want[k] !== got[k]);
+  /* 내재 보너스(01-02 망령 「넣고, 마법 무기와는 큰 쪽만 · ND6 기준으로 n이 높은 것」): +N 이면 Nd6, 물품과는 주사위 개수가 많은 쪽, 같으면 물품 것. 비단화살 룰로 잰다 */
+  const inherent = (level, mainM, crit) =>
+    p.evaluate(
+      async (a) => {
+        const eq = { main: a[0], mainM: a[1] };
+        if (a[2]) eq.crit = { main: a[2] };
+        window.__FAKE_DB.dnd4e_char.c_in = {
+          name: '내재 시험', level: a[3], abilities: { Strength: 18, Constitution: 12, Dexterity: 12, Intelligence: 10, Wisdom: 10, Charisma: 10 },
+          choices: {}, set: 'set_bidan', grants: ['ID_HOUSE_INHERENT'], eq, equip: [a[0], a[1]].filter(Boolean)
+        };
+        const d = await D4EApp.mtDataOf('c_in');
+        return [d.props.CritRoll, d.props.CritRoll2].join(' ');
+      },
+      [ids.plain, mainM || '', crit || '', level]
+    );
+  const inh = { '1레벨': await inherent(1), '10레벨': await inherent(10), '개수 같음': await inherent(12, ids.flat), '물품이 많음': await inherent(10, ids.flat), '내재가 많음': await inherent(17, ids.flat), '적은 값': await inherent(17, ids.flat, '1d12') };
+  const inhWant = { '1레벨': '0 0', '10레벨': '2d6 2d6', '개수 같음': '3d8 3d6', '물품이 많음': '3d8 2d6', '내재가 많음': '4d6 4d6', '적은 값': '1d12 4d6' };
+  bad.push(...Object.keys(inhWant).filter((k) => inhWant[k] !== inh[k]));
   /* 시트의 무기 칸: 적으면 카드의 치명타 글이 바뀌고, 눌러도 고르기 창이 안 열린다. 틀린 글은 되돌린다 */
   await p.context().addInitScript(
     (a) => {
@@ -69,7 +87,7 @@ const H = require('./h');
   await p.locator('.gmain.weapon').screenshot({ path: 'shots/' + (mobile ? 'm_' : 'd_') + 'crit.png' });
   ui.비움 = await put('');
   if (auto !== '3d8 (자동)' || opened || ui.적기[0] !== '2d10+3' || ui.틀림[0] !== '2d10+3' || ui.비움[0] !== '') bad.push('화면');
-  console.log(JSON.stringify({ ids, got, bad, ui }), 'errors', JSON.stringify(t.errors));
+  console.log(JSON.stringify({ ids, got, inh, bad, ui }), 'errors', JSON.stringify(t.errors));
   await t.close();
   if (bad.length || t.errors.length) process.exit(1);
 })().catch((e) => {

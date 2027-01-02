@@ -85,6 +85,31 @@
       return e && e.t === 'Class' && lc(e.n) === c;
     });
   }
+  /* 「an axe, a heavy blade, or a two-handed weapon」 가운데 든 무기가 있는가 */
+  function wieldsOne(list, W, ch) {
+    var wsp = W.sp || {},
+      wgrp = lc(wsp['Group'] || ''),
+      wcat = lc(wsp['Weapon Category'] || ''),
+      twoH = /two/i.test(wsp['Hands Required'] || '') || (/versatile/i.test(wsp['Properties'] || '') && !(ch.eq || {}).off);
+    return lc(list)
+      .split(/,\s*(?:or\s+)?|\s+or\s+/)
+      .some(function (t) {
+        t = t.replace(/^(an?|your)\s+/, '').trim();
+        if (!t) return false;
+        if (/with both hands|two-handed weapon/.test(t)) return twoH;
+        if (/^simple /.test(t)) return /^simple/.test(wcat);
+        if (/^military /.test(t)) return /^military/.test(wcat);
+        var t1 = t.replace(/s$/, '');
+        return (
+          wgrp.split(',').some(function (g) {
+            g = g.trim();
+            return g === t || g === t1;
+          }) ||
+          lc(W.n) === t ||
+          lc(W.n) === t1
+        );
+      });
+  }
   function calcAttack(p, ctx, W, I, enhItem, atkText, hitText) {
     W = effW(W, ctx.r);
     atkText = pickAbility(atkText, p, ctx);
@@ -198,7 +223,7 @@
     var addI = function (x) {
       if (!x) return;
       tags[lc(x.id)] = 1;
-      var it = lc(x.t === 'Superior Implement' ? (x.sp || {})['Group'] || x.n : (x.sp || {})['Magic Item Type'] || x.n);
+      var it = lc(implGroup(x) || (x.sp || {})['Magic Item Type'] || x.n);
       tags[it] = 1;
       tags[it + ' implement'] = 1;
       tags[lc(x.n)] = 1;
@@ -382,29 +407,7 @@
           wtx
         );
     if (wm) {
-      var wgrp = lc(wsp['Group'] || ''),
-        wcat = lc(wsp['Weapon Category'] || ''),
-        twoH = /two/i.test(wsp['Hands Required'] || '') || (/versatile/i.test(wsp['Properties'] || '') && !(ch.eq || {}).off);
-      var wok =
-        fighterPw ||
-        lc(wm[1])
-          .split(/,\s*(?:or\s+)?|\s+or\s+/)
-          .some(function (t) {
-            t = t.replace(/^(an?|your)\s+/, '').trim();
-            if (!t) return false;
-            if (/with both hands|two-handed weapon/.test(t)) return twoH;
-            if (/^simple /.test(t)) return /^simple/.test(wcat);
-            if (/^military /.test(t)) return /^military/.test(wcat);
-            var t1 = t.replace(/s$/, '');
-            return (
-              wgrp.split(',').some(function (g) {
-                g = g.trim();
-                return g === t || g === t1;
-              }) ||
-              lc(W.n) === t ||
-              lc(W.n) === t1
-            );
-          });
+      var wok = fighterPw || wieldsOne(wm[1], W, ch);
       if (wok) {
         var wlab = '든 무기 (' + W.n + (fighterPw ? ' · 변형 무기' : '') + ') · ' + p.n;
         if (wm[2]) {
@@ -425,6 +428,17 @@
         }
       }
     }
+    /* 고른 클래스 빌드의 줄이 주는 굴림 보너스(05_build_rider.js) */
+    riderBonus(p, ctx).forEach(function (o) {
+      if (o.dice) {
+        terms.push(o.dice[0] + 'd' + o.dice[1]);
+        maxDice += o.dice[0] * o.dice[1];
+        rawTerms.push({ n: o.dice[0], d: o.dice[1] });
+        return;
+      }
+      (o.to === 'hit' ? A : Dp).push(o);
+      if (o.to === 'hit') atk += o.v;
+    });
     dice = terms.join('+');
     if (mm)
       Dp.push({
@@ -454,16 +468,14 @@
       }, 0),
       isDmg = /damage/i.test(hit);
     var dmg = dice ? dice + (dbonus ? (dbonus > 0 ? '+' : '') + dbonus : '') : isDmg && dbonus ? (dbonus > 0 ? '+' : '') + dbonus : '';
-    /* 치명타: 주사위 최댓값 + 보정, 그리고 강화 +N 마다 추가 주사위(마법 무기에 치명타 칸이 있으면 그 글), High Crit 무기는 [W] 추가 */
+    /* 치명타: 주사위 최댓값 + 보정, 그리고 추가 주사위, High Crit 무기는 [W] 추가 */
     var crit = '';
     if (dice) {
       var mx = maxDice + dbonus,
         ex = [];
-      /* 치명타 주사위는 마법 무기 · 도구의 치명타 속성에서만(강화가 내재 보너스에 밀려도 속성은 그대로). 내재 보너스는 치명타 주사위를 주지 않는다 — 2026-11-16 망령 님 결정 */
-      var critAdd =
-        isW || isI
-          ? critLabel(ch, isI ? 'impl' : W && W === db.byId[(ch.eq || {}).off] && W !== db.byId[(ch.eq || {}).main] ? 'off' : 'main', enhItem)
-          : '';
+      /* 마법 무기 · 도구의 치명타 속성과 내재 보너스(+1마다 1d6) 가운데 큰 쪽 — 01-02 망령 님 결정(js/app/05_crit_dice.js) */
+      var critSlot = isI ? 'impl' : W && W === db.byId[(ch.eq || {}).off] && W !== db.byId[(ch.eq || {}).main] ? 'off' : 'main',
+        critAdd = isW || isI ? critLabel(ch, critSlot, enhItem, inh) : critLabel(ch, '', null, inh);
       if (critAdd) ex.push(critAdd);
       /* Wicked Blade 재주: 중검으로 하는 근접 기본 공격은 High Crit 으로 침 */
       var wicked = isW && W && has('wicked blade') && /heavy blade/i.test(wsp['Group'] || '') && /^melee basic attack$/i.test(p.n);
@@ -507,7 +519,7 @@
     var isW = /(^|,)\s*weapon/.test(kws),
       isI = /(^|,)\s*implement/.test(kws),
       W = isW ? db.byId[q.main] : null,
-      I = isI ? db.byId[q.impl] || db.byId[q.implM] || null : null,
+      I = isI ? implBase(q) : null,
       Im = isI ? db.byId[q.implM] || I : null;
     if (isSureText(sp['Attack'])) return sureAttackInfo(p, ctx, W, I, isW ? db.byId[q.mainM] : Im);
     var main = calcAttack(p, ctx, W, I, isW ? db.byId[q.mainM] : Im, sp['Attack'] || sp['Primary Attack'], sp['Hit']);
@@ -516,7 +528,16 @@
       off = db.byId[q.off];
     if (isW && off && off.t === 'Weapon')
       out.off = calcAttack(p, ctx, off, null, db.byId[q.offM] || null, sp['Attack'] || sp['Primary Attack'], sp['Hit']);
-    if (sp['Secondary Attack']) out.sec = calcAttack(p, ctx, W, I, isW ? db.byId[q.mainM] : Im, sp['Secondary Attack'], sp['Secondary Hit'] || '');
+    if (sp['Secondary Attack'])
+      out.sec = calcAttack(
+        Object.assign({}, p, { _sec: 1 }),
+        ctx,
+        W,
+        I,
+        isW ? db.byId[q.mainM] : Im,
+        sp['Secondary Attack'],
+        sp['Secondary Hit'] || ''
+      );
     return out;
   }
   function attackDetail(p, ctx) {

@@ -1174,3 +1174,8 @@ details.ft>summary>span.hint{display:block;font-size:12.5px;line-height:1.45}
 .mb-def .tn-ac,.op-page .tn-ac{--tn:#3f6ca3}.mb-def .tn-fo,.op-page .tn-fo{--tn:#a2622a}.mb-def .tn-re,.op-page .tn-re{--tn:#4a8646}.mb-def .tn-wi,.op-page .tn-wi{--tn:#7a55a3}.op-page .tn-mv{--tn:#2c83a5}.op-page .tn-in{--tn:#a37d1c}
 .mb-def [class^=tn-],.op-page [class^=tn-]{border-top:3px solid var(--tn)}.mb-def [class^=tn-] small,.mb-def [class^=tn-] b,.op-page [class^=tn-] small,.op-page [class^=tn-] b{color:var(--tn)}.mb-def small,.op-page [class^=tn-] small{font-weight:700}
 @media (max-width:700px){details.sec>summary{flex-wrap:wrap;word-break:keep-all}}
+/* 고른 클래스 빌드의 줄(05_build_rider.js): 바뀐 수는 금빛 밑줄, 내 빌드 줄은 색 띠, 다른 빌드 줄은 흐리게 */
+.rdn{padding:0 4px;border-radius:4px;background:#ffe7a3;color:#7a3b00;box-shadow:inset 0 -2px 0 #d99a1c;cursor:help}
+.pc .pr.rdr b small{display:block;font-weight:600;font-size:10.5px;line-height:1.25}
+.pc .pr.rdr.on{background:#fff3cf !important;box-shadow:inset 4px 0 0 #d99a1c}.pc .pr.rdr.on>b{color:#7a3b00}.pc .pr.rdr.on>b small{color:#a8660a}
+.pc .pr.rdr.no{opacity:.5}

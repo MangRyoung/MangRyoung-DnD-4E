@@ -231,16 +231,21 @@
       act = sp['Action Type'] || '',
       rows = [],
       seen = {};
+    var plan = riderPlan(p, calcCtx);
     var add = function (k) {
       if (sp[k] == null || seen[k] || PC_SKIP[k] || k.charAt(0) === '_') return;
       seen[k] = 1;
+      if (plan && plan.rows[k]) {
+        rows.push(riderRow(p, k, plan));
+        return;
+      }
       rows.push(
         '<div class="pr' +
           (k === '하우스룰' ? ' hr' : '') +
           '"><b>' +
           esc(k === '하우스룰' ? k : rowLabel(k)) +
           '</b><span>' +
-          (k === '하우스룰' ? rich(sp[k]) : tx(p, k, sp[k])) +
+          (k === '하우스룰' ? rich(sp[k]) : riderTx(p, k, sp[k], plan)) +
           '</span></div>'
       );
     };
@@ -297,7 +302,7 @@
       (sp['Keywords'] ? ' ✦ ' + (tv && TR(p) && (TR(p).f || {})['Keywords'] ? esc(TR(p).f['Keywords']) : esc(sub(sp['Keywords']))) : '') +
       '</span><span>' +
       esc(gloss(act) || ACT_KO[lc(act)] || act) +
-      (sp['Attack Type'] ? ' · ' + (tv && TR(p) && (TR(p).f || {})['Attack Type'] ? esc(TR(p).f['Attack Type']) : esc(sub(sp['Attack Type']))) : '') +
+      (sp['Attack Type'] ? ' · ' + riderTx(p, 'Attack Type', sp['Attack Type'], plan, true) : '') +
       '</span></div>';
     var aiA = attackInfo(p),
       ai = aiA && aiA.main;

@@ -289,7 +289,7 @@
         (s['inherent attack'] || 0) +
         ' · 방어 +' +
         (s['inherent defense'] || 0) +
-        ' <span class="hint">강화 보너스라 마법 장비의 강화와는 큰 쪽만 적용돼요. 치명타 주사위는 마법 무기 · 도구의 치명타 속성으로 붙어요</span></p>';
+        ' <span class="hint">강화 보너스라 마법 장비의 강화와는 큰 쪽만 적용돼요. 치명타에는 +1마다 1d6을 더 굴려요. 마법 무기 · 도구의 치명타 주사위와는 개수가 많은 쪽만이에요</span></p>';
     h += '<div class="why" id="why" hidden></div>';
     var skl = '<div class="skills">';
     (db.byType['Skill'] || [])

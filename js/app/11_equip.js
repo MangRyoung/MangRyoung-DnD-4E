@@ -7,6 +7,25 @@
       return lc(e.sp && e.sp['Item Slot']);
     };
   var IMPL = /^(Holy Symbol|Staff|Rod|Orb|Wand|Totem|Ki Focus|Tome|Implement)$/i;
+  /* 01-02 망령 「holy symbol (+0, 도구에 있음) 은 안 껴지더라고 · 들고 있어도 애가 내가 이걸 장착했다라고 인식을 안 해서 명중을 안 잡아주더라고」:
+   * 도구 갈래를 읽는 곳은 여기 하나 — 상급 도구는 Group, 마법 도구는 Magic Item Type, 일반 도구(Gear 「Holy Symbol」 · 「Orb Implement」)는 이름으로 */
+  function implGroup(e) {
+    if (!e) return '';
+    if (e.t === 'Superior Implement') return (e.sp || {})['Group'] || e.n;
+    var g = e.t === 'Gear' ? e.n.replace(/ Implement$/i, '') : e.t === 'Magic Item' ? mit(e) : '';
+    return IMPL.test(g) ? g : '';
+  }
+  /* 낀 도구의 바탕. 도구 칸이 비었으면 「그 밖의 물품」에 든 일반 도구를 든 것으로 본다 */
+  function implBase(q) {
+    var held = (q.other || [])
+      .map(function (id) {
+        return db.byId[id];
+      })
+      .filter(function (e) {
+        return e && e.t === 'Gear' && implGroup(e);
+      })[0];
+    return db.byId[q.impl] || db.byId[q.implM] || held || null;
+  }
   var EQ_SLOTS = [
     [
       'body',
@@ -56,7 +75,7 @@
       'impl',
       '도구',
       function (e) {
-        return e.t === 'Superior Implement' || (e.t === 'Magic Item' && IMPL.test(mit(e)));
+        return !!implGroup(e);
       }
     ],
     [
@@ -144,7 +163,7 @@
       return /any/.test(a) || !k || a.indexOf(k) >= 0;
     }
     if (key === 'implM') {
-      var grp = lc(bs['Group'] || bs['Magic Item Type'] || '');
+      var grp = lc(implGroup(base));
       return !grp || lc(mit(e)) === grp;
     }
     if (base.t !== 'Weapon') return true;
@@ -181,7 +200,7 @@
       (b
         ? ' — ' + b.n + '에 맞는 것만'
         : MAGIC_BASE[key]
-          ? ' — 먼저 ' + (key === 'bodyM' ? '갑옷' : key === 'implM' ? '상급 도구' : '무기') + '부터 차면 거기에 맞는 것만 보여요'
+          ? ' — 먼저 ' + (key === 'bodyM' ? '갑옷' : key === 'implM' ? '도구' : '무기') + '부터 차면 거기에 맞는 것만 보여요'
           : '')
     );
   }
@@ -202,6 +221,7 @@
       if (sp['Speed'] && sp['Speed'] !== '-') a.push('이동 ' + sp['Speed']);
     } else {
       if (sp['Level']) a.push(sp['Level'] + '레벨');
+      if (e.t === 'Gear' && implGroup(e)) a.push('일반 도구 · +0');
       a.push(sp['Enhancement'] || mit(e) || '');
     }
     return a.filter(Boolean).join(' · ');
@@ -306,7 +326,7 @@
           m = b;
           b = null;
         }
-        tile(kind, slot, b, m, ch === cur && (kind === 'weapon' || bk === 'impl') ? critField(ch, bk, m) : '');
+        tile(kind, slot, b, m, ch === cur && (kind === 'weapon' || bk === 'impl') ? critField(ch, bk, m, inherentPlus(r)) : '');
         return m ? plusN(m) : -1;
       }; /* -1 = 마법 물품 없음(최소 강화 규칙은 마법 물품을 살 때만 해당) */
     var row = function (label, kind, fill) {

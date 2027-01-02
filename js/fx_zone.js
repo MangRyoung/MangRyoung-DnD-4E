@@ -280,6 +280,40 @@
           .join(' ')
       : text;
   }
-  root.D4EFxZone = { read: read, strip: strip };
+  /* 01-02 망령 「반사뎀 5뎀인지 10뎀인지 헷갈린거애오」: 「나와 인접한 채 차례를 시작하거나 끝내는 적은 N 피해」(영어 원문) → 나를 따라다니는 폭발 1 영역.
+   * 「나를 명중시키거나 빗나간 적」 은 맵툴이 때를 모르니 눈에 보이는 메모로 둔다. 행동을 쓰거나 조건이 더 붙은 문장은 읽지 않는다 */
+  var AURA = /\b(?:any|each) (enemy|creature) (?:that )?(start|end)s (?:its|his or her|their) turn adjacent to you\b/,
+    AURA_NOT = /ongoing|extra|bloodied|only if|able to|you can|moves away|other than/;
+  function aura(text, name, before) {
+    var out = [];
+    String(text || '')
+      .split(/(?<=\.)\s+/)
+      .forEach(function (raw) {
+        var s = raw.toLowerCase().replace(/(takes) ((?:\w+ (?:and \w+ )?)?)damage equal to ([^.,]+?)(?=[.,]| and | if |$)/, '$1 $3 $2damage'),
+          m = AURA.exec(s),
+          dmg = m && !AURA_NOT.test(s) ? damageOf(s, false) : '';
+        if (!dmg) return;
+        var dur = /stance|form/.test(s) ? ' 조우' : durOf(s, false),
+          zone = [
+            '영역 ' +
+              (String(name || '')
+                .replace(/[|\n]/g, ' ')
+                .trim() || '두른 기운') +
+              dur,
+            '폭발 1',
+            m[1] === 'enemy' ? '적' : '나빼고',
+            '따라감',
+            (m[2] === 'start' ? '시작' : '끝') + ': ' + dmg
+          ].join(' | ');
+        if (root.D4EFx.parse(zone, false).errs.length) return;
+        out.push((before || '') + zone);
+        if (/hits (?:or misses )?you/.test(s))
+          out.push(
+            (before || '') + '기타 나를 공격한 적은 ' + dmg.replace(/^피해 (\S+)(?: (\S+))?$/, '$2 피해 $1').trim() + ' 자신' + (dur || ' 내다음턴끝')
+          );
+      });
+    return out;
+  }
+  root.D4EFxZone = { read: read, strip: strip, aura: aura };
   if (typeof module !== 'undefined') module.exports = root.D4EFxZone;
 })(typeof window !== 'undefined' ? window : globalThis);

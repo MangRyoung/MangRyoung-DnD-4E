@@ -81,13 +81,7 @@
         act = ACT_KO[lc(sp['Action Type'] || '')] || '',
         t = T[p.id] || itemTr(T, p) || {},
         f = t.f || {},
-        eff0 = short(
-          f['Hit'] ||
-            f['Effect'] ||
-            (function (x) {
-              return x && glossAuto ? gsub(x) : x;
-            })(sp['Hit'] || sp['Effect'] || '')
-        );
+        eff0 = short(riderPlain(riderPlan(p, ctx), f, sp, f['Hit'] ? 'Hit' : f['Effect'] ? 'Effect' : sp['Hit'] ? 'Hit' : 'Effect'));
       var rng = f['Attack Type'] || gsub(String(sp['Attack Type'] || '').replace(/\s*\([^)]*\blevel\b[^)]*\)/gi, '')).replace(/\s+/g, ' ');
       var lvN = pwLevel(p, slotLv),
         lvTag = subOf[p.id] || isBasicPw(p) || !lvN ? '' : '<i class="op-lv" title="' + lvN + '레벨 칸">' + lvN + '</i>',

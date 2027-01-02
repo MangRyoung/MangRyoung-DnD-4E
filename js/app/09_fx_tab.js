@@ -16,7 +16,8 @@
         name
       ),
       sum = summonLine(el || { sp: sp, n: name }),
-      en = D4EFx.suggest(sp, isAtk).concat(zone || [], sum || []);
+      aura = D4EFxZone.aura(sp['Hit'], name, '명중: ').concat(D4EFxZone.aura(sp['Effect'], name, isAtk ? '효과: ' : '')),
+      en = D4EFx.suggest(sp, isAtk).concat(zone || [], aura, sum || []);
     if (en.length > (zone ? 1 : 0) + (sum ? 1 : 0) || !D4EFxKo.hasKo(sp)) return en;
     return D4EFxKo.power(sp, isAtk, name);
   }
@@ -104,9 +105,8 @@
       actx = { r: res, ch: cur },
       txt = function (p, k) {
         var t = T[p.id],
-          f = (t && t.f) || {},
-          sp = p.sp || {};
-        return String(f[k] || (glossAuto ? gsub(sp[k] || '') : sp[k] || ''));
+          f = (t && t.f) || {};
+        return String(riderPlain(riderPlan(p, actx), f, p.sp || {}, k));
       };
     var SUG = {},
       cards = list
@@ -115,7 +115,7 @@
             isAtk = !!attackInfo(p, actx),
             have = cur.fx[p.id] || '',
             mk = MK.fx(p0.n),
-            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(pickedSp(p0, actx), isAtk, nm(p0), p0)),
+            sug = (SUG[p.id] = mk ? mk.split('\n') : riderSuggest(p0, actx, isAtk)),
             pr = F.parse(have, isAtk),
             u = usageClass(p),
             same = have && sug.join('\n') === F.str(pr.ops, isAtk);

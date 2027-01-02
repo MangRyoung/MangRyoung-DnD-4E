@@ -166,7 +166,7 @@
       inh = st['inherent attack'] || 0;
     var W = db.byId[q.main],
       Wm = db.byId[q.mainM],
-      I = db.byId[q.implM] || db.byId[q.impl],
+      I = db.byId[q.implM] || implBase(q),
       O = db.byId[q.off],
       Om = db.byId[q.offM];
     var has = function (n) {
@@ -188,16 +188,16 @@
         W: die[1] + 'd' + die[2],
         WMax: +die[1] * +die[2],
         Dmg: enh,
-        Crit: critRoll(ch, slot, m, w),
+        Crit: critRoll(ch, slot, m, w, inh),
         Brutal: brutalOf(w)
       };
     };
     var s1 = wset(W, Wm, 'main'),
       s2 = I
-        ? { hit: half + Math.max(inh, plusN(I)), W: '1d4', WMax: 4, Dmg: Math.max(inh, plusN(I)), Crit: critRoll(ch, 'impl', I) }
+        ? { hit: half + Math.max(inh, plusN(I)), W: '1d4', WMax: 4, Dmg: Math.max(inh, plusN(I)), Crit: critRoll(ch, 'impl', I, null, inh) }
         : O && O.t === 'Weapon'
           ? wset(O, Om, 'off')
-          : { hit: half + inh, W: '1d4', WMax: 4, Dmg: inh, Crit: '0' };
+          : { hit: half + inh, W: '1d4', WMax: 4, Dmg: inh, Crit: critRoll(ch, '', null, null, inh) };
     /* 캠페인 매크로는 Hit 과 Hit2 를 값으로 견주므로, 둘이 같으면 공격 줄이 두 번 찍힌다. 같을 때는 Hit2 를 1 낮추고 그만큼 능력 쪽 보정에 얹는다 */
     if (s2.hit === s1.hit) s2.hit -= 1;
     var P = {
@@ -258,7 +258,7 @@
         sp = p.sp || {};
       for (var i = 1; i < arguments.length; i++) {
         var k = arguments[i];
-        if (f[k] || sp[k]) return safe(f[k] || (glossAuto ? gsub(sp[k]) : sp[k]));
+        if (f[k] || sp[k]) return safe(riderPlain(p._rider, f, sp, k));
       }
       return '';
     };
@@ -306,7 +306,7 @@
         else mtList.push(p);
       });
     mtList.forEach(function (p) {
-      p = eff(p, ch);
+      p = withRider(eff(p, ch), ctx);
       var sp = p.sp,
         u = usageClass(p),
         t = T[p.id] || {},
@@ -338,6 +338,11 @@
           txt(p, 'Requirement', 'Requirements') ? '요구 조건: ' + txt(p, 'Requirement', 'Requirements') : '',
           sp['하우스룰'] ? '하우스룰: ' + safe(sp['하우스룰']) : ''
         ]
+          .concat(
+            riderNotes(p._rider, function (k) {
+              return pickAbility(txt(p, k), p, ctx);
+            })
+          )
           .filter(Boolean)
           .join('<br>'),
         A_Memo: '',
