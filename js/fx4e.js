@@ -1676,6 +1676,14 @@
     ['weakened', '약화']
   ];
   var EN_AB = { strength: '근력', constitution: '건강', dexterity: '민첩', intelligence: '지능', wisdom: '지혜', charisma: '매력' };
+  var SELF_VEIL = {
+    insubstantial: '기타 비실체',
+    invisible: '상태 투명',
+    concealment: '기타 은폐',
+    'total concealment': '기타 완전 은폐',
+    cover: '기타 엄폐',
+    'superior cover': '기타 완전 엄폐'
+  };
   var EN_TY = {
     fire: '화염',
     cold: '냉기',
@@ -1803,14 +1811,11 @@
         return '기타 순보 불가 대상' + (d || ' 내다음턴끝');
       }
     ],
+    /* 01-02 망령 「은폐 -2, 투명 -5 명중 벌점을 자동으로 넣을까요?」 → 「자동으로 넣기」: concealment = 은폐(전에는 엄폐로 잘못 옮겼다) · cover = 엄폐. 맵툴 Lib:4E `cc_why` 가 이 이름을 읽어 벌점을 셈한다 */
     [
-      /\byou (?:become|are|gain|have) (insubstantial|invisible|concealment|total concealment)\b(?! to)/,
+      /\byou (?:become|are|gain|have) (insubstantial|invisible|concealment|total concealment|cover|superior cover)\b(?! to)/,
       function (m, d) {
-        return (
-          { insubstantial: '기타 비실체', invisible: '상태 투명', concealment: '기타 엄폐', 'total concealment': '기타 완전 엄폐' }[m[1]] +
-          ' 자신' +
-          (d || ' 내다음턴끝')
-        );
+        return SELF_VEIL[m[1]] + ' 자신' + (d || ' 내다음턴끝');
       }
     ],
     [
