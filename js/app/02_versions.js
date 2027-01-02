@@ -1,7 +1,7 @@
   /* ── 조각 02_versions.js — 버전(같은 캐릭터의 여러 판) ── */
   /* ---------- 버전: 같은 캐릭터의 여러 판(10레벨 · 12레벨 …)을 시트 안에 보관 ----------
    * 보관하는 것은 레벨 · 능력치 · 고르기 · 장비 · 고친 파워 · 홈브류 · 패시브 · 세팅. 이름 · 포트 · 설정 · 번역 · 팀은 모든 버전이 같이 쓴다. */
-  var VKEYS = ['level', 'abilities', 'abMode', 'choices', 'eq', 'equip', 'grants', 'ed', 'hb', 'hbx', 'st', 'pg', 'fx', 'set', 'setInit'];
+  var VKEYS = ['level', 'abilities', 'abMode', 'choices', 'eq', 'abPick', 'equip', 'grants', 'ed', 'hb', 'hbx', 'st', 'pg', 'fx', 'set', 'setInit'];
   function snapOf(ch) {
     var o = {};
     VKEYS.forEach(function (k) {

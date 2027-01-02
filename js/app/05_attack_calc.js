@@ -87,6 +87,8 @@
   }
   function calcAttack(p, ctx, W, I, enhItem, atkText, hitText) {
     W = effW(W, ctx.r);
+    atkText = pickAbility(atkText, p, ctx);
+    hitText = pickAbility(hitText, p, ctx);
     var r = ctx.r,
       ch = ctx.ch,
       sp = p.sp || {},
@@ -97,8 +99,7 @@
     var lvA = st['level'] || ch.level || 1,
       aLines = String(atkText || '').split('\n'),
       aBase = aLines[0],
-      flatOv = null,
-      ABR = /Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma/g;
+      flatOv = null;
     aLines.slice(1).forEach(function (l) {
       var m = /Level (\d+):\s*(.*)/.exec(l),
         n;
@@ -142,20 +143,6 @@
       return '';
     });
     if (flatOv != null) flat = flatOv;
-    /* 능력치를 골라 쓰는 파워("Intelligence, Wisdom, or Charisma + 4 vs. Will", "highest ability modifier"): 가장 높은 것으로. 무기 파워는 손에 따라 갈리는 것(근접 근력 · 원거리 민첩)이라 건드리지 않는다 */
-    if (!/(^|,)\s*weapon/i.test(String(sp['Keywords'] || ''))) {
-      var abs = /highest ability/i.test(atkText)
-          ? ['Strength', 'Constitution', 'Dexterity', 'Intelligence', 'Wisdom', 'Charisma']
-          : atkText.match(ABR) || [],
-        dfm = /vs\.?\s+(AC|Fortitude|Reflex|Will)/i.exec(atkText);
-      if (abs.length > 1 && dfm) {
-        var bestA = abs[0];
-        abs.forEach(function (x) {
-          if ((st[lc(x)] || 10) > (st[lc(bestA)] || 10)) bestA = x;
-        });
-        atkText = bestA + ' vs. ' + dfm[1];
-      }
-    }
     /* 근접 무기로는 원거리 기본 공격을 못 한다(사거리 없는 무기는 빼고 계산) */
     if (W && /^ranged basic attack$/i.test(p.n) && !wsp['Range'] && !/thrown/i.test(wsp['Properties'] || '')) {
       W = null;

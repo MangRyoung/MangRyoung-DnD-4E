@@ -332,7 +332,7 @@
         range: txt(p, 'Attack Type'),
         Trigger: txt(p, 'Trigger'),
         Target: txt(p, 'Target', 'Targets', 'Primary Target') || '-',
-        Effect: txt(p, 'Effect'),
+        Effect: pickAbility(txt(p, 'Effect'), p, ctx),
         Special: [
           txt(p, 'Special'),
           txt(p, 'Requirement', 'Requirements') ? '요구 조건: ' + txt(p, 'Requirement', 'Requirements') : '',
@@ -361,8 +361,8 @@
         return;
       }
       mtAttack(a, m, P);
-      a.Description = txt(p, 'Hit');
-      a.Miss = txt(p, 'Miss');
+      a.Description = pickAbility(txt(p, 'Hit'), p, ctx);
+      a.Miss = pickAbility(txt(p, 'Miss'), p, ctx);
       powers.push(grantTag(p, r, { nonatk: 0, util: isUtil, args: a }));
     });
     /* 장비의 속성 · 파워와 홈브류 특성도 버튼으로: 굴림 없이 내용만 찍는 비공격 틀을 쓴다 */

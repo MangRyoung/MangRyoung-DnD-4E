@@ -115,7 +115,7 @@
             isAtk = !!attackInfo(p, actx),
             have = cur.fx[p.id] || '',
             mk = MK.fx(p0.n),
-            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(p0.sp || {}, isAtk, nm(p0), p0)),
+            sug = (SUG[p.id] = mk ? mk.split('\n') : fxSuggest(pickedSp(p0, actx), isAtk, nm(p0), p0)),
             pr = F.parse(have, isAtk),
             u = usageClass(p),
             same = have && sug.join('\n') === F.str(pr.ops, isAtk);

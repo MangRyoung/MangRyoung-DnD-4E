@@ -91,6 +91,7 @@
         stand: d.stand || '',
         cut: d.cut || '',
         hidePw: d.hidePw || [],
+        abPick: d.abPick || {},
         fx: d.fx || {},
         level: d.level || 1,
         abilities: d.abilities || {},

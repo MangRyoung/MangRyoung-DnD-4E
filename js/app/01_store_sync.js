@@ -357,6 +357,7 @@
         stand: ch.stand || '',
         cut: ch.cut || '',
         hidePw: ch.hidePw || [],
+        abPick: ch.abPick || {},
         fx: ch.fx || {},
         sumImg: ch.sumImg || {},
         level: ch.level,
@@ -392,6 +393,7 @@
     n.cut = d.cut || '';
     D4EForms.copy(n, d);
     n.hidePw = (d.hidePw || []).slice();
+    n.abPick = Object.assign({}, d.abPick);
     n.abilities = Object.assign({}, d.abilities || {});
     n.choices = JSON.parse(JSON.stringify(d.choices || {}));
     n.eq = JSON.parse(JSON.stringify(d.eq || {}));

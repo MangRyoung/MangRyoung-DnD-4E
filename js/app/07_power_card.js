@@ -320,6 +320,7 @@
           : '') +
         (ai.tool ? '<small' + (ai.noTool ? ' class="notool"' : '') + '>' + esc(ai.tool) + ' ▾</small>' : '<small>▾</small>') +
         '</div>';
+    h += abilityPicker(p);
     h +=
       '<div class="pb">' +
       (p.fl ? '<p class="pfl">' + (tv && TR(p) && TR(p).fl ? esc(TR(p).fl) : esc(p.fl)) + '</p>' : '') +
