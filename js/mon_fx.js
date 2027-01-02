@@ -115,16 +115,16 @@
    * 조건을 못 읽은 「~할 때 · when …」 문장은 추천하지 않는다 */
   var TRAIT_CND = [
     [
-      /\bwhile (?:it is |you are |the [\w ]+ is )?bloodied|반죽음 상태인 동안|반죽음 상태일 때|반죽음일 때|자신이 반죽음|피투성이인 동안/i,
+      /\bwhile (?:it is |you are |the [\w ]+ is )?bloodied|(?<!(?:상대|대상|적|공격자)[가이] )(?:반죽음 상태인 동안|반죽음 상태일 때|반죽음일 때)|자신이 반죽음|피투성이인 동안/i,
       '자신혈흔'
     ],
     [/HP가\s*가득\s*찬 (?:대상|적)|HP가 최대인 (?:대상|적)|at full hit points|that (?:is|are) at maximum hit points/i, '대상만피'],
     [
-      /(?:against|to|attacking) (?:a |any )?bloodied|bloodied (?:targets?|enemies|creatures?)|혈흔 상태인 (?:대상|적)|반죽음 상태인 (?:대상|적)|반죽은 (?:대상|적)/i,
+      /(?:against|to|attacking|attacks? (?:made )?by) (?:a |any )?bloodied|bloodied (?:targets?|enem(?:y|ies)|creatures?)|(?:혈흔|반죽음|부상|블러디드)(?: 상태)?(?:인|의)? (?:상대|대상|적|크리처)|반죽은 (?:상대|대상|적|크리처)|(?:상대|대상|적|공격자)[가이] (?:혈흔|반죽음|부상|블러디드)/i,
       '대상혈흔'
     ],
     [/combat advantage|전투\s*우위/i, '전투우위'],
-    [/(?:against|to) (?:a |any )?prone|prone (?:targets?|enemies)|넘어진 (?:대상|적)/i, '대상넘어짐'],
+    [/(?:against|to) (?:a |any )?prone|prone (?:targets?|enemies)|넘어진 (?:상대|대상|적)/i, '대상넘어짐'],
     [/\bcharg|돌격/i, '돌격'],
     [/opportunity attack|기회\s*공격/i, '기회공격']
   ];
@@ -135,6 +135,32 @@
       '피해'
     ]
   ];
+  /* 01-02 망령 「상대가 블러디드일 때 날 칠 때 … 모든 디펜스」: 조건 붙은 방어 보정. 조건 없는 것은 시트 수치가 맡고, 맵툴이 치는 쪽에서 볼 수 없는 조건(전투 우위 · 돌격)은 추천하지 않는다 */
+  var TRAIT_DEF = [
+      [/\+(\d+) (?:\w+ )?bonus to all defenses|모든 (?:방어|디펜스)[^.]*?\+\s*(\d+)/i, '모든방어'],
+      [/\+(\d+) (?:\w+ )?bonus to AC\b|\bAC[^.]*?\+\s*(\d+)/i, 'AC'],
+      [/\+(\d+) (?:\w+ )?bonus to Fortitude|(?:인내|Fort)[^.]*?\+\s*(\d+)/i, '인내'],
+      [/\+(\d+) (?:\w+ )?bonus to Reflex|(?:반사|Ref)[^.]*?\+\s*(\d+)/i, '반사'],
+      [/\+(\d+) (?:\w+ )?bonus to Will|(?:의지|Will)[^.]*?\+\s*(\d+)/i, '의지']
+    ],
+    DEF_CND = /^(?:대상혈흔|대상넘어짐|대상만피|기회공격|자신혈흔)$/;
+  function traitDefense(sen, conds) {
+    if (!conds.length || !conds.every(c => DEF_CND.test(c))) return '';
+    var mods = TRAIT_DEF.map(function (r) {
+      var m = r[0].exec(sen);
+      return m ? r[1] + '+' + (m[1] || m[2]) : '';
+    }).filter(Boolean);
+    if (/^모든방어/.test(mods[0] || '')) mods = mods.slice(0, 1);
+    return mods.length ? '상시: 보정 ' + mods.join(',') + ' ' + conds.join('+') : '';
+  }
+  function traitConds(sen, useBl) {
+    var cs = [];
+    TRAIT_CND.forEach(function (c) {
+      if (c[0].test(sen) && cs.indexOf(c[1]) < 0) cs.push(c[1]);
+    });
+    if (useBl && cs.indexOf('자신혈흔') < 0) cs.push('자신혈흔');
+    return cs;
+  }
   /* 아군 · 오라 안의 다른 크리처에게 주는 것(자기 굴림이 아님), 쓰면 켜지는 특성(조우 · 일일 · 재충전), 못 읽는 조건(「드로우 아군 5칸 안에서」)은 손으로 */
   var TRAIT_OTHERS =
       /\ball(?:y|ies)\b|\brider\b|\bmount\b|탑승자|until the end of|다음 턴 끝까지|종료\s*시?까지|끝날 때까지|\bin the aura\b|\bwithin the aura\b|아군|오라 안/i,
@@ -152,15 +178,13 @@
       .split(/(?<=[.;])\s+/)
       .forEach(function (sen) {
         if (TRAIT_OTHERS.test(sen)) return;
+        var guard = traitDefense(sen, traitConds(sen, useBl));
+        if (guard && out.indexOf(guard) < 0) out.push(guard);
         TRAIT_MOD.forEach(function (r) {
           var m = r[0].exec(sen);
           if (!m) return;
           var n = m[1] || m[2] || m[3] || m[4],
-            cs = [];
-          TRAIT_CND.forEach(function (c) {
-            if (c[0].test(sen) && cs.indexOf(c[1]) < 0) cs.push(c[1]);
-          });
-          if (useBl && cs.indexOf('자신혈흔') < 0) cs.push('자신혈흔');
+            cs = traitConds(sen, useBl);
           var rest = sen.replace(/\([^)]*\)/g, '');
           if (!cs.length && TRAIT_QUAL.test(rest)) return;
           if (/\bmelee\b|근접/i.test(sen) && !/돌격|charg/i.test(sen)) cs.unshift('근접');

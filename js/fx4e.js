@@ -13,6 +13,7 @@
  *          막기 AC+4,반사+4 (방금 나를 맞힌 공격 하나를 다시 견줘, 빗나감이 되면 피해 · 효과를 되돌린다)
  *          전투우위 나에게 | 아군에게 | 모두에게 (대상이 누구에게 전투 우위를 주는지) · 얻기 [아군모두] (내 공격이 전투 우위) · 이공격 — 뒤에 한번 을 적으면 공격 한 번에 풀린다
  *          횟수 2 (조우 · 일일 파워를 몇 번 쓰면 다 쓴 것으로 치는지)
+ *   상시: 보정 모든방어+1 상대혈흔  — 방어 보정의 조건은 나를 치는 쪽을 본다(반죽음인 상대가 나를 칠 때). 상대혈흔 = 대상혈흔, 기회공격 · 근접 · 원거리 … 도 같다
  *   늘 켜진 능력(상시: 는 안 적어도 된다) : 험지무시 [물·늪] | 밀림감소 2 | 내성보너스 +5 [지속피해 | 감속,고정] | 저항 2 [화염] [무기공격] [중첩] | 취약 5 [화염] | 재생 5 | 이동력 +2 | 면역 넘어짐,감속
  *   강화 고를것 | 바꿀 것 | 바꿀 것 …  — 이미 있는 파워를 세게 하거나 바꾼다. 상시: 를 붙이면 늘, 안 붙이면 다음에 쓰는 그런 파워 하나만
  *     고를 것 : 모든 | 근접 원거리 근거리 범위 상시 조우 일일 간략 … (+ 로 묶음) | 분류:비약 | 파워 이름
@@ -61,13 +62,13 @@
     var ps = String(t).split('+');
     if (
       !ps.every(function (x) {
-        return CND[x];
+        return CND[CND_ALIAS[x] || x];
       })
     )
       return '';
     return ps
       .map(function (x) {
-        return CND[x];
+        return CND[CND_ALIAS[x] || x];
       })
       .join('+');
   }
@@ -145,6 +146,24 @@
       kl: '지난 라운드 처치',
       ot: '맹세 대상',
       tf: 'HP 가 가득 찬 대상에게'
+    },
+    /* 01-02 망령 「상대가 블러디드일 때 날 칠 때 … 모든 디펜스」: 늘 켜진 방어 보정의 조건은 나를 치는 쪽을 본다(맵툴 Lib:4E ps_vs) */
+    CND_VS = {
+      m: '근접 공격에 대해',
+      r: '원거리 공격에 대해',
+      tb: '반죽음 상태인 상대가 칠 때',
+      tp: '넘어진 상대가 칠 때',
+      chg: '돌격해 올 때',
+      oa: '기회 공격에 대해',
+      tf: 'HP 가 가득 찬 상대가 칠 때'
+    },
+    CND_ALIAS = {
+      '상대혈흔': '대상혈흔',
+      '상대반죽음': '대상혈흔',
+      '대상반죽음': '대상혈흔',
+      '자신반죽음': '자신혈흔',
+      '상대넘어짐': '대상넘어짐',
+      '상대만피': '대상만피'
     };
   /* 맵툴 상태 이름 = Lib:4E fx_add 의 목록 */
   var ST = [
@@ -1426,9 +1445,21 @@
     });
   }
 
+  /* 방어만 바꾸는 상시 보정의 조건 이름: 나를 치는 쪽에서 본 말로 */
+  function defenseWhen(c) {
+    return /^has:/.test(c)
+      ? cl(c)
+      : c
+          .split('+')
+          .map(function (x) {
+            return CND_VS[x] || CND_L[x];
+          })
+          .join(' + ');
+  }
   /* 상시 보정. 방어는 있을 때만 싣는다(맵툴 fx_mods 가 읽음 — 몬스터 부위의 「성한 동안 AC +2」 같은 것) */
   function alwaysMod(md, c, lab) {
-    var x = { w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: c || '', lab: (c ? cl(c) + ' ' : '') + lab.join(' · ') };
+    var when = c ? (md.hit || md.dmg ? cl(c) : defenseWhen(c)) + ' ' : '',
+      x = { w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: c || '', lab: when + lab.join(' · ') };
     ['AC', 'Fort', 'Reflex', 'Will'].forEach(function (k) {
       if (md[k]) x[k] = md[k];
     });
@@ -1887,6 +1918,7 @@
   }
   root.D4EFx = {
     advantageKo: advantageKo,
+    defenseWhen: defenseWhen,
     alwaysRow: alwaysRow,
     triggerRow: triggerRow,
     condLabel: function (c) {

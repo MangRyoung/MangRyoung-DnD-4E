@@ -311,6 +311,14 @@
     '조우': '조우 끝까지',
     '_man': '일어날 때까지'
   };
+  /* 늘 켜진 보정 한 줄의 앞말: 방어만 바꾸면 「… 상대가 칠 때 → 내 방어」 */
+  function pasModWhen(o) {
+    var defense = o.m.every(function (x) {
+      return !/^(hit|dmg|ahit|admg)$/.test(MODK_EN(x[0]));
+    });
+    if (!defense) return (o.c ? D4EFx.condLabel(o.c) + ' → ' : '언제나 → ') + '내 굴림에 ';
+    return (o.c ? D4EFx.defenseWhen(o.c) + ' → ' : '언제나 → ') + '내 ';
+  }
   function pasOpKo(o) {
     var who = o.to === 's' ? '나' : '대상',
       d = o.d ? ' · ' + (PAS_DUR_KO[o.d] || o.d) : '',
@@ -325,7 +333,7 @@
             })
             .join(', ')
         : '';
-    if (o.k === 'mod' && o.w === 'p') return (o.c ? D4EFx.condLabel(o.c) + ' → ' : '언제나 → ') + '내 굴림에 ' + mods;
+    if (o.k === 'mod' && o.w === 'p') return pasModWhen(o) + mods;
     if (o.k === 'mod') return who + ' ' + mods + d;
     if (o.k === 'give') return who + '에게 「' + o.n + '」' + d;
     if (o.k === 'st') return who + '에게 ' + o.s.join(', ') + d;
