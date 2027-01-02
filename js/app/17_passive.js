@@ -217,6 +217,7 @@
           key: 'k:' + k + ':' + x.src,
           g: 'cond',
           n: (x.v > 0 ? '+' : '') + x.v + ' ' + (gloss(k) || k),
+          see: signed(x.v) + ' ' + statLook(k)[0],
           text: g(x.cond) + (se ? ' (' + se.n + ')' : ''),
           el: se ? se.id : ''
         });

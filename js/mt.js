@@ -1322,7 +1322,7 @@
       '<details><summary>수치 미리 보기</summary><div class="mtprev">' +
       Object.keys(d.props)
         .map(function (k) {
-          return '<span>' + he(k) + ' <b>' + he(d.props[k]) + '</b></span>';
+          return '<span><small>' + he(k) + '</small><b>' + he(d.props[k]) + '</b></span>';
         })
         .join('') +
       '</div>' +
@@ -1334,7 +1334,9 @@
         .map(function (p) {
           var a = p.args;
           return (
-            '<tr><td>' +
+            '<tr' +
+            (p.nonatk ? ' class="non"' : '') +
+            '><td>' +
             he(a.pname) +
             '</td><td>' +
             (p.nonatk

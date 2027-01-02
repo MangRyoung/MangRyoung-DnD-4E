@@ -118,7 +118,8 @@
         mech
           .map(function (c) {
             used[c.k] = 1;
-            return '<div><small>' + c.label + '</small><span>' + c.html + '</span></div>';
+            var look = cellLook(c.label);
+            return '<div class="tn-' + look[2] + '"><small>' + lookIcon(look[1]) + c.label + '</small><span>' + c.html + '</span></div>';
           })
           .join('') +
         '</div>';
@@ -134,19 +135,14 @@
       feats.forEach(function (x) {
         var t = x.el;
         var tt = TR(t),
-          tvw = tview(t),
-          sd = t.sp && t.sp['Short Description'];
+          tvw = tview(t);
         h +=
           '<details class="ft" data-ftid="' +
           esc(t.id) +
           '"><summary>' +
           (tvw && tt && tt.n ? esc(tt.n) + ' <small class="hint">' + esc(t.n) + '</small>' : esc(t.n)) +
           (x.lv > 1 ? ' <span class="badge">' + x.lv + '레벨</span>' : '') +
-          (sd
-            ? ' <span class="hint">' +
-              esc(tvw && tt && tt.f && tt.f['Short Description'] ? tt.f['Short Description'] : glossAuto && tvw ? gsub(sd) : sd) +
-              '</span>'
-            : '') +
+          shortHint(t) +
           '</summary>' +
           (RICH_TYPES.test(t.t) ? '<p>' + rich(t.body || '') + '</p>' : cardHtml(t)) +
           '</details>';
@@ -340,7 +336,7 @@
     var chips = '',
       rows = '';
     cardCells(e).forEach(function (c) {
-      if (c.chip) chips += '<div><small>' + esc(c.label) + '</small><span>' + c.html + '</span></div>';
+      if (c.chip) chips += '<div><small>' + lookIcon(cellLook(c.label)[1]) + ' ' + esc(c.label) + '</small><span>' + c.html + '</span></div>';
       else rows += '<div class="pr' + (c.k === '하우스룰' ? ' hr' : '') + '"><b>' + esc(c.label) + '</b><span>' + c.html + '</span></div>';
     });
     var pre = readablePre(e);

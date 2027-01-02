@@ -624,7 +624,6 @@
       }
       if (!w) return;
       var k = w.getAttribute('data-why'),
-        rows = r.breakdown[k] || [],
         why = box.querySelector('#why');
       if (!why.hidden && why.getAttribute('data-k') === k) {
         why.hidden = true;
@@ -632,31 +631,7 @@
       }
       why.hidden = false;
       why.setAttribute('data-k', k);
-      why.innerHTML =
-        '<button class="mini ghost wx" data-whyx="1">닫기</button><b>' +
-        esc(k) +
-        ' = ' +
-        (r.stats[k] || 0) +
-        '</b><br>' +
-        rows
-          .map(function (x) {
-            var se = db.byId[x.src],
-              src = !se ? x.src : se.t === 'Level' ? se.n + '레벨 기본 규칙' : se.n + ' (' + typeKo(se.t) + ')';
-            return (
-              '<span class="' +
-              (x.off ? 'off' : '') +
-              '">' +
-              (x.v >= 0 ? '+' : '') +
-              x.v +
-              ' ' +
-              esc(src) +
-              (x.type ? ' [' + esc(x.type) + ']' : '') +
-              (x.cond ? ' — ' + esc(x.cond) : '') +
-              '</span>'
-            );
-          })
-          .join('<br>') +
-        '<br><span class="hint">줄 그어진 것은 겹치지 않아 빠졌거나 조건부 보너스예요.</span>';
+      why.innerHTML = whyHtml(r, k);
     };
   }
 

@@ -106,7 +106,7 @@
       if (pasIs('nm', it.key)) return pasInput('nm', it.key, it.n, ' placeholder="이름"');
       return '<b class="pas-n"' + pasSpot('nm', it.key) + ' title="눌러서 이름 고치기">' + esc(it.n) + '</b>';
     }
-    return '<b class="pas-n"' + (mine && it.el ? ' data-el="' + esc(it.el) + '" title="눌러서 원문 보기"' : '') + '>' + esc(it.n) + '</b>';
+    return '<b class="pas-n"' + (mine && it.el ? ' data-el="' + esc(it.el) + '" title="눌러서 원문 보기"' : '') + '>' + esc(it.see || it.n) + '</b>';
   }
   /* 「따로 단추」: 맵툴 토큰에 이 효과만 자기 버튼으로. 꺼져 있을 때는 줄에 올렸을 때만 흐리게 */
   function pasSoloHtml(on, attr, label, tip, mine) {

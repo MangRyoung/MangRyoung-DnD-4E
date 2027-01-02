@@ -522,44 +522,29 @@
   function attackDetail(p, ctx) {
     var ai = attackInfo(p, ctx);
     if (!ai) return '';
-    var line = function (o) {
-      return (
-        '<div class="' +
-        (o.off ? 'off' : '') +
-        '"><b>' +
-        (o.v >= 0 ? '+' : '') +
-        o.v +
-        '</b> ' +
-        esc(o.label) +
-        (o.type ? ' <i>[' + esc(gloss(o.type + ' Bonus') || o.type) + ']</i>' : '') +
-        (o.scope ? ' <small>' + esc(o.scope) + '</small>' : '') +
-        (o.cond ? ' <small>— ' + esc(glossAuto ? gsub(o.cond) : o.cond) + '</small>' : '') +
-        '</div>'
-      );
-    };
     var block = function (x, title) {
-      var h = '<div class="padc"><strong>' + title + (x.sure ? ' · ' : ' · 공격 ') + esc(atkWords(x)) + '</strong>' + x.A.map(line).join('');
+      var h = '<div class="padc"><strong>' + title + (x.sure ? ' · ' : ' · 공격 ') + esc(atkWords(x)) + '</strong>' + x.A.map(bonusLine).join('');
       if (x.dmg)
         h +=
           '<strong>피해 ' +
           esc(x.dmg) +
           '</strong>' +
-          (x.dice ? '<div><b>' + esc(x.dice) + '</b> 주사위</div>' : '') +
-          x.D.map(line).join('') +
-          (x.crit ? '<div><b>치명타</b> ' + esc(x.crit) + '</div>' : '');
+          (x.dice ? '<div class="bl"><b>' + esc(x.dice) + '</b><span>주사위</span></div>' : '') +
+          x.D.map(bonusLine).join('') +
+          (x.crit ? '<div class="bl"><b class="cr">치명타</b><span>' + esc(x.crit) + '</span></div>' : '');
       if (x.condA.length || x.condD.length)
         h +=
           '<strong class="cnh">조건부 (위 숫자에 넣지 않음)</strong>' +
           x.condA
             .map(function (o) {
               o = Object.assign({}, o, { label: '공격 · ' + o.label });
-              return line(o);
+              return bonusLine(o);
             })
             .join('') +
           x.condD
             .map(function (o) {
               o = Object.assign({}, o, { label: '피해 · ' + o.label });
-              return line(o);
+              return bonusLine(o);
             })
             .join('');
       return h + '</div>';

@@ -54,11 +54,9 @@
         .map(function (e) {
           return (
             '<details class="ft cfd"><summary>' +
-            esc(tview(e) && TR(e) && TR(e).n ? TR(e).n : nm(e)) +
+            esc(koOr(e)) +
             (e.sp && e.sp['하우스룰'] ? ' <span class="badge">하우스룰</span>' : '') +
-            (e.sp && e.sp['Short Description']
-              ? ' <span class="hint">' + esc(glossAuto ? gsub(e.sp['Short Description']) : e.sp['Short Description']) + '</span>'
-              : '') +
+            shortHint(e) +
             '</summary>' +
             cardHtml(e) +
             '</details>'
@@ -203,6 +201,12 @@
         : '')
     );
   }
+  /* 시트 머리에 이미 자리가 있는 수치 */
+  var SHOWN_STATS = /^(hit points|healing surges|healing surge value|ac|(fortitude|reflex|will) defense|speed|initiative|inherent defense)$/;
+  function statBox(k, v) {
+    var look = sheetLook(k);
+    return '<div class="tn-' + look[2] + '" data-why="' + esc(k) + '"><small>' + lookIcon(look[1]) + esc(look[0]) + '</small><b>' + v + '</b></div>';
+  }
   function sheetHtml(ch, r, who) {
     ch.tr = shTr(ch.tr);
     trCtx = { map: ch.tr, edit: ch === cur };
@@ -212,9 +216,6 @@
       half = Math.floor(ch.level / 2);
     var race = ownedOf(r, 'Race')[0],
       cls = ownedOf(r, 'Class')[0];
-    var st = function (k, label) {
-      return '<div data-why="' + esc(k) + '"><small>' + label + '</small><b>' + (s[k] || 0) + '</b></div>';
-    };
     var pmine = ch === cur,
       h =
         '<div class="shead">' +
@@ -270,15 +271,17 @@
       (s['healing surges'] || 0) +
       '<i>회</i></b></span></div>' +
       '<div class="vit mv">' +
-      (race ? st('speed', '이동 속도') : '<div title="이동 속도는 종족에서 와요. 종족을 고르면 채워져요"><small>이동 속도</small><b>—</b></div>') +
-      st('initiative', '우선권') +
+      (race
+        ? statBox('speed', s['speed'] || 0)
+        : '<div title="이동 속도는 종족에서 와요. 종족을 고르면 채워져요"><small>이동 속도</small><b>—</b></div>') +
+      statBox('initiative', s['initiative'] || 0) +
       '</div></div>';
     h +=
       '<div class="vit def">' +
-      st('ac', 'AC') +
-      st('fortitude defense', 'Fort') +
-      st('reflex defense', 'Ref') +
-      st('will defense', 'Will') +
+      statBox('ac', s['ac'] || 0) +
+      statBox('fortitude defense', s['fortitude defense'] || 0) +
+      statBox('reflex defense', s['reflex defense'] || 0) +
+      statBox('will defense', s['will defense'] || 0) +
       '</div></div></div>';
     if (s['inherent attack'] || s['inherent defense'])
       h +=
@@ -307,8 +310,7 @@
           esc(kn || sk.n) +
           (kn ? ' <small>' + esc(sk.n) + '</small>' : '') +
           '</span><b>' +
-          (v >= 0 ? '+' : '') +
-          v +
+          signed(v) +
           '</b></div>';
       });
     skl += '</div>';
@@ -492,38 +494,15 @@
           '</div>'
       );
     /* 그 밖의 보정: 계산은 됐지만 위에 자리가 없는 값들 + 조건부 보정 */
-    var OTH = {
-        'saving throws': '내성 굴림',
-        'death saving throws': '죽음 내성 굴림',
-        'attack rolls': '공격 굴림',
-        'damage rolls': '피해 굴림',
-        'damage': '피해',
-        'inherent attack': '내재 공격 · 피해',
-        'action points': '액션 포인트'
-      },
-      oth = '';
-    Object.keys(s)
+    var oth = Object.keys(s)
       .sort()
-      .forEach(function (k) {
-        if (!s[k]) return;
-        var lab = OTH[k],
-          m;
-        if (!lab && (m = /^resist:(.+)$/.exec(k))) lab = '저항 ' + (gloss(m[1]) || m[1]);
-        if (!lab && (m = /^(.+):(attack|damage)$/.exec(k)))
-          lab =
-            (m[2] === 'attack' ? '공격' : '피해') +
-            ' (' +
-            m[1]
-              .split(',')
-              .map(function (x) {
-                x = x.trim();
-                var e2 = db.byId[x.toUpperCase()];
-                return e2 ? e2.n : gloss(x.replace(/ group$/, '')) || x;
-              })
-              .join(' · ') +
-            ')';
-        if (lab) oth += '<div data-why="' + esc(k) + '"><small>' + esc(lab) + '</small><b>' + (s[k] > 0 ? '+' : '') + s[k] + '</b></div>';
-      });
+      .filter(function (k) {
+        return s[k] && !SHOWN_STATS.test(k) && sheetLook(k);
+      })
+      .map(function (k) {
+        return statBox(k, signed(s[k]));
+      })
+      .join('');
     var pas = passiveHtml(ch, r);
     if (oth || pas.n || ch === cur)
       h += sec(

@@ -275,7 +275,7 @@
           return by[y] - by[x];
         })
         .map(function (t) {
-          return '<tr><td>' + t + '</td><td>' + mb(by[t]) + '</td></tr>';
+          return '<tr><td>' + t + '<i style="width:' + Math.max(1, Math.round((100 * by[t]) / tot)) + '%"></i></td><td>' + mb(by[t]) + '</td></tr>';
         })
         .join('') +
       '<tr><td><b>합계</b></td><td><b>' +

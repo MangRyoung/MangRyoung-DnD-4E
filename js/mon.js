@@ -541,13 +541,13 @@
         '</div>';
     if (!m.trap || m.ac)
       h +=
-        '<div class="mb-def"><span><small>AC</small><b>' +
+        '<div class="mb-def"><span class="tn-ac"><small>AC</small><b>' +
         esc(m.ac) +
-        '</b></span><span><small>Fort</small><b>' +
+        '</b></span><span class="tn-fo"><small>Fort</small><b>' +
         esc(m.fort) +
-        '</b></span><span><small>Ref</small><b>' +
+        '</b></span><span class="tn-re"><small>Ref</small><b>' +
         esc(m.ref) +
-        '</b></span><span><small>Will</small><b>' +
+        '</b></span><span class="tn-wi"><small>Will</small><b>' +
         esc(m.will) +
         '</b></span></div>';
     h +=

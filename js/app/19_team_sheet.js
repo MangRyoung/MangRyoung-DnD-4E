@@ -406,14 +406,14 @@
         (s.surges || 0) +
         '</i></span></div>' +
         '<div class="tc-def">' +
-        cell('AC', s.ac || 0) +
-        cell('Fort', s.fort || 0) +
-        cell('Ref', s.ref || 0) +
-        cell('Will', s.will || 0) +
+        cell('AC', s.ac || 0, 'tn-ac') +
+        cell('Fort', s.fort || 0, 'tn-fo') +
+        cell('Ref', s.ref || 0, 'tn-re') +
+        cell('Will', s.will || 0, 'tn-wi') +
         '</div>' +
         '<div class="tc-row">' +
-        cell('이동', s.speed || 0) +
-        cell('우선권', sg(s.init || 0)) +
+        cell('이동', s.speed || 0, 'tn-mv') +
+        cell('우선권', sg(s.init || 0), 'tn-in') +
         (pw
           ? cell('상시', pw.at, 'at pwc" data-u="at') +
             cell('조우', pw.enc, 'enc pwc" data-u="enc') +

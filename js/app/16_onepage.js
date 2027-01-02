@@ -28,8 +28,8 @@
       .join(', ');
     var hp = s['hit points'] || 0,
       hsv = Math.floor(hp / 4) + (s['healing surge value'] || 0),
-      cell = function (l, v) {
-        return '<div><small>' + l + '</small><b>' + v + '</b></div>';
+      cell = function (l, v, tint) {
+        return '<div' + (tint ? ' class="tn-' + tint + '"' : '') + '><small>' + l + '</small><b>' + v + '</b></div>';
       };
     var slotLv = slotLevels(r),
       hidePw = ch.hidePw || [],
@@ -310,14 +310,14 @@
       cell('회복량', hsv) +
       cell('횟수', s['healing surges'] || 0) +
       '</div>' +
-      cell('이동', s['speed'] || 0) +
-      cell('우선권', sg(s['initiative'] || 0)) +
+      cell('이동', s['speed'] || 0, 'mv') +
+      cell('우선권', sg(s['initiative'] || 0), 'in') +
       '</div>' +
       '<div class="op-df">' +
-      cell('AC', s['ac'] || 0) +
-      cell('Fort', s['fortitude defense'] || 0) +
-      cell('Ref', s['reflex defense'] || 0) +
-      cell('Will', s['will defense'] || 0) +
+      cell('AC', s['ac'] || 0, 'ac') +
+      cell('Fort', s['fortitude defense'] || 0, 'fo') +
+      cell('Ref', s['reflex defense'] || 0, 're') +
+      cell('Will', s['will defense'] || 0, 'wi') +
       '</div></div></div>' +
       '<div class="op-sk">' +
       skills +

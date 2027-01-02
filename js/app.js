@@ -531,7 +531,7 @@
           return by[y] - by[x];
         })
         .map(function (t) {
-          return '<tr><td>' + t + '</td><td>' + mb(by[t]) + '</td></tr>';
+          return '<tr><td>' + t + '<i style="width:' + Math.max(1, Math.round((100 * by[t]) / tot)) + '%"></i></td><td>' + mb(by[t]) + '</td></tr>';
         })
         .join('') +
       '<tr><td><b>합계</b></td><td><b>' +
@@ -2620,44 +2620,29 @@
   function attackDetail(p, ctx) {
     var ai = attackInfo(p, ctx);
     if (!ai) return '';
-    var line = function (o) {
-      return (
-        '<div class="' +
-        (o.off ? 'off' : '') +
-        '"><b>' +
-        (o.v >= 0 ? '+' : '') +
-        o.v +
-        '</b> ' +
-        esc(o.label) +
-        (o.type ? ' <i>[' + esc(gloss(o.type + ' Bonus') || o.type) + ']</i>' : '') +
-        (o.scope ? ' <small>' + esc(o.scope) + '</small>' : '') +
-        (o.cond ? ' <small>— ' + esc(glossAuto ? gsub(o.cond) : o.cond) + '</small>' : '') +
-        '</div>'
-      );
-    };
     var block = function (x, title) {
-      var h = '<div class="padc"><strong>' + title + (x.sure ? ' · ' : ' · 공격 ') + esc(atkWords(x)) + '</strong>' + x.A.map(line).join('');
+      var h = '<div class="padc"><strong>' + title + (x.sure ? ' · ' : ' · 공격 ') + esc(atkWords(x)) + '</strong>' + x.A.map(bonusLine).join('');
       if (x.dmg)
         h +=
           '<strong>피해 ' +
           esc(x.dmg) +
           '</strong>' +
-          (x.dice ? '<div><b>' + esc(x.dice) + '</b> 주사위</div>' : '') +
-          x.D.map(line).join('') +
-          (x.crit ? '<div><b>치명타</b> ' + esc(x.crit) + '</div>' : '');
+          (x.dice ? '<div class="bl"><b>' + esc(x.dice) + '</b><span>주사위</span></div>' : '') +
+          x.D.map(bonusLine).join('') +
+          (x.crit ? '<div class="bl"><b class="cr">치명타</b><span>' + esc(x.crit) + '</span></div>' : '');
       if (x.condA.length || x.condD.length)
         h +=
           '<strong class="cnh">조건부 (위 숫자에 넣지 않음)</strong>' +
           x.condA
             .map(function (o) {
               o = Object.assign({}, o, { label: '공격 · ' + o.label });
-              return line(o);
+              return bonusLine(o);
             })
             .join('') +
           x.condD
             .map(function (o) {
               o = Object.assign({}, o, { label: '피해 · ' + o.label });
-              return line(o);
+              return bonusLine(o);
             })
             .join('');
       return h + '</div>';
@@ -3518,6 +3503,194 @@
       );
   }
 
+  /* ── 조각 07_look.js — 수치 · 칸의 그림글자와 색, 보정 한 줄, 수치 내역 ── */
+  /* 01-02 망령 「저런식으로 되있는 것들 전체적으로 다 꾸며줘 너무 무미건조하잖아 가시성도 별로고」:
+   * 회색 줄만 늘어놓던 표(고르기 비교 · 수치 내역 · 종족/클래스 칸 · 맵툴 미리 보기)가 여기 그림글자와 색을 같이 쓴다. */
+  var LOOK_ICON = {
+    heart: 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z',
+    plus: 'M12 5v14M5 12h14',
+    shield: 'M12 3l7.5 2.8v5.7c0 4.6-3.2 7.7-7.5 9.5-4.3-1.8-7.5-4.9-7.5-9.5V5.8z',
+    tower: 'M6 21V9.5M18 21V9.5M4.5 9.5V4h3.2v2.2h2.7V4h3.2v2.2h2.7V4h3.2v5.5zM10 21v-4.5a2 2 0 0 1 4 0V21M4 21h16',
+    wind: 'M3 9h11.5a2.7 2.7 0 1 0-2.6-3.5M3 13h16a2.7 2.7 0 1 1-2.6 3.5M3 17h8',
+    eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.3a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z',
+    speed: 'M5 6l6 6-6 6M12.5 6l6 6-6 6',
+    bolt: 'M13 2.5L5 13.5h6l-1 8 8-11h-6z',
+    sword: 'M20 4l-9.5 9.5M20 4h-4.5L8 11.5M20 4v4.5L12.5 16M6.5 12l5.5 5.5M8.7 15.3L4 20',
+    wand: 'M4 20L14.5 9.5M17 3v4M15 5h4M19.5 10.5v3M18 12h3M9 4v2.5M7.7 5.2h2.6',
+    book: 'M12 6.5C10 5 7 4.5 4 5v13.5c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5V20',
+    gem: 'M7 4.5h10l4 5.5-9 10L3 10zM3 10h18M9.5 10L12 20l2.5-10',
+    star: 'M12 3.5l2.6 5.4 5.9.800-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z',
+    talk: 'M4 5h16v11h-8.5L7 20v-4H4z',
+    coin: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v8M9.5 10.5h5M9.5 13.5h5',
+    weight: 'M6.5 9h11l2 11h-15zM12 9a2.7 2.7 0 1 1 0-5.4A2.7 2.7 0 0 1 12 9z',
+    tag: 'M4 4h8l8.5 8.5-8 8L4 12zM8.2 8.2h.01',
+    lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+    target: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v4M12 18v4M2 12h4M18 12h4',
+    size: 'M4 20L20 4M4 14v6h6M14 4h6v6',
+    link: 'M9.5 14.5l5-5M8 11l-2.5 2.5a3.5 3.5 0 0 0 5 5L13 16M16 13l2.5-2.5a3.5 3.5 0 0 0-5-5L11 8',
+    swap: 'M4 8.5h14M14.5 5L18 8.5 14.5 12M20 15.5H6M9.5 12L6 15.5 9.5 19'
+  };
+  function lookIcon(name) {
+    return '<svg class="lki" viewBox="0 0 24 24" aria-hidden="true"><path d="' + LOOK_ICON[name] + '"/></svg>';
+  }
+  /* 수치 열쇠 → [이름, 그림글자, 색 이름(css 의 .tn-…)] */
+  var STAT_LOOK = {
+    'hit points': ['HP', 'heart', 'hp'],
+    'healing surges': ['원기 횟수', 'plus', 'sg'],
+    'healing surge value': ['원기 회복량', 'plus', 'sg'],
+    'ac': ['AC', 'shield', 'ac'],
+    'fortitude defense': ['Fort', 'tower', 'fo'],
+    'reflex defense': ['Ref', 'wind', 're'],
+    'will defense': ['Will', 'eye', 'wi'],
+    'speed': ['이동 속도', 'speed', 'mv'],
+    'initiative': ['우선권', 'bolt', 'in'],
+    'saving throws': ['내성 굴림', 'shield', 'sg'],
+    'death saving throws': ['죽음 내성 굴림', 'heart', 'hp'],
+    'attack rolls': ['공격 굴림', 'target', 'hp'],
+    'damage rolls': ['피해 굴림', 'sword', 'hp'],
+    'damage': ['피해', 'sword', 'hp'],
+    'inherent attack': ['내재 공격 · 피해', 'sword', 'in'],
+    'inherent defense': ['내재 방어', 'shield', 'in'],
+    'action points': ['액션 포인트', 'star', 'in']
+  };
+  /* 「저항 화염」 · 「공격 (근접)」처럼 꼬리표가 붙은 수치 */
+  function scopedLook(k) {
+    var m = /^resist:(.+)$/.exec(k);
+    if (m) return ['저항 ' + (gloss(m[1]) || m[1]), 'shield', 'sg'];
+    m = /^(.+):(attack|damage)$/.exec(k);
+    if (!m) return null;
+    var scope = m[1]
+      .split(',')
+      .map(function (x) {
+        x = x.trim();
+        var e = db.byId[x.toUpperCase()];
+        return e ? e.n : gloss(x.replace(/ group$/, '')) || x;
+      })
+      .join(' · ');
+    return [(m[2] === 'attack' ? '공격' : '피해') + ' (' + scope + ')', m[2] === 'attack' ? 'target' : 'sword', 'hp'];
+  }
+  function sheetLook(k) {
+    return STAT_LOOK[k] || scopedLook(k);
+  }
+  /* 능력치 · 기술까지. 모르는 수치는 열쇠 글자 그대로 */
+  function statLook(k) {
+    var ab = E.ABILITIES.filter(function (a) {
+      return lc(a) === k;
+    })[0];
+    if (ab) return [AB_KO[ab], 'gem', 'ab'];
+    var sk = (db.byType['Skill'] || []).filter(function (x) {
+      return lc(x.n) === k;
+    })[0];
+    if (sk) return [koName('Skill', sk.n) || sk.n, 'star', 'sk'];
+    return sheetLook(k) || [gloss(k) || k, 'star', 'sk'];
+  }
+  /* 칸 이름(무게 · 방어구 보너스 · 능력치 …) → 그림글자 · 색. 위에서부터 먼저 맞는 것 */
+  var CELL_LOOK = [
+    [/HP/, 'heart', 'hp'],
+    [/^원기/, 'plus', 'sg'],
+    [/선행|요구|발동/, 'lock', 'wi'],
+    [/무게/, 'weight', 'sk'],
+    [/가격/, 'coin', 'in'],
+    [/방어|갑옷|저항/, 'shield', 'ac'],
+    [/이동|속도/, 'speed', 'mv'],
+    [/판정 벌점/, 'wind', 're'],
+    [/피해|무기|치명타|공격|명중/, 'sword', 'hp'],
+    [/도구|파워 원천|키워드/, 'wand', 'wi'],
+    [/기술/, 'book', 'sg'],
+    [/능력치|빌드|희귀도/, 'gem', 'ab'],
+    [/시야/, 'eye', 'wi'],
+    [/언어/, 'talk', 'mv'],
+    [/크기|거리|사거리|손|부위/, 'size', 'fo'],
+    [/대상|역할/, 'target', 'hp'],
+    [/딸린/, 'link', 'ab'],
+    [/레벨|티어|사용|숙련/, 'star', 'in']
+  ];
+  function cellLook(label) {
+    return (
+      CELL_LOOK.filter(function (x) {
+        return x[0].test(label);
+      })[0] || [0, 'tag', 'sk']
+    );
+  }
+  function signed(n) {
+    return (n >= 0 ? '+' : '') + n;
+  }
+  /* 보정 한 줄(파워 카드의 명중 · 피해 내역과 시트의 수치 내역이 같이 쓴다). o = { v, label, type, scope, cond, off } */
+  function bonusLine(o) {
+    return (
+      '<div class="bl' +
+      (o.off ? ' off' : '') +
+      '"><b class="' +
+      (o.v < 0 ? 'dn' : 'up') +
+      '">' +
+      signed(o.v) +
+      '</b><span>' +
+      esc(o.label) +
+      (o.type ? ' <i>' + esc(gloss(o.type + ' Bonus') || o.type) + '</i>' : '') +
+      (o.scope ? ' <small>' + esc(o.scope) + '</small>' : '') +
+      (o.cond ? ' <small>' + esc(glossAuto ? gsub(o.cond) : o.cond) + '</small>' : '') +
+      '</span></div>'
+    );
+  }
+  function bonusSource(id) {
+    var e = db.byId[id];
+    if (!e) return String(id || '');
+    if (e.t === 'Level') return e.n + '레벨 기본 규칙';
+    return /Rules$/.test(e.t) || /Rules$/.test(e.n) ? '기본 규칙' : koOr(e) + ' (' + typeKo(e.t) + ')';
+  }
+  /* 번역이 있으면 그 이름만 */
+  function koOr(e) {
+    return (tview(e) && TR(e) && TR(e).n) || nm(e);
+  }
+  /* 특성 이름 옆의 짧은 설명 한 줄: 번역 → 용어 자동 번역 → 원문 */
+  function shortHint(e) {
+    var orig = (e.sp || {})['Short Description'];
+    if (!orig) return '';
+    var ko = tview(e) && ((TR(e) || {}).f || {})['Short Description'];
+    return ' <span class="hint">' + esc(ko || (glossAuto && tview(e) ? gsub(orig) : orig)) + '</span>';
+  }
+  /* 시트에서 수치를 눌렀을 때: 큰 합계 · 몫 막대 · 보정 줄. 0 인 줄은 뺀다 */
+  function whyHtml(r, k) {
+    var look = statLook(k),
+      rows = (r.breakdown[k] || []).filter(function (x) {
+        return x.v;
+      }),
+      counted = rows.filter(function (x) {
+        return !x.off && !x.cond && x.v > 0;
+      });
+    return (
+      '<button class="mini ghost wx" data-whyx="1">닫기</button><div class="wh tn-' +
+      look[2] +
+      '">' +
+      lookIcon(look[1]) +
+      '<b>' +
+      esc(look[0]) +
+      '</b><strong>' +
+      (r.stats[k] || 0) +
+      '</strong></div>' +
+      (counted.length > 1
+        ? '<div class="wbar tn-' +
+          look[2] +
+          '">' +
+          counted
+            .map(function (x) {
+              return '<span style="flex:' + x.v + '" title="' + esc(bonusSource(x.src)) + '">' + x.v + '</span>';
+            })
+            .join('') +
+          '</div>'
+        : '') +
+      rows
+        .map(function (x) {
+          return bonusLine({ v: x.v, label: bonusSource(x.src), type: x.type, cond: x.cond, off: x.off });
+        })
+        .join('') +
+      (rows.some(function (x) {
+        return x.off || x.cond;
+      })
+        ? '<p class="hint">줄 그어진 것은 겹치지 않아 빠졌거나 조건부 보너스예요.</p>'
+        : '')
+    );
+  }
   /* ── 조각 07_power_card.js — 파워 카드 ── */
   /* ---------- 파워 카드 ---------- */
   var USE_KO = { 'at-will': '무제한', 'encounter': '조우', 'daily': '일일' };
@@ -3927,11 +4100,9 @@
         .map(function (e) {
           return (
             '<details class="ft cfd"><summary>' +
-            esc(tview(e) && TR(e) && TR(e).n ? TR(e).n : nm(e)) +
+            esc(koOr(e)) +
             (e.sp && e.sp['하우스룰'] ? ' <span class="badge">하우스룰</span>' : '') +
-            (e.sp && e.sp['Short Description']
-              ? ' <span class="hint">' + esc(glossAuto ? gsub(e.sp['Short Description']) : e.sp['Short Description']) + '</span>'
-              : '') +
+            shortHint(e) +
             '</summary>' +
             cardHtml(e) +
             '</details>'
@@ -4076,6 +4247,12 @@
         : '')
     );
   }
+  /* 시트 머리에 이미 자리가 있는 수치 */
+  var SHOWN_STATS = /^(hit points|healing surges|healing surge value|ac|(fortitude|reflex|will) defense|speed|initiative|inherent defense)$/;
+  function statBox(k, v) {
+    var look = sheetLook(k);
+    return '<div class="tn-' + look[2] + '" data-why="' + esc(k) + '"><small>' + lookIcon(look[1]) + esc(look[0]) + '</small><b>' + v + '</b></div>';
+  }
   function sheetHtml(ch, r, who) {
     ch.tr = shTr(ch.tr);
     trCtx = { map: ch.tr, edit: ch === cur };
@@ -4085,9 +4262,6 @@
       half = Math.floor(ch.level / 2);
     var race = ownedOf(r, 'Race')[0],
       cls = ownedOf(r, 'Class')[0];
-    var st = function (k, label) {
-      return '<div data-why="' + esc(k) + '"><small>' + label + '</small><b>' + (s[k] || 0) + '</b></div>';
-    };
     var pmine = ch === cur,
       h =
         '<div class="shead">' +
@@ -4143,15 +4317,17 @@
       (s['healing surges'] || 0) +
       '<i>회</i></b></span></div>' +
       '<div class="vit mv">' +
-      (race ? st('speed', '이동 속도') : '<div title="이동 속도는 종족에서 와요. 종족을 고르면 채워져요"><small>이동 속도</small><b>—</b></div>') +
-      st('initiative', '우선권') +
+      (race
+        ? statBox('speed', s['speed'] || 0)
+        : '<div title="이동 속도는 종족에서 와요. 종족을 고르면 채워져요"><small>이동 속도</small><b>—</b></div>') +
+      statBox('initiative', s['initiative'] || 0) +
       '</div></div>';
     h +=
       '<div class="vit def">' +
-      st('ac', 'AC') +
-      st('fortitude defense', 'Fort') +
-      st('reflex defense', 'Ref') +
-      st('will defense', 'Will') +
+      statBox('ac', s['ac'] || 0) +
+      statBox('fortitude defense', s['fortitude defense'] || 0) +
+      statBox('reflex defense', s['reflex defense'] || 0) +
+      statBox('will defense', s['will defense'] || 0) +
       '</div></div></div>';
     if (s['inherent attack'] || s['inherent defense'])
       h +=
@@ -4180,8 +4356,7 @@
           esc(kn || sk.n) +
           (kn ? ' <small>' + esc(sk.n) + '</small>' : '') +
           '</span><b>' +
-          (v >= 0 ? '+' : '') +
-          v +
+          signed(v) +
           '</b></div>';
       });
     skl += '</div>';
@@ -4365,38 +4540,15 @@
           '</div>'
       );
     /* 그 밖의 보정: 계산은 됐지만 위에 자리가 없는 값들 + 조건부 보정 */
-    var OTH = {
-        'saving throws': '내성 굴림',
-        'death saving throws': '죽음 내성 굴림',
-        'attack rolls': '공격 굴림',
-        'damage rolls': '피해 굴림',
-        'damage': '피해',
-        'inherent attack': '내재 공격 · 피해',
-        'action points': '액션 포인트'
-      },
-      oth = '';
-    Object.keys(s)
+    var oth = Object.keys(s)
       .sort()
-      .forEach(function (k) {
-        if (!s[k]) return;
-        var lab = OTH[k],
-          m;
-        if (!lab && (m = /^resist:(.+)$/.exec(k))) lab = '저항 ' + (gloss(m[1]) || m[1]);
-        if (!lab && (m = /^(.+):(attack|damage)$/.exec(k)))
-          lab =
-            (m[2] === 'attack' ? '공격' : '피해') +
-            ' (' +
-            m[1]
-              .split(',')
-              .map(function (x) {
-                x = x.trim();
-                var e2 = db.byId[x.toUpperCase()];
-                return e2 ? e2.n : gloss(x.replace(/ group$/, '')) || x;
-              })
-              .join(' · ') +
-            ')';
-        if (lab) oth += '<div data-why="' + esc(k) + '"><small>' + esc(lab) + '</small><b>' + (s[k] > 0 ? '+' : '') + s[k] + '</b></div>';
-      });
+      .filter(function (k) {
+        return s[k] && !SHOWN_STATS.test(k) && sheetLook(k);
+      })
+      .map(function (k) {
+        return statBox(k, signed(s[k]));
+      })
+      .join('');
     var pas = passiveHtml(ch, r);
     if (oth || pas.n || ch === cur)
       h += sec(
@@ -5033,7 +5185,6 @@
       }
       if (!w) return;
       var k = w.getAttribute('data-why'),
-        rows = r.breakdown[k] || [],
         why = box.querySelector('#why');
       if (!why.hidden && why.getAttribute('data-k') === k) {
         why.hidden = true;
@@ -5041,31 +5192,7 @@
       }
       why.hidden = false;
       why.setAttribute('data-k', k);
-      why.innerHTML =
-        '<button class="mini ghost wx" data-whyx="1">닫기</button><b>' +
-        esc(k) +
-        ' = ' +
-        (r.stats[k] || 0) +
-        '</b><br>' +
-        rows
-          .map(function (x) {
-            var se = db.byId[x.src],
-              src = !se ? x.src : se.t === 'Level' ? se.n + '레벨 기본 규칙' : se.n + ' (' + typeKo(se.t) + ')';
-            return (
-              '<span class="' +
-              (x.off ? 'off' : '') +
-              '">' +
-              (x.v >= 0 ? '+' : '') +
-              x.v +
-              ' ' +
-              esc(src) +
-              (x.type ? ' [' + esc(x.type) + ']' : '') +
-              (x.cond ? ' — ' + esc(x.cond) : '') +
-              '</span>'
-            );
-          })
-          .join('<br>') +
-        '<br><span class="hint">줄 그어진 것은 겹치지 않아 빠졌거나 조건부 보너스예요.</span>';
+      why.innerHTML = whyHtml(r, k);
     };
   }
 
@@ -7971,7 +8098,8 @@
         mech
           .map(function (c) {
             used[c.k] = 1;
-            return '<div><small>' + c.label + '</small><span>' + c.html + '</span></div>';
+            var look = cellLook(c.label);
+            return '<div class="tn-' + look[2] + '"><small>' + lookIcon(look[1]) + c.label + '</small><span>' + c.html + '</span></div>';
           })
           .join('') +
         '</div>';
@@ -7987,19 +8115,14 @@
       feats.forEach(function (x) {
         var t = x.el;
         var tt = TR(t),
-          tvw = tview(t),
-          sd = t.sp && t.sp['Short Description'];
+          tvw = tview(t);
         h +=
           '<details class="ft" data-ftid="' +
           esc(t.id) +
           '"><summary>' +
           (tvw && tt && tt.n ? esc(tt.n) + ' <small class="hint">' + esc(t.n) + '</small>' : esc(t.n)) +
           (x.lv > 1 ? ' <span class="badge">' + x.lv + '레벨</span>' : '') +
-          (sd
-            ? ' <span class="hint">' +
-              esc(tvw && tt && tt.f && tt.f['Short Description'] ? tt.f['Short Description'] : glossAuto && tvw ? gsub(sd) : sd) +
-              '</span>'
-            : '') +
+          shortHint(t) +
           '</summary>' +
           (RICH_TYPES.test(t.t) ? '<p>' + rich(t.body || '') + '</p>' : cardHtml(t)) +
           '</details>';
@@ -8193,7 +8316,7 @@
     var chips = '',
       rows = '';
     cardCells(e).forEach(function (c) {
-      if (c.chip) chips += '<div><small>' + esc(c.label) + '</small><span>' + c.html + '</span></div>';
+      if (c.chip) chips += '<div><small>' + lookIcon(cellLook(c.label)[1]) + ' ' + esc(c.label) + '</small><span>' + c.html + '</span></div>';
       else rows += '<div class="pr' + (c.k === '하우스룰' ? ' hr' : '') + '"><b>' + esc(c.label) + '</b><span>' + c.html + '</span></div>';
     });
     var pre = readablePre(e);
@@ -8252,39 +8375,29 @@
    * 지금 것은 목록 맨 위에 붙박이로 두고, 다른 것을 누르면 나란히 보인다.
    * 01-02 망령 「내용이 더 우선되야지」: 차례는 ① 글이 다 있는 카드 두 장 ② 두 것의 다른 점 ③ 바꾼 셈으로 다시 낸 내 수치.
    * 선택 칸(openPicker)과 장비 칸(openSearch)이 같이 쓴다. */
-  var CMP_STATS = [
-    ['HP', 'hit points'],
-    ['원기 횟수', 'healing surges'],
-    ['AC', 'ac'],
-    ['Fort', 'fortitude defense'],
-    ['Ref', 'reflex defense'],
-    ['Will', 'will defense'],
-    ['이동 속도', 'speed'],
-    ['우선권', 'initiative']
-  ];
+  var CMP_STATS = ['hit points', 'healing surges', 'ac', 'fortitude defense', 'reflex defense', 'will defense', 'speed', 'initiative'];
   var CMP_MAX = { atk: 5, names: 8, text: 400 };
-  function signed(n) {
-    return (n >= 0 ? '+' : '') + n;
-  }
-  /* 비교표 한 줄: diff = 좋아졌는지(1) · 나빠졌는지(-1) · 숫자가 아님(0) */
+  /* 비교 한 줄. dir = 좋아졌는지(1) · 나빠졌는지(-1) · 숫자가 아님(0) */
   function cmpRow(label, now, next, dir) {
     return { label: label, now: now, next: next, dir: dir || 0, same: now === next };
   }
-  /* 수치(HP · 방어 · 능력치 · 기술)에서 달라지는 줄만 */
+  /* 수치(HP · 방어 · 능력치 · 기술)에서 달라지는 것만. big = 전투 수치라 크게 */
   function cmpStatRows(a, b) {
-    var list = CMP_STATS.concat(
-      E.ABILITIES.map(function (x) {
-        return [AB_KO[x], lc(x)];
-      }),
+    var keys = CMP_STATS.concat(
+      E.ABILITIES.map(lc),
       (db.byType['Skill'] || []).map(function (sk) {
-        return [koName('Skill', sk.n) || sk.n, lc(sk.n)];
+        return lc(sk.n);
       })
     );
-    return list
-      .map(function (x) {
-        var v = a.r.stats[x[1]] || 0,
-          w = b.r.stats[x[1]] || 0;
-        return cmpRow(x[0], String(v), w + ' <i>' + signed(w - v) + '</i>', w - v);
+    return keys
+      .map(function (k, i) {
+        var v = a.r.stats[k] || 0,
+          w = b.r.stats[k] || 0,
+          look = statLook(k),
+          row = cmpRow(look[0], v, w, w - v);
+        row.look = look;
+        row.big = i < CMP_STATS.length;
+        return row;
       })
       .filter(function (x) {
         return x.dir;
@@ -8295,53 +8408,83 @@
       return p.sp && p.sp['Power Usage'] && !/^ID_INTERNAL/.test(p.id) && !isChildOwned(c.r, p) && (c.ch.hidePw || []).indexOf(p.id) < 0;
     });
   }
-  function atkText(p, ctx) {
+  function atkMain(p, ctx) {
     var i = attackInfo(p, ctx),
       m = i && i.main;
-    return m ? atkWords(m) + (m.dmg ? ' · ' + m.dmg : '') : '';
+    return m ? { text: atkWords(m) + (m.dmg ? ' · ' + m.dmg : ''), atk: m.sure ? null : m.atk, avg: avgDamage(m.dmg) } : { text: '' };
+  }
+  /* 「2d8+3」의 평균. 읽을 수 없는 식이면 null */
+  function avgDamage(dmg) {
+    var m = /^(?:(\d+)d(\d+))?([+-]?\d+)?$/.exec(String(dmg || '').replace(/\s/g, ''));
+    if (!m || !m[0]) return null;
+    return (m[1] ? (+m[1] * (+m[2] + 1)) / 2 : 0) + (+m[3] || 0);
+  }
+  function deltaChip(word, v, w) {
+    var d = v == null || w == null ? 0 : w - v;
+    if (!d) return v == null || w == null ? '' : '<i class="eq">' + word + ' 그대로</i>';
+    return '<i class="' + (d > 0 ? 'up' : 'dn') + '">' + word + ' ' + signed(d) + '</i>';
   }
   /* 둘 다 가지고 있는 파워 가운데 명중 · 피해가 달라지는 것 */
   function cmpAttackRows(a, b, skip) {
-    var rows = cmpPowers(a)
+    return cmpPowers(a)
       .filter(function (p) {
         return b.r.owned[p.id] && skip.indexOf(p.id) < 0;
       })
       .map(function (p) {
-        return cmpRow(nm(p), esc(atkText(p, a)), esc(atkText(p, b)));
+        var x = atkMain(p, a),
+          y = atkMain(p, b),
+          row = cmpRow(koOr(p), esc(x.text), esc(y.text));
+        row.use = usageClass(p);
+        row.chips = deltaChip('명중', x.atk, y.atk) + deltaChip('평균 피해', x.avg, y.avg);
+        return row;
       })
       .filter(function (x) {
         return !x.same;
       });
-    var more = rows.length - CMP_MAX.atk;
-    if (more > 0) rows = rows.slice(0, CMP_MAX.atk).concat(cmpRow('그 밖의 파워', '', more + '개도 달라져요'));
-    return rows;
   }
   /* 딸려 오고 가는 것: 한쪽에만 있는 재주 · 파워 · 특성의 이름 */
   function cmpOnlyIn(x, y, skip) {
-    var names = Object.keys(x.r.owned)
+    var seen = {};
+    return Object.keys(x.r.owned)
       .map(function (id) {
         return x.r.owned[id];
       })
       .filter(function (e) {
-        return (
+        var fresh =
           /^(Power|Class Feature|Racial Trait|Feat)$/.test(e.t) &&
           !y.r.owned[e.id] &&
           skip.indexOf(e.id) < 0 &&
           !/^ID_INTERNAL/.test(e.id) &&
-          !(e.t === 'Power' && !(e.sp || {})['Power Usage'])
+          !(e.t === 'Power' && !(e.sp || {})['Power Usage']) &&
+          !seen[e.n];
+        if (fresh) seen[e.n] = 1;
+        return fresh;
+      });
+  }
+  function cmpChips(cls, word, names) {
+    if (!names.length) return '';
+    return '<div class="cmp-chips ' + cls + '"><small>' + word + '</small>' + names.join('') + '</div>';
+  }
+  function cmpNameChips(list) {
+    var more = list.length - CMP_MAX.names;
+    return list
+      .slice(0, CMP_MAX.names)
+      .map(function (e) {
+        return (
+          '<span' +
+          (e.t === 'Power' ? ' class="' + usageClass(e) + '"' : '') +
+          ' title="' +
+          esc(nm(e) + ' · ' + typeKo(e.t)) +
+          '">' +
+          esc(koOr(e)) +
+          '</span>'
         );
       })
-      .map(nm)
-      .filter(function (n, i, all) {
-        return all.indexOf(n) === i;
-      });
-    var more = names.length - CMP_MAX.names;
-    return names.slice(0, CMP_MAX.names).join(', ') + (more > 0 ? ' 외 ' + more + '개' : '');
+      .concat(more > 0 ? '<span class="more">외 ' + more + '개</span>' : []);
   }
-  function cmpTiedRows(a, b, skip) {
-    var lost = cmpOnlyIn(a, b, skip),
-      got = cmpOnlyIn(b, a, skip);
-    return lost || got ? [cmpRow('딸린 것', lost ? '사라져요: ' + esc(lost) : '—', got ? '생겨요: ' + esc(got) : '—')] : [];
+  function cmpTiedHtml(a, b, skip) {
+    var chips = cmpChips('lost', '사라져요', cmpNameChips(cmpOnlyIn(a, b, skip))) + cmpChips('got', '생겨요', cmpNameChips(cmpOnlyIn(b, a, skip)));
+    return chips && cmpLine('딸린 것', chips);
   }
   /* 한 요소의 짧은 칸들: [[이름, 글 HTML], …]. 요약 · 명중 · 효과 같은 글은 바로 위 카드에 있어 되풀이하지 않는다 */
   function cmpFacts(e, ctx) {
@@ -8409,28 +8552,90 @@
         return CMP_LATE.test(x.label) - CMP_LATE.test(y.label);
       });
   }
-  function cmpRowsHtml(title, rows) {
-    if (!rows.length) return '';
+  /* 쉼표로 늘어놓은 칸(숙련 · 기술 · 언어 …)은 두 글을 견주지 않고 빠지는 것 · 생기는 것만 색으로 */
+  function cmpListHtml(now, next) {
+    var cut = function (v) {
+        return /[<—]/.test(v) ? [] : v.split(/\s*[,;]\s*/).filter(Boolean);
+      },
+      x = cut(now),
+      y = cut(next),
+      pick = function (from, other, want) {
+        return from
+          .filter(function (v) {
+            return other.indexOf(v) >= 0 === want;
+          })
+          .map(function (v) {
+            return '<span>' + v + '</span>';
+          });
+      };
+    if (x.length + y.length < 4 || !x.length || !y.length || x.concat(y).some(tooLong)) return '';
     return (
-      '<tr class="cmp-g"><th colspan="3">' +
-      title +
-      '</th></tr>' +
-      rows
-        .map(function (r) {
-          return (
-            '<tr class="diff' +
-            (r.dir > 0 ? ' up' : r.dir < 0 ? ' dn' : '') +
-            '"><th>' +
-            esc(r.label) +
-            '</th><td>' +
-            r.now +
-            '</td><td>' +
-            r.next +
-            '</td></tr>'
-          );
-        })
-        .join('')
+      cmpChips('lost', '빠져요', pick(x, y, false)) + cmpChips('got', '생겨요', pick(y, x, false)) + cmpChips('kept', '그대로', pick(x, y, true))
     );
+  }
+  function tooLong(v) {
+    return v.length > 24;
+  }
+  function cmpLine(label, body) {
+    var look = cellLook(label);
+    return (
+      '<div class="cmp-d tn-' + look[2] + '"><b class="cmp-l">' + lookIcon(look[1]) + esc(label) + '</b><div class="cmp-v">' + body + '</div></div>'
+    );
+  }
+  function cmpSwapHtml(row) {
+    return '<span class="now">' + row.now + '</span><em>→</em><span class="next">' + row.next + '</span>';
+  }
+  function cmpFactHtml(row) {
+    return cmpLine(row.label, cmpListHtml(row.now, row.next) || '<div class="cmp-sw">' + cmpSwapHtml(row) + '</div>');
+  }
+  function cmpTile(row) {
+    return (
+      '<div class="cmp-tile tn-' +
+      row.look[2] +
+      (row.big ? ' big' : '') +
+      (row.dir > 0 ? ' up' : ' dn') +
+      '"><small>' +
+      lookIcon(row.look[1]) +
+      esc(row.label) +
+      '</small><div>' +
+      cmpSwapHtml(row) +
+      '</div><i>' +
+      (row.dir > 0 ? '▲ ' : '▼ ') +
+      Math.abs(row.dir) +
+      '</i></div>'
+    );
+  }
+  function cmpAttackHtml(row) {
+    return (
+      '<div class="cmp-atk ' +
+      row.use +
+      '"><b>' +
+      esc(row.label) +
+      '</b><div class="cmp-sw">' +
+      cmpSwapHtml(row) +
+      '</div><div class="cmp-dl">' +
+      row.chips +
+      '</div></div>'
+    );
+  }
+  function cmpAttacksHtml(rows) {
+    if (!rows.length) return '';
+    var more = rows.length - CMP_MAX.atk;
+    return (
+      '<div class="cmp-atks">' +
+      rows.slice(0, CMP_MAX.atk).map(cmpAttackHtml).join('') +
+      (more > 0 ? '<p class="hint">그 밖의 파워 ' + more + '개도 달라져요.</p>' : '') +
+      '</div>'
+    );
+  }
+  function cmpCount(rows, dir, word) {
+    var n = rows.filter(function (x) {
+      return x.dir * dir > 0;
+    }).length;
+    return n ? '<span class="' + (dir > 0 ? 'up' : 'dn') + '">' + word + ' ' + n + '</span>' : '';
+  }
+  function cmpBox(cls, icon, title, side, body) {
+    return '<section class="cmp-box ' + cls + '"><h4>' + lookIcon(icon) + '<b>' + title + '</b>' + side + '</h4>' + body + '</section>';
   }
   /* 카드는 제 셈(지금 시트 · 바꾼 셈)의 명중 · 피해로 그린다 */
   function cmpCard(e, ctx, pre) {
@@ -8442,23 +8647,24 @@
       calcCtx = keep;
     }
   }
-  function cmpTable(o, a, b) {
+  /* 카드 아래: 다른 점(띠 · 조각) → 바꾸면 달라지는 내 수치(타일 · 파워 띠) */
+  function cmpChanges(o, a, b) {
     var skip = [o.now.id, o.next.id],
-      facts = cmpTiedRows(a, b, skip).concat(cmpFactRows(o.now, o.next, a, b)),
-      me = cmpStatRows(a, b).concat(cmpAttackRows(a, b, skip));
+      facts = cmpTiedHtml(a, b, skip) + cmpFactRows(o.now, o.next, a, b).map(cmpFactHtml).join(''),
+      stats = cmpStatRows(a, b),
+      attacks = cmpAttacksHtml(cmpAttackRows(a, b, skip)),
+      legend = '<span class="cmp-lg"><s>' + esc(koOr(o.now)) + '</s> → <b>' + esc(koOr(o.next)) + '</b></span>';
     return (
-      (facts.length || me.length
-        ? '<table class="cmp-t"><thead><tr><th></th><th class="now"><small>' +
-          o.label +
-          '</small>' +
-          esc(nm(o.now)) +
-          '</th><th class="next"><small>바꿀 것</small>' +
-          esc(nm(o.next)) +
-          '</th></tr></thead><tbody>' +
-          cmpRowsHtml('다른 점', facts) +
-          cmpRowsHtml('바꾸면 달라지는 내 수치', me) +
-          '</tbody></table>'
-        : '') + (me.length ? '' : '<p class="hint">바꿔도 시트의 숫자는 그대로예요.</p>')
+      (facts ? cmpBox('facts', 'swap', '다른 점', legend, facts) : '') +
+      (stats.length || attacks
+        ? cmpBox(
+            'mine',
+            'target',
+            '바꾸면 달라지는 내 수치',
+            '<span class="cmp-ct">' + cmpCount(stats, 1, '▲ 오름') + cmpCount(stats, -1, '▼ 내림') + '</span>',
+            (stats.length ? '<div class="cmp-tiles">' + stats.map(cmpTile).join('') + '</div>' : '') + attacks
+          )
+        : '<p class="cmp-flat">' + lookIcon('shield') + '바꿔도 시트의 숫자는 그대로예요.</p>')
     );
   }
   /* now = 지금 것 · next = 눌러 본 것 · ch2 = 바꾼 셈의 캐릭터 · label = 지금 것의 이름표 · pre = next 의 선행 조건 상태 */
@@ -8475,7 +8681,7 @@
       side('now', o.label, o.now, a) +
       side('next', '바꿀 것', o.next, b, o.pre) +
       '</div>' +
-      cmpTable(o, a, b) +
+      cmpChanges(o, a, b) +
       '</div>'
     );
   }
@@ -9379,8 +9585,8 @@
       .join(', ');
     var hp = s['hit points'] || 0,
       hsv = Math.floor(hp / 4) + (s['healing surge value'] || 0),
-      cell = function (l, v) {
-        return '<div><small>' + l + '</small><b>' + v + '</b></div>';
+      cell = function (l, v, tint) {
+        return '<div' + (tint ? ' class="tn-' + tint + '"' : '') + '><small>' + l + '</small><b>' + v + '</b></div>';
       };
     var slotLv = slotLevels(r),
       hidePw = ch.hidePw || [],
@@ -9661,14 +9867,14 @@
       cell('회복량', hsv) +
       cell('횟수', s['healing surges'] || 0) +
       '</div>' +
-      cell('이동', s['speed'] || 0) +
-      cell('우선권', sg(s['initiative'] || 0)) +
+      cell('이동', s['speed'] || 0, 'mv') +
+      cell('우선권', sg(s['initiative'] || 0), 'in') +
       '</div>' +
       '<div class="op-df">' +
-      cell('AC', s['ac'] || 0) +
-      cell('Fort', s['fortitude defense'] || 0) +
-      cell('Ref', s['reflex defense'] || 0) +
-      cell('Will', s['will defense'] || 0) +
+      cell('AC', s['ac'] || 0, 'ac') +
+      cell('Fort', s['fortitude defense'] || 0, 'fo') +
+      cell('Ref', s['reflex defense'] || 0, 're') +
+      cell('Will', s['will defense'] || 0, 'wi') +
       '</div></div></div>' +
       '<div class="op-sk">' +
       skills +
@@ -10126,6 +10332,7 @@
           key: 'k:' + k + ':' + x.src,
           g: 'cond',
           n: (x.v > 0 ? '+' : '') + x.v + ' ' + (gloss(k) || k),
+          see: signed(x.v) + ' ' + statLook(k)[0],
           text: g(x.cond) + (se ? ' (' + se.n + ')' : ''),
           el: se ? se.id : ''
         });
@@ -10718,7 +10925,7 @@
       if (pasIs('nm', it.key)) return pasInput('nm', it.key, it.n, ' placeholder="이름"');
       return '<b class="pas-n"' + pasSpot('nm', it.key) + ' title="눌러서 이름 고치기">' + esc(it.n) + '</b>';
     }
-    return '<b class="pas-n"' + (mine && it.el ? ' data-el="' + esc(it.el) + '" title="눌러서 원문 보기"' : '') + '>' + esc(it.n) + '</b>';
+    return '<b class="pas-n"' + (mine && it.el ? ' data-el="' + esc(it.el) + '" title="눌러서 원문 보기"' : '') + '>' + esc(it.see || it.n) + '</b>';
   }
   /* 「따로 단추」: 맵툴 토큰에 이 효과만 자기 버튼으로. 꺼져 있을 때는 줄에 올렸을 때만 흐리게 */
   function pasSoloHtml(on, attr, label, tip, mine) {
@@ -11788,14 +11995,14 @@
         (s.surges || 0) +
         '</i></span></div>' +
         '<div class="tc-def">' +
-        cell('AC', s.ac || 0) +
-        cell('Fort', s.fort || 0) +
-        cell('Ref', s.ref || 0) +
-        cell('Will', s.will || 0) +
+        cell('AC', s.ac || 0, 'tn-ac') +
+        cell('Fort', s.fort || 0, 'tn-fo') +
+        cell('Ref', s.ref || 0, 'tn-re') +
+        cell('Will', s.will || 0, 'tn-wi') +
         '</div>' +
         '<div class="tc-row">' +
-        cell('이동', s.speed || 0) +
-        cell('우선권', sg(s.init || 0)) +
+        cell('이동', s.speed || 0, 'tn-mv') +
+        cell('우선권', sg(s.init || 0), 'tn-in') +
         (pw
           ? cell('상시', pw.at, 'at pwc" data-u="at') +
             cell('조우', pw.enc, 'enc pwc" data-u="enc') +
