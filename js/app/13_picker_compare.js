@@ -1,6 +1,7 @@
   /* ── 조각 13_picker_compare.js — 고르기 창의 「지금 고른 것」 · 바꿀 것과 나란히 보기 ── */
   /* 01-02 망령 「고르기 할 때 이미 골라져있는게 있으면 현재 골라진거 표시해주고 교체 예정인거랑 비교하기 쉽게 해줘」:
-   * 지금 것은 목록 맨 위에 붙박이로 두고, 다른 것을 누르면 ① 바꾼 셈으로 다시 낸 내 수치 ② 두 것의 칸 ③ 카드 두 장을 나란히 보인다.
+   * 지금 것은 목록 맨 위에 붙박이로 두고, 다른 것을 누르면 나란히 보인다.
+   * 01-02 망령 「내용이 더 우선되야지」: 차례는 ① 글이 다 있는 카드 두 장 ② 두 것의 다른 점 ③ 바꾼 셈으로 다시 낸 내 수치.
    * 선택 칸(openPicker)과 장비 칸(openSearch)이 같이 쓴다. */
   var CMP_STATS = [
     ['HP', 'hit points'],
@@ -88,14 +89,12 @@
     var more = names.length - CMP_MAX.names;
     return names.slice(0, CMP_MAX.names).join(', ') + (more > 0 ? ' 외 ' + more + '개' : '');
   }
-  function cmpMeRows(a, b, skip) {
+  function cmpTiedRows(a, b, skip) {
     var lost = cmpOnlyIn(a, b, skip),
-      got = cmpOnlyIn(b, a, skip),
-      rows = cmpStatRows(a, b).concat(cmpAttackRows(a, b, skip));
-    if (lost || got) rows.push(cmpRow('딸린 것', lost ? '사라져요: ' + esc(lost) : '—', got ? '생겨요: ' + esc(got) : '—'));
-    return rows;
+      got = cmpOnlyIn(b, a, skip);
+    return lost || got ? [cmpRow('딸린 것', lost ? '사라져요: ' + esc(lost) : '—', got ? '생겨요: ' + esc(got) : '—')] : [];
   }
-  /* 한 요소의 짧은 칸들: [[이름, 글 HTML], …]. 긴 글은 아래 카드에서 본다 */
+  /* 한 요소의 짧은 칸들: [[이름, 글 HTML], …]. 요약 · 명중 · 효과 같은 글은 바로 위 카드에 있어 되풀이하지 않는다 */
   function cmpFacts(e, ctx) {
     if (!e) return [];
     var sp = e.sp || {},
@@ -118,12 +117,11 @@
       add('공격', m && esc(atkWords(m)));
       add('피해', m && esc(m.dmg));
       add('키워드', sp['Keywords'] && tx(e, 'Keywords', sp['Keywords']));
-      ['Trigger', 'Requirement', 'Hit', 'Miss', 'Effect'].forEach(function (k) {
+      ['Trigger', 'Requirement'].forEach(function (k) {
         add(ROW_KO[k], sp[k] && tx(e, k, sp[k]));
       });
       return out;
     }
-    if (sp['Short Description']) add('요약', tx(e, 'Short Description', sp['Short Description']));
     add('선행 조건', esc(readablePre(e)));
     if (RICH_TYPES.test(e.t)) mechCells(e).forEach(cell);
     else {
@@ -134,6 +132,8 @@
     }
     return out;
   }
+  /* 하는 일과 먼 칸은 「다른 점」의 끝으로 */
+  var CMP_LATE = /^(무게|가격|희귀도)$/;
   function cmpFactRows(now, next, a, b) {
     var x = cmpFacts(now, a),
       y = cmpFacts(next, b),
@@ -152,6 +152,12 @@
       })
       .map(function (l) {
         return cmpRow(l, val(x, l), val(y, l));
+      })
+      .filter(function (row) {
+        return !row.same;
+      })
+      .sort(function (x, y) {
+        return CMP_LATE.test(x.label) - CMP_LATE.test(y.label);
       });
   }
   function cmpRowsHtml(title, rows) {
@@ -163,8 +169,7 @@
       rows
         .map(function (r) {
           return (
-            '<tr class="' +
-            (r.same ? 'same' : 'diff') +
+            '<tr class="diff' +
             (r.dir > 0 ? ' up' : r.dir < 0 ? ' dn' : '') +
             '"><th>' +
             esc(r.label) +
@@ -188,33 +193,41 @@
       calcCtx = keep;
     }
   }
+  function cmpTable(o, a, b) {
+    var skip = [o.now.id, o.next.id],
+      facts = cmpTiedRows(a, b, skip).concat(cmpFactRows(o.now, o.next, a, b)),
+      me = cmpStatRows(a, b).concat(cmpAttackRows(a, b, skip));
+    return (
+      (facts.length || me.length
+        ? '<table class="cmp-t"><thead><tr><th></th><th class="now"><small>' +
+          o.label +
+          '</small>' +
+          esc(nm(o.now)) +
+          '</th><th class="next"><small>바꿀 것</small>' +
+          esc(nm(o.next)) +
+          '</th></tr></thead><tbody>' +
+          cmpRowsHtml('다른 점', facts) +
+          cmpRowsHtml('바꾸면 달라지는 내 수치', me) +
+          '</tbody></table>'
+        : '') + (me.length ? '' : '<p class="hint">바꿔도 시트의 숫자는 그대로예요.</p>')
+    );
+  }
   /* now = 지금 것 · next = 눌러 본 것 · ch2 = 바꾼 셈의 캐릭터 · label = 지금 것의 이름표 · pre = next 의 선행 조건 상태 */
   function compareHtml(o) {
     var a = { ch: cur, r: res },
       b = { ch: o.ch2, r: E.build(db, o.ch2) },
-      skip = [o.now.id, o.next.id],
-      me = cmpMeRows(a, b, skip),
       side = function (k, label, e, ctx, pre) {
         return '<div class="cmp-card ' + k + '"><small>' + label + '</small>' + cmpCard(e, ctx, pre) + '</div>';
       };
     return (
-      '<div class="cmp" data-see="next"><table class="cmp-t"><thead><tr><th></th><th class="now"><small>' +
-      o.label +
-      '</small>' +
-      esc(nm(o.now)) +
-      '</th><th class="next"><small>바꿀 것</small>' +
-      esc(nm(o.next)) +
-      '</th></tr></thead><tbody>' +
-      cmpRowsHtml('바꾸면 달라지는 내 캐릭터', me) +
-      cmpRowsHtml('내용', cmpFactRows(o.now, o.next, a, b)) +
-      '</tbody></table>' +
-      (me.length ? '' : '<p class="hint">바꿔도 시트의 숫자는 그대로예요.</p>') +
-      '<div class="cmp-seg"><button type="button" data-cmpsee="now">' +
+      '<div class="cmp" data-see="next"><div class="cmp-seg"><button type="button" data-cmpsee="now">' +
       o.label +
       '</button><button type="button" data-cmpsee="next">바꿀 것</button></div><div class="cmp-cards">' +
       side('now', o.label, o.now, a) +
       side('next', '바꿀 것', o.next, b, o.pre) +
-      '</div></div>'
+      '</div>' +
+      cmpTable(o, a, b) +
+      '</div>'
     );
   }
   /* 지금 것을 그대로 볼 때의 머리 */

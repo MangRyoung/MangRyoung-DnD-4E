@@ -45,6 +45,10 @@ const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); };
   await row('(Human)');
   log.종족 = await table();
   await shot('race');
+  ok(await p.evaluate(() => {
+    const at = (q) => document.querySelector(q).getBoundingClientRect().top;
+    return at('.cmp-card.next') < at('.cmp-t') && [...document.querySelectorAll('.cmp-g')].map((x) => x.innerText).join() === '다른 점,바꾸면 달라지는 내 수치';
+  }), '내용(카드)이 먼저, 내 수치는 맨 뒤');
   ok(log.종족.some((x) => /^이동 속도 4 5 \+1/.test(x)) && log.종족.some((x) => /사라져요: .*생겨요: /.test(x)), '종족 비교 ' + log.종족);
   await close();
   /* 클래스: 전사 → 성기사 */
@@ -121,7 +125,6 @@ const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); };
   await p.fill('#mSearch', 'Greatsword');
   await row('Greatsword');
   log.무기 = await table();
-  await p.evaluate(() => (document.querySelector('#mDetail').scrollTop = 420));
   await shot('weapon');
   await close();
   await p.click('.slot[data-slot="head"]');
