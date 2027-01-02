@@ -305,9 +305,9 @@
           });
         else mtList.push(p);
       });
-    mtList.forEach(function (p) {
-      p = withRider(eff(p, ch), ctx);
-      var sp = p.sp,
+    mtList.forEach(function (p0) {
+      var p = withRider(eff(p0, ch), ctx),
+        sp = p.sp,
         u = usageClass(p),
         t = T[p.id] || {},
         ai = attackInfo(p, ctx),
@@ -349,7 +349,7 @@
         submit: ''
       };
       if (m && m.isW) mtWeaponType(a, ch);
-      var fxT = (ch.fx || {})[p.id] || MK.fx(p.n),
+      var fxT = fxAtLevel(p0, (ch.fx || {})[p.id], ctx, !!m) || MK.fx(p.n),
         fxAll = m ? (ch.fx || {})['*'] || MK.all : '',
         fxHit = m && m.isW ? pasHit : [];
       fxT = withSummon(p, fxT);

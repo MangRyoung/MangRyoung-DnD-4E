@@ -558,13 +558,14 @@
     if (plan.add.length) out[k] = [String(out[k] || '').replace(/\.?\s*$/, ''), plan.add.join('. ')].filter(Boolean).join('. ') + '.';
     return out;
   }
-  /* 자동화 구문 추천: 고른 능력치 · 고른 빌드가 들어간 글에서 */
-  function riderSuggest(p, ctx, isAtk) {
+  /* 자동화 구문 추천: 고른 능력치 · 고른 빌드 · 지금 레벨이 들어간 글에서 */
+  function riderSuggest(p, ctx, isAtk, atLevel) {
     var plan = riderPlan(p, ctx),
       sp = pickedSp(p, ctx),
-      name = nm(p);
-    if (!plan) return fxSuggest(sp, isAtk, name, p);
-    return riderLines(plan, fxSuggest(riderSp(plan, sp, isAtk), isAtk, name, p));
+      name = nm(p),
+      lv = atLevel || ctx.ch.level || 1;
+    if (!plan) return fxSuggest(levelSp(sp, lv), isAtk, name, p);
+    return riderLines(plan, fxSuggest(levelSp(riderSp(plan, sp, isAtk), lv), isAtk, name, p));
   }
   /* 추천 줄의 번호를 식(5+지능)으로. 그 자리에 식을 못 쓰는 구문이면 지금 수로 */
   function riderLines(plan, lines) {

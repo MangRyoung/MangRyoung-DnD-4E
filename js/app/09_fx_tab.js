@@ -113,7 +113,7 @@
         .map(function (p0) {
           var p = eff(p0, cur),
             isAtk = !!attackInfo(p, actx),
-            have = cur.fx[p.id] || '',
+            have = fxAtLevel(p0, cur.fx[p.id], actx, isAtk) || '',
             mk = MK.fx(p0.n),
             sug = (SUG[p.id] = mk ? mk.split('\n') : riderSuggest(p0, actx, isAtk)),
             pr = F.parse(have, isAtk),
