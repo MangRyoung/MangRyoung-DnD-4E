@@ -111,62 +111,31 @@
     return out;
   }
 
-  /* 특성(상시 보정): 「피해 굴림에 +2」 · 「gains a +2 bonus to damage rolls」 + 조건 낱말. 표 한 줄 = [정규식, 조건]
+  /* 특성(상시 보정): 「피해 굴림에 +2」 · 「gains a +2 bonus to damage rolls」 + 조건 낱말. 표 한 줄 = [정규식, 무엇에]. 조건은 js/fx_cond.js
    * 조건을 못 읽은 「~할 때 · when …」 문장은 추천하지 않는다 */
-  var TRAIT_CND = [
-    [
-      /\bwhile (?:it is |you are |the [\w ]+ is )?bloodied|(?<!(?:상대|대상|적|공격자)[가이] )(?:반죽음 상태인 동안|반죽음 상태일 때|반죽음일 때)|자신이 반죽음|피투성이인 동안/i,
-      '자신혈흔'
-    ],
-    [/HP가\s*가득\s*찬 (?:대상|적)|HP가 최대인 (?:대상|적)|at full hit points|that (?:is|are) at maximum hit points/i, '대상만피'],
-    [
-      /(?:against|to|attacking|attacks? (?:made )?by) (?:a |any )?bloodied|bloodied (?:targets?|enem(?:y|ies)|creatures?)|(?:혈흔|반죽음|부상|블러디드)(?: 상태)?(?:인|의)? (?:상대|대상|적|크리처)|반죽은 (?:상대|대상|적|크리처)|(?:상대|대상|적|공격자)[가이] (?:혈흔|반죽음|부상|블러디드)/i,
-      '대상혈흔'
-    ],
-    [/combat advantage|전투\s*우위/i, '전투우위'],
-    [/(?:against|to) (?:a |any )?prone|prone (?:targets?|enemies)|넘어진 (?:상대|대상|적)/i, '대상넘어짐'],
-    [/\bcharg|돌격/i, '돌격'],
-    [/opportunity attack|기회\s*공격/i, '기회공격']
-  ];
   var TRAIT_MOD = [
     [/\+(\d+) (?:\w+ )?bonus to (?:melee |ranged |weapon )?attack rolls|(?:명중|공격 굴림)[^.]*?\+\s*(\d+)/i, '명중'],
     [
-      /\+(\d+) (?:\w+ )?bonus to (?:melee |ranged |weapon )?damage rolls|deals? (\d+) extra damage|피해(?: 굴림)?[^.]*?\+\s*(\d+)|추가 피해\s*(\d+)/i,
+      /\+(\d+) (?:\w+ )?bonus to (?:melee |ranged |weapon )?damage rolls|deals? (\d+d\d+|\d+) extra damage|피해(?: 굴림)?[^.]*?\+\s*(\d+)|추가 피해(?:를)?\s*(\d+d\d+|\d+)|(\d+d\d+|\d+)(?:의)? 추가 피해/i,
       '피해'
     ]
   ];
-  /* 01-02 망령 「상대가 블러디드일 때 날 칠 때 … 모든 디펜스」: 조건 붙은 방어 보정. 조건 없는 것은 시트 수치가 맡고, 맵툴이 치는 쪽에서 볼 수 없는 조건(전투 우위 · 돌격)은 추천하지 않는다 */
-  var TRAIT_DEF = [
-      [/\+(\d+) (?:\w+ )?bonus to all defenses|모든 (?:방어|디펜스)[^.]*?\+\s*(\d+)/i, '모든방어'],
-      [/\+(\d+) (?:\w+ )?bonus to AC\b|\bAC[^.]*?\+\s*(\d+)/i, 'AC'],
-      [/\+(\d+) (?:\w+ )?bonus to Fortitude|(?:인내|Fort)[^.]*?\+\s*(\d+)/i, '인내'],
-      [/\+(\d+) (?:\w+ )?bonus to Reflex|(?:반사|Ref)[^.]*?\+\s*(\d+)/i, '반사'],
-      [/\+(\d+) (?:\w+ )?bonus to Will|(?:의지|Will)[^.]*?\+\s*(\d+)/i, '의지']
-    ],
-    DEF_CND = /^(?:대상혈흔|대상넘어짐|대상만피|기회공격|자신혈흔)$/;
-  function traitDefense(sen, conds) {
-    if (!conds.length || !conds.every(c => DEF_CND.test(c))) return '';
-    var mods = TRAIT_DEF.map(function (r) {
-      var m = r[0].exec(sen);
-      return m ? r[1] + '+' + (m[1] || m[2]) : '';
-    }).filter(Boolean);
-    if (/^모든방어/.test(mods[0] || '')) mods = mods.slice(0, 1);
-    return mods.length ? '상시: 보정 ' + mods.join(',') + ' ' + conds.join('+') : '';
-  }
-  function traitConds(sen, useBl) {
-    var cs = [];
-    TRAIT_CND.forEach(function (c) {
-      if (c[0].test(sen) && cs.indexOf(c[1]) < 0) cs.push(c[1]);
-    });
-    if (useBl && cs.indexOf('자신혈흔') < 0) cs.push('자신혈흔');
-    return cs;
-  }
   /* 아군 · 오라 안의 다른 크리처에게 주는 것(자기 굴림이 아님), 쓰면 켜지는 특성(조우 · 일일 · 재충전), 못 읽는 조건(「드로우 아군 5칸 안에서」)은 손으로 */
   var TRAIT_OTHERS =
-      /\ball(?:y|ies)\b|\brider\b|\bmount\b|탑승자|until the end of|다음 턴 끝까지|종료\s*시?까지|끝날 때까지|\bin the aura\b|\bwithin the aura\b|아군|오라 안/i,
+      /\ball(?:y|ies)\b|\brider\b|\bmount\b|탑승자|until the end of|(?:턴|차례)[가이]? ?(?:시작|끝|종료)[^.]*까지|종료\s*시?까지|끝날 때까지|\bin the aura\b|\bwithin the aura\b|아군|오라 안/i,
     TRAIT_QUAL = /\b(when|whenever|if|against|while|until|that|who|which|adjacent|within|as part of|after)\b|때|경우|동안|인접/i,
+    /* 「공포 파워를 쓸 때」 처럼 어떤 파워에만 드는 것은 늘 켜 둘 수 없다 */
+    TRAIT_POWER = /반죽음[^.]*파워(?:를 쓸 때|의 (?:공격|피해|명중))/,
     USE_ACTIVE = /encounter|daily|recharge|조우|일일|재충전/i,
     USE_BL = /bloodied|반죽음|혈흔/i;
+  /* 「When First Bloodied」 특성이 저에게 주는 임시 HP · 회복 */
+  function bloodTrigger(use, text) {
+    var s = String(use || '') + ' ' + String(text || ''),
+      thp = /(?:gains|얻)[^.]*?(\d+) temporary hit points|임시 (?:HP|체력) (\d+)/i.exec(s),
+      heal = /regains (\d+) hit points|HP를? (\d+)(?:만큼)? 회복/i.exec(s);
+    if (!/first (?:becomes )?bloodied|처음(?:으로)? 반죽음/i.test(s) || /\bally\b|\ballies\b|아군/i.test(s)) return [];
+    return [thp && '반죽음: 임시HP ' + (thp[1] || thp[2]), heal && '반죽음: 회복 ' + (heal[1] || heal[2])].filter(Boolean);
+  }
   function suggestTrait(p) {
     var text = String(p.t_en || p.t || '') + ' ' + String(p.tk || ''),
       u = String(p.use || ''),
@@ -177,23 +146,30 @@
     String(p.t_en || p.t || p.tk || '')
       .split(/(?<=[.;])\s+/)
       .forEach(function (sen) {
-        if (TRAIT_OTHERS.test(sen)) return;
-        var guard = traitDefense(sen, traitConds(sen, useBl));
+        if (TRAIT_OTHERS.test(sen) || TRAIT_POWER.test(sen)) return;
+        var guard = D4EFxCond.guardLine(sen, useBl ? ['자신혈흔'] : []);
         if (guard && out.indexOf(guard) < 0) out.push(guard);
         TRAIT_MOD.forEach(function (r) {
           var m = r[0].exec(sen);
           if (!m) return;
-          var n = m[1] || m[2] || m[3] || m[4],
-            cs = traitConds(sen, useBl);
+          var n = m[1] || m[2] || m[3] || m[4] || m[5],
+            cs = D4EFxCond.read(sen);
+          if (useBl && cs.indexOf('자신혈흔') < 0) cs.push('자신혈흔');
           var rest = sen.replace(/\([^)]*\)/g, '');
-          if (!cs.length && TRAIT_QUAL.test(rest)) return;
+          /* 추가 주사위는 언제 붙는지 못 읽었으면 추천하지 않는다 */
+          if (!cs.length && (TRAIT_QUAL.test(rest) || /d/.test(n))) return;
           if (/\bmelee\b|근접/i.test(sen) && !/돌격|charg/i.test(sen)) cs.unshift('근접');
           else if (/\branged\b|원거리/i.test(sen)) cs.unshift('원거리');
           var l = '상시: 보정 ' + r[1] + '+' + n + (cs.length ? ' ' + cs.join('+') : '');
           if (out.indexOf(l) < 0) out.push(l);
         });
       });
-    return text ? out : [];
+    return text
+      ? out.concat(
+          D4EFxBlood.always(p.t_en || p.t || p.tk, useBl && !/first|처음|when |때/i.test(u) ? '자신혈흔' : ''),
+          bloodTrigger(u, p.t_en || p.t || p.tk)
+        )
+      : [];
   }
 
   /* 영어 원문: 몬스터 이름(「the gnoll scavenger」)을 you 로 바꿔 PC 추천기가 자신 효과를 읽게 하고, 「Miss: · Effect:」 를 줄로 가른다 */
@@ -209,6 +185,10 @@
         .replace(/\b(?:Secondary|Tertiary) Attack[\s\S]*$/i, '');
     if (name) t = t.replace(new RegExp('\\bthe ' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), 'you');
     t = t.replace(/\byou (gain|take|make|shift|push|pull|slide|spend|regain|deal)s\b/gi, 'you $1').replace(/\byou is\b/gi, 'you are');
+    /* 몬스터 글의 「its next turn」 은 그 몬스터의 턴 — 대상의 턴으로 읽지 않게 */
+    t = t
+      .replace(/\b(until the (?:end|start) of) its( next turn, you\b)/gi, '$1 your$2')
+      .replace(/\b(you gain[^.]*until the (?:end|start) of) its( next turn)/gi, '$1 your$2');
     var x = M.pwSplit({ t: t });
     return { sp: { Hit: x.hit, Miss: x.miss, Effect: x.effect }, atk: !x.noatk };
   }
@@ -224,6 +204,12 @@
     var sum = window.D4EFxSum.fromText(text);
     return [line, sum].filter(Boolean);
   }
+  /* 01-02 망령 「몬스터쪽이랑 조우 제작기도」: 한글 공격 글에서 몬스터 자신에게 걸리는 보정(조건까지) — 읽는 표는 js/fx_ko.js 한 벌 */
+  function ownMods(text) {
+    return window.D4EFxKo.lines(text).filter(function (l) {
+      return /^보정 .* 자신/.test(l);
+    });
+  }
   /* 추천: 줄 배열 */
   function suggest(m, p) {
     if (!F()) return [];
@@ -237,15 +223,18 @@
         .filter(function (l) {
           return !/내성굴림.*대상$/.test(l);
         })
-        .concat(zoneOf(p, en));
+        .concat(D4EFxBlood.inline(en), zoneOf(p, en));
     }
     var ko = String(p.tk || p.t || '').replace(/(?:2차|3차) 공격[\s\S]*$/, ''),
       x = window.D4EMon.pwSplit({ t: window.D4EFxZone.strip(ko) });
     return suggestKo(x.hit, x.miss).concat(
+      ownMods(x.hit),
       x.effect
-        ? suggestKo(x.effect, '').map(function (l) {
-            return '효과: ' + l;
-          })
+        ? suggestKo(x.effect, '')
+            .concat(ownMods(x.effect))
+            .map(function (l) {
+              return '효과: ' + l;
+            })
         : [],
       zoneOf(p, ko)
     );
@@ -286,10 +275,10 @@
           auto.push(q.lab);
           return false;
         }
-        if (q.w !== 'b' && q.w !== 'i') return true;
+        if (!F().isTrigger(q.w)) return true;
         var tr = F().triggerRow(q, nm);
         out.tr.push(tr);
-        auto.push((q.w === 'b' ? '반죽음이 되면 ' : '우선권 때 ') + (tr.fx.lab || '효과'));
+        auto.push({ b: '반죽음이 되면 ', k: '적을 반죽음으로 만들면 ', i: '우선권 때 ' }[q.w] + (tr.fx.lab || '효과'));
         return false;
       });
       out.pw.push({ atk: atk, fx: keep, auto: auto });

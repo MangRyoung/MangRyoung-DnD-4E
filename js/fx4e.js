@@ -13,6 +13,8 @@
  *          막기 AC+4,반사+4 (방금 나를 맞힌 공격 하나를 다시 견줘, 빗나감이 되면 피해 · 효과를 되돌린다)
  *          전투우위 나에게 | 아군에게 | 모두에게 (대상이 누구에게 전투 우위를 주는지) · 얻기 [아군모두] (내 공격이 전투 우위) · 이공격 — 뒤에 한번 을 적으면 공격 한 번에 풀린다
  *          횟수 2 (조우 · 일일 파워를 몇 번 쓰면 다 쓴 것으로 치는지)
+ *   반죽음 조건(01-02) : 상태 멍함 내성 대상혈흔(맞은 대상이 반죽음이면) · 상시: 재생 5 자신혈흔 · 보정 피해+1d6 이공격 대상혈흔(이 공격만) · 대상안혈흔 · 자신안혈흔 = 반죽음이 아니면
+ *     적반죽음: 임시HP 5 자신 — 내 공격으로 적이 반죽음이 될 때마다(반죽음: 은 내가 처음 반죽음이 될 때)
  *   상시: 보정 모든방어+1 상대혈흔  — 방어 보정의 조건은 나를 치는 쪽을 본다(반죽음인 상대가 나를 칠 때). 상대혈흔 = 대상혈흔, 기회공격 · 근접 · 원거리 … 도 같다
  *   늘 켜진 능력(상시: 는 안 적어도 된다) : 험지무시 [물·늪] | 밀림감소 2 | 내성보너스 +5 [지속피해 | 감속,고정] | 저항 2 [화염] [무기공격] [중첩] | 취약 5 [화염] | 재생 5 | 이동력 +2 | 면역 넘어짐,감속
  *   강화 고를것 | 바꿀 것 | 바꿀 것 …  — 이미 있는 파워를 세게 하거나 바꾼다. 상시: 를 붙이면 늘, 안 붙이면 다음에 쓰는 그런 파워 하나만
@@ -35,8 +37,10 @@
  * 글을 읽는 곳은 여기 한 곳. 내보낼 때 compile() 이 맵툴이 실행할 JSON 으로 풀어 준다. */
 (function (root) {
   'use strict';
-  var WHEN = { '명중': 'h', '빗나감': 'm', '효과': 'e', '치명타': 'c', '상시': 'p', '반죽음': 'b', '우선권': 'i' },
-    WHEN_KO = { h: '명중', m: '빗나감', e: '효과', c: '치명타', p: '상시', b: '반죽음', i: '우선권' };
+  var WHEN = { '명중': 'h', '빗나감': 'm', '효과': 'e', '치명타': 'c', '상시': 'p', '반죽음': 'b', '적반죽음': 'k', '우선권': 'i' },
+    WHEN_KO = { h: '명중', m: '빗나감', e: '효과', c: '치명타', p: '상시', b: '반죽음', k: '적반죽음', i: '우선권' },
+    /* 걸어 두면 그때 맵툴이 돌리는 줄의 때 → 토큰 속성 tr4e 의 tr(Lib:4E hp_apply · tr_kill · 우선권) */
+    TRIGGER_KEY = { b: 'bl', k: 'kb', i: 'init' };
   function cko(c) {
     return /^has:/.test(c)
       ? '걸림:' + c.slice(4)
@@ -117,7 +121,9 @@
       '자신혈흔': 'sb',
       '지난라운드처치': 'kl',
       '맹세대상': 'ot',
-      '대상만피': 'tf'
+      '대상만피': 'tf',
+      '대상안혈흔': 'ntb',
+      '자신안혈흔': 'nsb'
     },
     CND_KO = {
       m: '근접',
@@ -131,7 +137,9 @@
       sb: '자신혈흔',
       kl: '지난라운드처치',
       ot: '맹세대상',
-      tf: '대상만피'
+      tf: '대상만피',
+      ntb: '대상안혈흔',
+      nsb: '자신안혈흔'
     },
     CND_L = {
       m: '근접',
@@ -142,10 +150,12 @@
       chg: '돌격일 때',
       oa: '기회 공격일 때',
       apa: '행동 점수로 얻은 행동일 때',
-      sb: '내가 반죽음',
+      sb: '내가 반죽음일 때',
       kl: '지난 라운드 처치',
       ot: '맹세 대상',
-      tf: 'HP 가 가득 찬 대상에게'
+      tf: 'HP 가 가득 찬 대상에게',
+      ntb: '반죽음이 아닌 대상에게',
+      nsb: '내가 반죽음이 아닐 때'
     },
     /* 01-02 망령 「상대가 블러디드일 때 날 칠 때 … 모든 디펜스」: 늘 켜진 방어 보정의 조건은 나를 치는 쪽을 본다(맵툴 Lib:4E ps_vs) */
     CND_VS = {
@@ -155,7 +165,8 @@
       tp: '넘어진 상대가 칠 때',
       chg: '돌격해 올 때',
       oa: '기회 공격에 대해',
-      tf: 'HP 가 가득 찬 상대가 칠 때'
+      tf: 'HP 가 가득 찬 상대가 칠 때',
+      ntb: '반죽음이 아닌 상대가 칠 때'
     },
     CND_ALIAS = {
       '상대혈흔': '대상혈흔',
@@ -163,8 +174,13 @@
       '대상반죽음': '대상혈흔',
       '자신반죽음': '자신혈흔',
       '상대넘어짐': '대상넘어짐',
-      '상대만피': '대상만피'
-    };
+      '상대만피': '대상만피',
+      '상대안혈흔': '대상안혈흔',
+      '대상안반죽음': '대상안혈흔',
+      '자신안반죽음': '자신안혈흔'
+    },
+    /* 01-02 망령 「반죽음류(blooded) 들도 보고」: 보정이 아닌 줄(상태 · 재생 · 저항 …)에도 붙일 수 있는, HP 만 보면 아는 조건 */
+    CND_HP = /^(?:tb|ntb|sb|nsb)$/;
   /* 맵툴 상태 이름 = Lib:4E fx_add 의 목록 */
   var ST = [
     ['실명', 'Blinded'],
@@ -252,6 +268,12 @@
     ahit: '이 대상에게 내 명중',
     admg: '이 대상에게 내 피해'
   };
+  /* 보정의 수. 피해는 주사위(피해+1d6)도, 능력 수정치(피해+매력)는 어디에나 — 내보낼 때 풀린다(modAdd) */
+  function modValue(key, v) {
+    if (/^[+\-]\d+$/.test(v)) return parseInt(v, 10);
+    if (!isExpr(v) || (/\d+d\d+/.test(v) && (key !== 'dmg' || /^-|-\d+d/.test(v)))) return null;
+    return v;
+  }
   function parseMods(t) {
     var out = [],
       bad = '';
@@ -259,12 +281,13 @@
       .split(/[,，]/)
       .filter(Boolean)
       .forEach(function (x) {
-        var m = /^(.+?)([+\-]\d+)$/.exec(x);
-        if (!m || !MODK[m[1]]) {
+        var m = /^([^+\-]+)([+\-].+)$/.exec(x),
+          v = m && MODK[m[1]] ? modValue(MODK[m[1]], m[2]) : null;
+        if (v == null) {
           bad = bad || x;
           return;
         }
-        out.push([m[1] === 'ac' ? 'AC' : m[1], parseInt(m[2], 10)]);
+        out.push([m[1] === 'ac' ? 'AC' : m[1], v]);
       });
     return bad ? { bad: bad } : { list: out };
   }
@@ -440,9 +463,13 @@
   };
   function passiveOp(head, tk, err) {
     var row = PASSIVE[head],
-      got = row.read(tk.slice());
-    if (!got) return err(row.bad);
-    return Object.assign({ w: 'p', k: 'ps', to: 's', head: head, raw: (head + ' ' + tk.join(' ')).trim() }, got);
+      c = cndOf(tk[tk.length - 1]),
+      raw = (head + ' ' + tk.join(' ')).trim();
+    if (/^n?sb$/.test(c)) tk = tk.slice(0, -1);
+    else if (c) return err(head + ' 에 붙이는 조건은 자신혈흔 · 자신안혈흔 뿐이에요');
+    var got = row.read(tk.slice());
+    if (!got) return err(row.bad || head + ' 뒤를 못 읽었어요');
+    return Object.assign({ w: 'p', k: 'ps', to: 's', head: head, raw: raw }, got, c ? { c: c } : {});
   }
   function passiveOut(o, ctx) {
     var row = PASSIVE[o.head],
@@ -454,6 +481,8 @@
     if (o.og) out.og = 1;
     if (o.t) out.t = o.t;
     if (o.st) out.o = o.st.map(stKey);
+    /* 「반죽음인 동안 재생 5」: 줄의 c 는 굴림 보정의 조건이라 다른 열쇠(Lib:4E ps_all 이 주인의 HP 를 보고 걸러 낸다) */
+    if (o.c) Object.assign(out, { cx: o.c, lab: cl(o.c) + ' ' + out.lab });
     return out;
   }
 
@@ -537,7 +566,7 @@
       !pm.bad &&
       pm.list.length &&
       pm.list.every(function (x) {
-        return x[0] === '명중' || x[0] === '피해';
+        return (x[0] === '명중' || x[0] === '피해') && typeof x[1] === 'number';
       })
     ) {
       pm.list.forEach(function (x) {
@@ -1150,7 +1179,7 @@
     var line = String(raw).trim();
     if (!line || line.charAt(0) === '#') return null;
     var w = isAtk === false ? 'e' : 'h',
-      m = /^(명중|빗나감|효과|치명타|상시|반죽음|우선권)\s*[:：]\s*/.exec(line);
+      m = /^(명중|빗나감|효과|치명타|상시|반죽음|적반죽음|우선권)\s*[:：]\s*/.exec(line);
     if (m) {
       w = WHEN[m[1]];
       line = line.slice(m[0].length);
@@ -1241,7 +1270,7 @@
     var dur = null,
       to = null,
       cnd = hasC;
-    for (var guard = 0; guard < 3 && tk.length; guard++) {
+    for (var guard = 0; guard < 4 && tk.length; guard++) {
       var last = tk[tk.length - 1],
         d = DUR_ALIAS[last] || last;
       if (DUR[d] && !dur) {
@@ -1250,11 +1279,18 @@
       } else if (TO[last] && !to) {
         to = TO[last];
         tk.pop();
+      } else if (head === '보정' && last === '이공격' && !dur) {
+        dur = last;
+        tk.pop();
       } else if ((head === '보정' || (head === '전투우위' && w === 'p')) && cndOf(last) && !cnd) {
         cnd = cndOf(last);
         tk.pop();
+      } else if (CND_HP.test(cndOf(last)) && head !== '메모' && !op.if) {
+        op.if = cndOf(last);
+        tk.pop();
       } else break;
     }
+    if (op.if && w === 'p') return err(head + ' 에는 늘 켜진 조건을 못 붙여요 — 재생 · 저항 · 이동력 · 보정 에 붙여요');
     if (head === '부여') {
       var slot = '';
       tk = tk.filter(function (x) {
@@ -1269,7 +1305,7 @@
       op.k = 'give';
       op.n = tk.join(' ');
       op.slot = slot;
-      op.to = to || (w === 'b' || w === 'i' ? 's' : 't');
+      op.to = to || (TRIGGER_KEY[w] ? 's' : 't');
       op.d = dur || sdef(op.n).d || '내다음턴끝';
       return op;
     }
@@ -1297,6 +1333,7 @@
       op.k = 'mod';
       op.m = pm.list;
       if (cnd) op.c = cnd;
+      if (dur === '이공격') return thisAttack(op) || err('「이공격」 에는 명중 · 피해만 더할 수 있어요 (보정 피해+1d6 이공격 대상혈흔)');
       op.to = to || 't';
       op.d = dur || '내다음턴끝';
       return op;
@@ -1386,17 +1423,20 @@
   function modText(list) {
     return list
       .map(function (x) {
-        return x[0] + sign(x[1]);
+        return x[0] + (typeof x[1] === 'number' ? sign(x[1]) : x[1]);
       })
       .join(',');
   }
   function strOp(o, isAtk) {
+    return strBase(o, isAtk) + (o.if ? ' ' + cko(o.if) : '');
+  }
+  function strBase(o, isAtk) {
     if (o.raw && (o.k === 'stat' || o.k === 'grant' || o.k === 'gear' || o.k === 'morph')) return o.raw;
     if (o.k === 'ps' || o.k === 'pe') return (o.w === 'p' ? '상시: ' : '') + o.raw;
     if (o.k === 'zone' || o.k === 'sum') return (o.w === 'e' ? '' : WHEN_KO[o.w] + ': ') + o.raw;
     if (o.k === 'uses') return '횟수 ' + o.n;
     var def = isAtk === false ? 'e' : 'h',
-      pre = o.k === 'half' ? '빗나감: ' : o.w === def ? '' : WHEN_KO[o.w] + ': ',
+      pre = o.k === 'half' ? '빗나감: ' : o.w === def || o.d === '이공격' ? '' : WHEN_KO[o.w] + ': ',
       t = '';
     if (o.k === 'note') return pre + '메모 ' + o.t;
     if (o.k === 'half') return pre + '반감';
@@ -1421,7 +1461,12 @@
     else if (o.k === 'walk') t = '이동 ' + (o.x > 1 ? o.x + '배' : '이동력' + (o.p ? sign(o.p) : '')) + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'trade') t = '피해전환' + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'mod')
-      t = '보정 ' + modText(o.m) + (o.c ? ' ' + cko(o.c) : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내다음턴끝' ? ' ' + o.d : '');
+      t =
+        '보정 ' +
+        modText(o.m) +
+        (o.c ? ' ' + cko(o.c) : '') +
+        (o.to === 's' && o.d !== '이공격' ? ' 자신' : '') +
+        (o.d !== '내다음턴끝' ? ' ' + o.d : '');
     else if (o.k === 'og') t = '지속피해 ' + o.n + (o.ty ? ' ' + o.ty : '') + (o.to === 's' ? ' 자신' : '') + (o.d !== '내성' ? ' ' + o.d : '');
     else if (o.k === 'thp') t = '임시HP ' + o.v + (o.to === 't' ? ' 대상' : '');
     else if (o.k === 'heal') t = '회복 ' + (o.sg ? (o.ns ? '서지값' : '서지') + (o.v ? '+' + o.v : '') : o.v) + (o.to === 't' ? ' 대상' : '');
@@ -1456,13 +1501,47 @@
           })
           .join(' + ');
   }
+  function modShown(v, ctx) {
+    if (typeof v === 'number') return sign(v);
+    v = calc(v.replace(/^\+/, ''), ctx);
+    return /^-/.test(v) ? v : '+' + v;
+  }
+  /* 「이 공격은 반죽음인 대상에게 피해 +1d6」: 걸어 두지 않고 이 공격을 굴릴 때만 더한다(Lib:4E pm_mods 가 파워의 줄에서 읽음) */
+  function thisAttack(op) {
+    var ok = op.m.every(function (x) {
+      return x[0] === '명중' || x[0] === '피해';
+    });
+    return ok ? Object.assign(op, { w: 'e', to: 's', d: '이공격' }) : null;
+  }
+  function thisAttackOut(md, c, lab) {
+    return Object.assign(
+      { w: 'e', to: 's', k: 'pma', hit: md.hit, dmg: md.dmg, c: c || '', lab: modWhen(md, c) + lab.join(' · ') },
+      md.dd ? { dd: md.dd } : {}
+    );
+  }
+  /* 보정의 값 하나를 더한다. 주사위는 굴릴 글(dd)로 모은다 */
+  function modAdd(md, k, v, ctx) {
+    if (typeof v !== 'number') {
+      v = calc(v.replace(/^\+/, ''), ctx);
+      if (/d/.test(v)) {
+        md.dd = (md.dd ? md.dd + '+' : '') + v;
+        return;
+      }
+      v = parseInt(v, 10) || 0;
+    }
+    md[k] += v;
+  }
   /* 상시 보정. 방어는 있을 때만 싣는다(맵툴 fx_mods 가 읽음 — 몬스터 부위의 「성한 동안 AC +2」 같은 것) */
+  function modWhen(md, c) {
+    if (!c) return '';
+    return (md.hit || md.dmg || md.dd || md.ahit || md.admg ? cl(c) : defenseWhen(c)) + ' ';
+  }
   function alwaysMod(md, c, lab) {
-    var when = c ? (md.hit || md.dmg ? cl(c) : defenseWhen(c)) + ' ' : '',
-      x = { w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: c || '', lab: when + lab.join(' · ') };
+    var x = { w: 'p', k: 'pm', hit: md.hit, dmg: md.dmg, c: c || '', lab: modWhen(md, c) + lab.join(' · ') };
     ['AC', 'Fort', 'Reflex', 'Will'].forEach(function (k) {
       if (md[k]) x[k] = md[k];
     });
+    if (md.dd) x.dd = md.dd;
     return x;
   }
   /* 밀기 · 당기기 …: 맵툴이 대상의 「밀림감소」를 빼려면 종류(mv)와 칸 수(n)가 따로 있어야 한다 */
@@ -1509,7 +1588,7 @@
   function compile(ops, ctx) {
     var out = [];
     ops.forEach(function (o) {
-      var b = { w: o.w, to: o.to === 's' ? 's' : 't' },
+      var b = Object.assign({ w: o.w, to: o.to === 's' ? 's' : 't' }, o.if ? { if: o.if } : {}),
         dd = DUR[o.d] || null,
         D = function (x) {
           if (o.d === '_man') {
@@ -1556,17 +1635,21 @@
           var k = MODK[x[0]];
           if (k === 'all')
             ['AC', 'Fort', 'Reflex', 'Will'].forEach(function (q) {
-              md[q] += x[1];
+              modAdd(md, q, x[1], ctx);
             });
-          else md[k] += x[1];
-          lab.push(MODL[k] + ' ' + (x[1] >= 0 ? '+' : '') + x[1]);
+          else modAdd(md, k, x[1], ctx);
+          lab.push(MODL[k] + ' ' + modShown(x[1], ctx));
         });
         if (o.c) md.c = o.c;
         if (o.w === 'p') {
           out.push(alwaysMod(md, o.c, lab));
           return;
         }
-        out.push(D(Object.assign(b, { k: 'fx', lab: (o.c ? cl(o.c) + ' ' : '') + lab.join(' · '), st: '', og: 0, ogt: '', mod: md })));
+        if (o.d === '이공격') {
+          out.push(thisAttackOut(md, o.c, lab));
+          return;
+        }
+        out.push(D(Object.assign(b, { k: 'fx', lab: modWhen(md, o.c) + lab.join(' · '), st: '', og: 0, ogt: '', mod: md })));
       } else if (o.k === 'og') out.push(D(Object.assign(b, { k: 'fx', lab: '', st: '', og: o.n, ogt: o.ty || '' })));
       else if (o.k === 'thp') out.push(Object.assign(b, { k: 'thp', v: calc(o.v, ctx) }));
       else if (o.k === 'heal') out.push(Object.assign(b, { k: 'heal', v: o.v ? calc(o.v, ctx) : '0', sg: o.sg ? 1 : 0, ns: o.ns ? 1 : 0 }));
@@ -1743,7 +1826,15 @@
       }
     ]
   ];
+  /* 「if the target is bloodied, …」 는 js/fx_blood.js 가 따로 읽어 조건을 붙인다 */
   function suggestField(text, when, isAtk) {
+    if (!root.D4EFxBlood || !/bloodied/i.test(text || '')) return readField(text, when, isAtk);
+    var blood = root.D4EFxBlood.power(text, function (t) {
+      return readField(t, when, isAtk);
+    });
+    return readField(blood.rest, when, isAtk).concat(blood.lines);
+  }
+  function readField(text, when, isAtk) {
     var out = [],
       pre = when === (isAtk ? 'h' : 'e') ? '' : WHEN_KO[when] + ': ',
       push = function (l) {
@@ -1764,7 +1855,8 @@
           self = /^(?:(?:before|after) (?:the|each|making the) attack, )?(you|until[^,]*, you)\b/.test(sen) && !YOU_ON_TARGET.test(sen),
           tgt = /\b(the|each|that|primary|secondary) target\b|\bit (is|takes|falls)\b|\bthe target\b/.test(sen),
           who = self ? ' 자신' : '';
-        if (/\ba target hit (once|twice|three)|\b(ally|allies|each enemy|enemies|creature)\b/.test(sen) && !tgt)
+        var about = sen.replace(/\bagainst (?:any |attacks? (?:made )?by )?(?:bloodied|prone) (?:enem(?:y|ies)|creatures?)/, '');
+        if (/\ba target hit (once|twice|three)|\b(ally|allies|each enemy|enemies|creature)\b/.test(about) && !tgt)
           return; /* 여러 번 맞은 대상 · 아군 · 다른 크리처 이야기는 손으로 */
         if (when !== 'e' && !self) tgt = true; /* 명중 · 빗나감 줄은 주어가 없으면 대상 */
         if (!self && !tgt && !YOU_ON_TARGET.test(sen)) return;
@@ -1830,7 +1922,9 @@
           /\b(you gain|the target gains|the target takes|each target takes|it takes) an? ([+\-–]\d+) (?:power |racial |feat |item |untyped )?(bonus|penalty) to (melee |ranged |weapon )?(attack rolls|damage rolls|all defenses|ac|fortitude|reflex|will|speed|saving throws)(?: defense)?(.*)$/.exec(
             sen
           );
-        if (bn && !/\b(against|when|whenever|while)\b/.test(bn[6]) && !/^\s*(with|of|for|on)\b/.test(bn[6])) {
+        /* 「… against bloodied enemies」 는 조건으로 읽는다(js/fx_cond.js). 못 읽는 꼬리는 전처럼 추천하지 않는다 */
+        var bnCond = bn && root.D4EFxCond ? root.D4EFxCond.tail(bn[6], /defenses|ac|fortitude|reflex|will/.test(bn[5])) : '';
+        if (bn && (bnCond || !/\b(against|when|whenever|while)\b/.test(bn[6])) && !/^\s*(with|of|for|on)\b/.test(bn[6])) {
           var what = {
               'attack rolls': '명중',
               'damage rolls': '피해',
@@ -1845,7 +1939,13 @@
             mr = bn[4] === 'melee ' ? ' 근접' : bn[4] === 'ranged ' ? ' 원거리' : '';
           var mk = { '명중': '명중', '피해': '피해', 'AC': 'AC', '인내': '인내', '반사': '반사', '의지': '의지', '모든 방어': '모든방어' }[what],
             tail = (/^you/.test(bn[1]) ? ' 자신' : '') + (dur && dur !== '내다음턴끝' ? ' ' + dur : '');
-          push(mk ? '보정 ' + mk + bn[2].replace('–', '-') + mr + tail : '기타 ' + what + ' ' + bn[2].replace('–', '-') + tail);
+          var also = /^ and (ac|fortitude|reflex|will)\b/.exec(bn[6]),
+            second = also && mk ? ',' + { ac: 'AC', fortitude: '인내', reflex: '반사', will: '의지' }[also[1]] + bn[2].replace('–', '-') : '';
+          push(
+            mk
+              ? '보정 ' + mk + bn[2].replace('–', '-') + second + (mr && bnCond ? mr + '+' + bnCond.trim() : mr + bnCond) + tail
+              : '기타 ' + what + ' ' + bn[2].replace('–', '-') + tail
+          );
         }
         var th = /\b(you|the target) gains? (\d+|temporary hit points equal to [^.,;]+?(?:modifier|level))( temporary hit points)?/.exec(sen);
         if (th && /temporary hit points/.test(sen)) {
@@ -1871,6 +1971,7 @@
     var out = [];
     if (isAtk == null) isAtk = !!(sp['Attack'] || sp['Primary Attack']);
     if (isAtk) {
+      if (root.D4EFxBlood) out = root.D4EFxBlood.attack(sp['Attack']);
       out = out.concat(suggestField(sp['Hit'], 'h', true));
       if (/half damage/i.test(String(sp['Miss'] || ''))) out.push('빗나감: 반감');
       out = out.concat(suggestField(String(sp['Miss'] || '').replace(/half damage( per attack)?(, and)?/i, ''), 'm', true));
@@ -1910,17 +2011,22 @@
   function triggerRow(q, name) {
     var fx = JSON.parse(JSON.stringify(q)),
       kind = q.k;
+    /* 적반죽음: 은 대상이 둘(나 · 방금 반죽음이 된 적) */
+    if (q.w === 'k' && q.to === 't') fx.on = 't';
     delete fx.w;
     delete fx.to;
     delete fx.k;
     if (kind !== 'fx') Object.assign(fx, { kk: kind, lab: fx.lab || (TRIGGER_LAB[kind] || '') + (fx.v == null ? '' : fx.v) || fx.t || '효과' });
-    return { tr: q.w === 'b' ? 'bl' : 'init', n: name, fx: fx };
+    return { tr: TRIGGER_KEY[q.w], n: name, fx: fx };
   }
   root.D4EFx = {
     advantageKo: advantageKo,
     defenseWhen: defenseWhen,
     alwaysRow: alwaysRow,
     triggerRow: triggerRow,
+    isTrigger: function (w) {
+      return !!TRIGGER_KEY[w];
+    },
     condLabel: function (c) {
       return String(c || '')
         .split('+')
@@ -1955,7 +2061,6 @@
     compile: compile,
     suggest: suggest,
     calc: calc,
-    enExpr: enExpr,
     types: EN_TY,
     typesKo: typesKo,
     joinTypes: joinTypes,
@@ -1964,6 +2069,23 @@
     }),
     durs: Object.keys(DUR),
     conds: Object.keys(CND),
+    enExpr: enExpr,
+    condNames: [
+      ['대상혈흔', '상대가 반죽음(혈흔)'],
+      ['대상넘어짐', '상대가 넘어짐'],
+      ['대상만피', '상대 HP 가 가득'],
+      ['자신혈흔', '내가 반죽음(혈흔)'],
+      ['전투우위', '전투 우위일 때'],
+      ['근접', '근접 공격'],
+      ['원거리', '원거리 공격'],
+      ['돌격', '돌격'],
+      ['기회공격', '기회 공격'],
+      ['행동점수', '행동점으로 얻은 행동'],
+      ['지난라운드처치', '지난 라운드에 처치함'],
+      ['맹세대상', '맹세 대상'],
+      ['대상안혈흔', '상대가 반죽음이 아님'],
+      ['자신안혈흔', '내가 반죽음이 아님']
+    ],
     modKeys: Object.keys(MODK).filter(function (k) {
       return k !== 'ac';
     }),

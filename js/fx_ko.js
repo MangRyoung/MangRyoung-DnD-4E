@@ -130,7 +130,7 @@
     ABILITIES.forEach(function (r) {
       (r[0] === 'boost' ? [text] : sentences(text)).forEach(function (s) {
         var m = !done[r[0]] && r[1].exec(s);
-        if (!m || (r[0] !== 'boost' && /까지|동안|(?:할|될|일|을|를|한) 때/.test(s))) return;
+        if (!m || /반죽음[^.]*아군/.test(s) || (r[0] !== 'boost' && /까지|동안|(?:할|될|일|을|를|한) 때/.test(s))) return;
         var l = [].concat(r[2](m, s, text)).filter(Boolean);
         if (!l.length) return;
         done[r[0]] = 1;
@@ -151,9 +151,21 @@
     return WHO_TARGET.test(s.trim()) ? ' 대상' : ' 자신';
   }
   /* 지속이 있어야 하는 효과: 지속이 적혀 있거나(loose 면 없어도) */
+  /* 「반죽음인 상대에게 …」 같은 조건(js/fx_cond.js). 세션 노트가 그 파일 없이 부르면 전처럼 조건 없이 */
+  function condOf(s, defense) {
+    return root.D4EFxCond ? root.D4EFxCond.timed(s, defense) : '';
+  }
   function lasting(s, opt) {
     return !!durOf(s) || !!opt.loose;
   }
+  /* 「내 다음 차례가 끝날 때까지」 의 「때」 는 조건이 아니다 */
+  var UNTIL = /(?:차례|턴|조우)(?:가|이)?\s*(?:끝날|시작될|시작할)\s*때까지/;
+  /* 어떤 상대나 어떤 파워에만 드는 보정은 모든 굴림에 더하면 안 되니 추천하지 않는다 */
+  var NARROW = new RegExp(
+    '(?:적|크리처|대상|공격자)(?:에 대한|에게 하는|를 상대로)|파워의 (?:공격|피해)|파워와 |돌격|(?:무기|기본|비전|원시|신성|무예|' +
+      TYPE_LIST +
+      ') (?:피해|공격) 굴림'
+  );
   var TABLE = [
     /* 회복: 원기 + 더하기 → 원기만 → HP 만 */
     [
@@ -195,7 +207,15 @@
         return e ? '회복 ' + e + who : '';
       }
     ],
-    /* 임시 HP */
+    /* 임시 HP — 「2 + 레벨의 절반만큼 임시 HP」 */
+    [
+      'thp',
+      /((?:\d+d\d+|\d+|(?:내 |자신의 )?(?:레벨의 절반|레벨|(?:근력|건강|민첩|지능|지혜|매력) 수정치))(?:\s*\+\s*(?:\d+|(?:내 |자신의 )?(?:레벨의 절반|레벨|(?:근력|건강|민첩|지능|지혜|매력) 수정치)))*)만큼(?:의)? 임시 HP/,
+      function (m, s, who) {
+        var e = exprOf(m[1].replace(/내 |자신의 /g, ''));
+        return e ? '임시HP ' + e + who : '';
+      }
+    ],
     [
       'thp',
       /((?:자신의\s*)?(?:레벨의\s*(?:절반|반)|(?:근력|건강|민첩|지능|지혜|매력)\s*(?:능력\s*)?수정치|[^.\s]+?))만큼의 임시 HP|임시\s*(?:HP|체력)(?:를)?\s*([^.\s]+?)(?:만큼|을|를)?\s*(?:얻|받|\.|$)|([^.\s]+?)의 임시 HP/,
@@ -290,15 +310,18 @@
         });
         if (!ks.length) return '';
         if (/공격 하나에 (?:대하여|대해)|(?:그|해당|이) 공격에/.test(s)) return '막기 ' + ks.join(',');
-        return lasting(s, opt) ? '보정 ' + ks.join(',') + who + tail(s) : '';
+        return lasting(s, opt) ? '보정 ' + ks.join(',') + condOf(s, true) + who + tail(s) : '';
       }
     ],
     [
       'atk',
       /(명중|공격 굴림|피해 굴림|피해)에\s*\+(\d+)/,
       function (m, s, who) {
-        if (!durOf(s) || /때|경우|동안|대상|적에게/.test(s.replace(/까지[^.]*$/, ''))) return '';
-        return '보정 ' + (/명중|공격/.test(m[1]) ? '명중' : '피해') + '+' + m[2] + who + tail(s);
+        var cond = condOf(s),
+          kind = (/(근접|원거리)(?: 무기)? (?:공격|피해)(?: 굴림)?에/.exec(s) || ['', ''])[1],
+          all = [kind, cond.trim()].filter(Boolean).join('+');
+        if (!durOf(s) || (!cond && (NARROW.test(s) || /때|경우|동안|대상|적에게/.test(s.replace(UNTIL, '').replace(/까지[^.]*$/, ''))))) return '';
+        return '보정 ' + (/명중|공격/.test(m[1]) ? '명중' : '피해') + '+' + m[2] + (all && ' ' + all) + who + tail(s);
       }
     ],
     [
@@ -434,6 +457,15 @@
   /* 효과 글 → 구문 줄들(파워 단추 · 발동 단추). 문법에 안 맞는 줄은 버린다 */
   function lines(full, opt) {
     opt = opt || {};
+    if (root.D4EFxBlood && /반죽음/.test(full || '')) {
+      var blood = root.D4EFxBlood.power(full, function (t) {
+        return readLines(t, opt);
+      });
+      return uniq(readLines(blood.rest, opt).concat(blood.lines));
+    }
+    return readLines(full, opt);
+  }
+  function readLines(full, opt) {
     var M = root.D4EMonFx,
       Z = root.D4EFxZone,
       text = Z ? Z.strip(full) : full /* 세션 노트가 fx_zone.js 없이 이 파일만 부를 때 */,
@@ -458,14 +490,19 @@
   var USE_HEAD = /^\s*(?:조우|일일|무제한|At-Will|Encounter|Daily)\s*\//i;
   /* 늘 켜진 효과 글 → 패시브 칸 줄들: 발동 단추 줄 + 조건 붙은 상시 보정(「반죽은 적에게 피해 +4」). 조건 없는 상시 보정은 수치 칸이 맡는다 */
   /* 「우선권을 굴릴 때 …」 · 「반죽음이 될 때 …」 는 맵툴이 그때 저절로 걸어 주는 줄로 */
+  var ENEMY_BLOODIED =
+    /(?:적|크리처|대상)을 반죽음(?: 상태)?(?:로|으로) 만들(?:면| 때)|공격으로 (?:적|크리처|대상)[이가] 반죽음(?: 상태)?[이가] (?:되면|될 때)/;
   function timeOf(s) {
     if (/우선권을?\s*(?:굴릴|굴렸을) 때/.test(s)) return '우선권';
-    return /(?:반죽음(?:\s*상태)?[이가]\s*(?:될|되었을|된)|반죽었을)\s*때/.test(s) ? '반죽음' : '';
+    if (ENEMY_BLOODIED.test(s)) return /아군/.test(s) ? '' : '적반죽음';
+    return /(?:반죽음(?:\s*상태)?[이가]\s*(?:될|되었을|된)|반죽었을)\s*때|처음(?:으로)?\s*반죽음(?:\s*상태)?[이가]\s*되면/.test(s) ? '반죽음' : '';
   }
   function timedLines(s, when, opt) {
     return lines(s, opt)
       .filter(function (l) {
-        return / 자신/.test(l);
+        return (
+          / 자신/.test(l) || (when === '적반죽음' && /그 (?:적|크리처|대상)/.test(s) && /^(?:상태|지속피해|넘어뜨리기|밀기|전투우위 나에게)/.test(l))
+        );
       })
       .map(function (l) {
         return when + ': ' + l;
@@ -481,22 +518,20 @@
           return !when && !USE_HEAD.test(s);
         })
         .join(' '),
-      always = abilities(t);
+      always = abilities(t).concat(root.D4EFxBlood ? root.D4EFxBlood.always(t) : []),
+      traits = (M ? M.suggestTrait({ t: t }) : []).filter(function (l) {
+        return /\+\d+\s+\S/.test(l);
+      });
     /* 강화 · 상시로 읽은 글은 같은 밀기 · 저항 · 내성 굴림을 단추 줄로 또 내지 않는다 */
     return uniq(
       lines(t, opt)
         .filter(function (l) {
+          /* 「이 공격」 은 패시브 단추에는 없다 */
+          if (/이공격/.test(l)) return false;
+          if (traits.indexOf('상시: ' + l.replace(/ 자신$/, '')) >= 0) return false;
           return !always.length || !/^(밀기|당기기|넘어뜨리기|메모 괄호|기타 저항|내성굴림)/.test(l);
         })
-        .concat(
-          always,
-          timed,
-          M
-            ? M.suggestTrait({ t: t }).filter(function (l) {
-                return /\+\d+\s+\S/.test(l);
-              })
-            : []
-        )
+        .concat(always, timed, traits)
     );
   }
   /* 12-29 망령 「구문 추천기 단추도 있어야 되고 … 위에 몬스터 기믹도」: 사냥 칸의 글 → 구문 줄들.
@@ -541,6 +576,8 @@
     ]
   ];
   var HUNT_MODS = [
+    [/모든\s*(?:방어|디펜스)(?:에|가)?\s*([+\-−])\s*(\d+)/, '모든방어'],
+    [/\bAC(?:에|가)?\s*([+\-−])\s*(\d+)/, 'AC'],
     [/명중(?:\s*굴림)?(?:에|이)?\s*([+\-−])\s*(\d+)/, '명중'],
     [/(?:^|[^는를])\s*피해(?:\s*굴림)?(?:에|가)?\s*([+\-−])\s*(\d+)/, '피해']
   ];
@@ -563,7 +600,7 @@
         return !/^상시: 강화/.test(l);
       }),
       speed = /이동력?\s*([+\-−])\s*(\d+)/.exec(t);
-    if (mods.length) out.push('상시: 보정 ' + mods.join(','));
+    if (mods.length) out.push('상시: 보정 ' + mods.join(',') + condOf(t, /방어|AC/.test(mods[0])));
     if (boost.length) out.push('상시: 강화 | ' + boost.join(' | '));
     if (part && speed) out.push('상시: 이동력 ' + (speed[1] === '+' ? '+' : '-') + speed[2]);
     if (/전투\s*우위를\s*(?:내준|내주|허용)/.test(t) && place !== 'on') out.push('상태 전투불리 자신 조우');
@@ -581,6 +618,7 @@
       base = isAtk ? '명중' : '효과',
       out = [];
     if (isAtk) {
+      out = root.D4EFxBlood ? root.D4EFxBlood.attack(sp['Attack']) : [];
       out = out.concat(pre(lines(sp['Hit'], { name: name }), '명중', base));
       if (/절반|반감/.test(String(sp['Miss'] || ''))) out.push('빗나감: 반감');
       out = out.concat(pre(lines(String(sp['Miss'] || '').replace(/[^.,]*(?:절반|반감)[^.,]*[.,]?/, '')), '빗나감', base));
@@ -599,6 +637,9 @@
         ['모든 방어 +2 (다음 턴 끝)', '보정 모든방어+2 자신'],
         ['내 명중 +2 (조우 끝)', '보정 명중+2 자신 조우'],
         ['내 피해 +2 근접 (조우 끝)', '보정 피해+2 근접 자신 조우'],
+        ['반죽음인 상대가 칠 때 모든 방어 +1 (다음 턴 끝)', '보정 모든방어+1 상대혈흔 자신'],
+        ['반죽음인 상대에게 명중 +2 (다음 턴 끝)', '보정 명중+2 상대혈흔 자신'],
+        ['기회 공격을 받을 때 AC +4 (다음 턴 끝)', '보정 AC+4 기회공격 자신'],
         ['시프트 1칸', '시프트 1 자신'],
         ['순간이동 5칸', '순간이동 5 자신'],
         ['임시 HP 5', '임시HP 5 자신'],
@@ -636,6 +677,8 @@
         ['당기기 2칸', '당기기 2'],
         ['지속 피해 5', '지속피해 5'],
         ['지속 화염 피해 5', '지속피해 5 화염'],
+        ['대상이 반죽음이면 이 공격 피해 +1d6', '보정 피해+1d6 이공격 대상혈흔'],
+        ['대상이 반죽음이면 멍함 (내성)', '상태 멍함 내성 대상혈흔'],
         ['취약 5 (다음 턴 끝)', '기타 취약 5 대상 내다음턴끝'],
         ['대상 명중 -2 (다음 턴 끝)', '보정 명중-2 대상'],
         ['아군 AC +2 (다음 턴 끝)', '보정 AC+2 대상 내다음턴끝'],
@@ -649,8 +692,11 @@
         ['전투 우위면 명중 +1', '상시: 보정 명중+1 전투우위'],
         ['대상 반죽음이면 전투 우위', '상시: 전투우위 대상혈흔'],
         ['대상 반죽음이면 피해 +2', '상시: 보정 피해+2 대상혈흔'],
-        ['반죽음인 상대가 나를 칠 때 모든 방어 +1', '상시: 보정 모든방어+1 상대혈흔'],
+        ['반죽음인 상대가 칠 때 모든 방어 +1', '상시: 보정 모든방어+1 상대혈흔'],
+        ['반죽음인 상대에게 명중 +2', '상시: 보정 명중+2 상대혈흔'],
         ['기회 공격을 받을 때 AC +2', '상시: 보정 AC+2 기회공격'],
+        ['대상 반죽음이면 피해 +1d6', '상시: 보정 피해+1d6 대상혈흔'],
+        ['반죽음이 아닌 상대에게 명중 +1', '상시: 보정 명중+1 대상안혈흔'],
         ['대상 HP 가 가득이면 피해 +2', '상시: 보정 피해+2 대상만피'],
         ['대상 넘어짐이면 피해 +2', '상시: 보정 피해+2 대상넘어짐'],
         ['근접이면 피해 +1', '상시: 보정 피해+1 근접'],
@@ -667,6 +713,9 @@
       [
         ['무기 공격이 명중하면 감속 (PC 시트만)', '명중: 상태 감속'],
         ['처음 반죽음이 될 때 상태 걸기', '반죽음: 부여 상태이름'],
+        ['처음 반죽음이 되면 피해 +5 (다음 턴 끝)', '반죽음: 보정 피해+5 자신'],
+        ['내가 적을 반죽음으로 만들 때마다 임시 HP 5', '적반죽음: 임시HP 5'],
+        ['내가 적을 반죽음으로 만들 때마다 명중 +2', '적반죽음: 보정 명중+2 자신'],
         ['우선권 굴릴 때 상태 걸기', '우선권: 부여 상태이름']
       ]
     ],
@@ -695,6 +744,9 @@
         ['화염 저항 5', '상시: 저항 5 화염'],
         ['취약 5 냉기', '상시: 취약 5 냉기'],
         ['재생 5', '상시: 재생 5'],
+        ['반죽음인 동안 재생 5', '상시: 재생 5 자신혈흔'],
+        ['반죽음인 동안 저항 5', '상시: 저항 5 자신혈흔'],
+        ['반죽음인 동안 이동력 +1', '상시: 이동력 +1 자신혈흔'],
         ['AC +2', '상시: 보정 AC+2'],
         ['이동력 +1', '상시: 이동력 +1'],
         ['넘어짐 면역', '상시: 면역 넘어짐']

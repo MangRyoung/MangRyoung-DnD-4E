@@ -21,7 +21,8 @@
       pas: [
         ['', '발동 단추로'],
         ['상시', '상시(늘 켜짐)'],
-        ['반죽음', '내가 반죽음이 될 때'],
+        ['반죽음', '내가 처음 반죽음이 될 때'],
+        ['적반죽음', '내 공격으로 적이 반죽음이 될 때마다'],
         ['우선권', '우선권을 굴릴 때']
       ],
       on: [['상시', '이 부위가 성한 동안']],
@@ -237,7 +238,7 @@
         'ca',
         sel('caK', ADVANTAGE, '누가 전투 우위를 얻는지') +
           '<label><input type="checkbox" data-fb="caOne">공격 한 번만</label>' +
-          sel('caC', F.conds, '상시일 때의 조건', ['', '상시면: 조건 없이'])
+          sel('caC', F.condNames, '상시일 때의 조건', ['', '상시면: 조건 없이'])
       ) +
       part(
         'walk',
@@ -396,7 +397,7 @@
         'mod',
         sel('modK', F.modKeys, '무엇에') +
           '<input type="number" data-fb="modN" value="2" aria-label="보정 값">' +
-          sel('cnd', F.conds, '조건', ['', '조건 없이']) +
+          sel('cnd', F.condNames, '조건 — 방어 보정이면 상대가 나를 칠 때 봐요', ['', '조건 없이']) +
           (kind === 'pas' ? '<input type="text" data-fb="has" placeholder="걸림: 내게 걸린 상태 이름(상시만)" aria-label="걸림 조건">' : '')
       ) +
       part(

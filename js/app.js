@@ -4071,10 +4071,10 @@
           });
           o.forEach(function (q) {
             if (q.w === 'p') pmAll.push(D4EFx.alwaysRow(q, clean(it.n)));
-            else if (q.w === 'b' || q.w === 'i') trAll.push(D4EFx.triggerRow(q, clean(it.n)));
+            else if (D4EFx.isTrigger(q.w)) trAll.push(D4EFx.triggerRow(q, clean(it.n)));
           });
           o = o.filter(function (q) {
-            return q.w !== 'p' && q.w !== 'b' && q.w !== 'i' && !(hits && PAS_HIT[q.w]);
+            return q.w !== 'p' && !D4EFx.isTrigger(q.w) && !(hits && PAS_HIT[q.w]);
           });
           return o.length
             ? {
@@ -11242,6 +11242,7 @@
     e: '발동 단추',
     p: '늘 켜짐',
     b: '처음 반죽음이 될 때',
+    k: '내 공격으로 적이 반죽음이 될 때마다',
     i: '우선권 굴릴 때',
     h: '무기 공격이 명중하면',
     m: '무기 공격이 빗나가면',

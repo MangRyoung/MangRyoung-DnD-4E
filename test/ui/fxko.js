@@ -62,9 +62,25 @@ const CASES = [
   ['기회 공격에 대하여 AC에 +2 보너스를 받습니다.', null, ['상시: 보정 AC+2 기회공격']],
   ['AC에 +1 보너스를 받습니다.', null, []],
   ['돌격할 때 명중에 +1 아르마 보너스를 받습니다.', null, ['상시: 보정 명중+1 돌격']],
-  ['이 영약을 마시면 조우 종료시까지 자신이 반죽음인 동안 명중에 +1 비술 보너스를 받습니다.', null, []],
+  ['이 영약을 마시면 조우 종료시까지 자신이 반죽음인 동안 명중에 +1 비술 보너스를 받습니다.', null, ['보정 명중+1 자신혈흔 자신 조우']],
   ['피해에 +4 아르마 보너스.', null, []],
   ['자신의 근접(원거리) 파워가 명중한 뒤. 대상을 2(1)칸 밀어냅니다.', null, ['상시: 강화 근접 | 명중: 밀기 2', '상시: 강화 원거리 | 명중: 밀기 1']]
+];
+/* 01-02 망령 「이런거 4판 쪽 모든 파워의 추천기 조합 단추에 반영은 되었고?」 · 「몬스터쪽이랑 조우 제작기도」: 자리마다 같은 조건을 읽는지
+ * [자리, 글, 나와야 할 줄] — 영어 파워 · 몬스터 공격 · 몬스터 특성 · 사냥 부위 · 기믹 */
+const PLACES = [
+  ['ko', '자신의 다음 차례 종료시까지 반죽음 상태인 상대의 공격에 대하여 모든 방어에 +1 보너스를 받습니다.', '보정 모든방어+1 대상혈흔 자신 내다음턴끝'],
+  ['ko', '자신의 다음 차례 종료시까지 부상 상태인 적에 대한 명중에 +2 보너스를 받습니다.', '보정 명중+2 대상혈흔 자신 내다음턴끝'],
+  ['ko', '조우 종료시까지 원거리 공격에 대하여 AC에 +2 보너스를 받습니다.', '보정 AC+2 원거리 자신 조우'],
+  ['ko', '반죽은 적을 명중시키면 자신의 다음 차례 종료시까지 모든 방어에 +2 보너스를 받습니다.', '보정 모든방어+2 자신 내다음턴끝'],
+  ['en', 'Until the end of your next turn, you gain a +2 bonus to all defenses against bloodied enemies.', '효과: 보정 모든방어+2 대상혈흔 자신'],
+  ['en', 'Until the end of your next turn, you gain a +4 bonus to AC against opportunity attacks.', '효과: 보정 AC+4 기회공격 자신'],
+  ['mon', '근접 1; +11 vs. AC; 2d6 + 4 피해.\n효과: 자신의 다음 턴 끝까지 반죽음 상태인 적의 공격에 대해 모든 방어에 +2 보너스를 받는다.', '효과: 보정 모든방어+2 대상혈흔 자신 내다음턴끝'],
+  ['monEn', 'Melee 1; +11 vs. AC; 2d6 + 4 damage. Effect: Until the end of its next turn, the test wolf gains a +2 bonus to all defenses against bloodied enemies.', '효과: 보정 모든방어+2 대상혈흔 자신'],
+  ['trait', '반죽음 상태인 상대가 공격할 때 모든 방어에 +1 보너스를 받는다.', '상시: 보정 모든방어+1 대상혈흔'],
+  ['trait', 'The test wolf gains a +2 bonus to all defenses against bloodied enemies.', '상시: 보정 모든방어+2 대상혈흔'],
+  ['on', '반죽음 상태인 상대의 공격에 대해 모든 방어 +2', '상시: 보정 모든방어+2 대상혈흔'],
+  ['gim', '조우 종료시까지 반죽음 상태인 상대의 공격에 대하여 모든 방어에 +1 보너스를 받습니다.', '보정 모든방어+1 대상혈흔 자신 조우']
 ];
 /* 전투 우위 구문 — [구문, 다시 쓴 줄, 맵툴 줄에서 볼 것] */
 const ADV = [
@@ -94,6 +110,22 @@ const ADV = [
   ADV.forEach((r, i) => {
     const row = adv[i][1] || {};
     if (adv[i][0] !== r[1] || Object.keys(r[2]).some((k) => row[k] !== r[2][k])) bad.push({ 전투우위: r[0], 나옴: adv[i] });
+  });
+  const places = await p.evaluate(
+    (rows) =>
+      rows.map(([at, text]) => {
+        const mon = { n: '시험 늑대', n_en: 'Test Wolf', lv: 5 };
+        if (at === 'en') return D4EFx.suggest({ Attack: 'x', Effect: text }, true);
+        if (at === 'mon') return D4EMonFx.suggest(mon, { k: 'm', n: '물기', t: text, tk: text });
+        if (at === 'monEn') return D4EMonFx.suggest(mon, { k: 'm', n: 'Bite', t: text, t_en: text });
+        if (at === 'trait') return D4EMonFx.suggest(mon, { k: '', n: '버릇', t: text });
+        if (at === 'on') return D4EFxKo.hunt(text, 'on');
+        return at === 'gim' ? D4EFxKo.lines(text, { loose: true }) : D4EFxKo.lines(text);
+      }),
+    PLACES
+  );
+  PLACES.forEach((r, i) => {
+    if (!places[i].includes(r[2])) bad.push({ 자리: r[0], 글: r[1], 기대: r[2], 나옴: places[i] });
   });
   CASES.forEach((c, i) => {
     if (c[1] && JSON.stringify(c[1]) !== JSON.stringify(got[i][0])) bad.push({ 글: c[0], 기대: c[1], 나옴: got[i][0] });

@@ -461,10 +461,10 @@
           });
           o.forEach(function (q) {
             if (q.w === 'p') pmAll.push(D4EFx.alwaysRow(q, clean(it.n)));
-            else if (q.w === 'b' || q.w === 'i') trAll.push(D4EFx.triggerRow(q, clean(it.n)));
+            else if (D4EFx.isTrigger(q.w)) trAll.push(D4EFx.triggerRow(q, clean(it.n)));
           });
           o = o.filter(function (q) {
-            return q.w !== 'p' && q.w !== 'b' && q.w !== 'i' && !(hits && PAS_HIT[q.w]);
+            return q.w !== 'p' && !D4EFx.isTrigger(q.w) && !(hits && PAS_HIT[q.w]);
           });
           return o.length
             ? {
