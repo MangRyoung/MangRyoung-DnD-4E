@@ -20,7 +20,7 @@
         var m = /^(.+) \+ \d+$/.exec(s);
         return m && [m[1], s];
       },
-      /* 「The target regains 1d6 additional hit points」 ↔ 본문 「The target can spend a healing surge」(치료의 룬) */
+      /* 「The target regains 1d6 additional hit points」 ↔ 본문 「The target can spend a healing surge」(복원의 룬) */
       function (s) {
         var m = /^the target regains (.+ additional hit points)$/i.exec(s);
         return m && ['spend a healing surge', 'spend a healing surge and regain ' + m[1]];
