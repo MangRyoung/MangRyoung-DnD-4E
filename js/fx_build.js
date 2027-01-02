@@ -129,6 +129,14 @@
     ],
     /* 늘 켜진 능력은 「상시:」 로만 뜻이 있다 */
     ALWAYS = 'terr push bonus res vul regen speed imm',
+    /* 01-02 망령 「반죽음류(blooded) 들도 보고」: 보정이 아닌 줄에도 붙이는 반죽음 조건 */
+    BLOODIED = [
+      ['대상혈흔', '상대가 반죽음일 때만'],
+      ['대상안혈흔', '상대가 반죽음이 아닐 때만'],
+      ['자신혈흔', '내가 반죽음일 때만'],
+      ['자신안혈흔', '내가 반죽음이 아닐 때만']
+    ],
+    BLOODIED_ACTS = 'st og dmg give thp heal mv prone save etc',
     DEFENSES = ['AC', '인내', '반사', '의지'],
     BOOST_ACTS = ['자유', '간략', '이동', '일반', '즉각 반응', '즉각 개입', '기회'],
     /* 강화에서 고를 파워를 비우면 무엇인지 — 파워 단추에는 없다 */
@@ -397,6 +405,10 @@
         'mod',
         sel('modK', F.modKeys, '무엇에') +
           '<input type="number" data-fb="modN" value="2" aria-label="보정 값">' +
+          sel('modD', ['1d4', '1d6', '1d8', '1d10', '2d6', '근력', '건강', '민첩', '지능', '지혜', '매력'], '명중 · 피해에 더할 주사위나 능력', [
+            '',
+            '주사위 · 능력 없이'
+          ]) +
           sel('cnd', F.condNames, '조건 — 방어 보정이면 상대가 나를 칠 때 봐요', ['', '조건 없이']) +
           (kind === 'pas' ? '<input type="text" data-fb="has" placeholder="걸림: 내게 걸린 상태 이름(상시만)" aria-label="걸림 조건">' : '')
       ) +
@@ -441,8 +453,11 @@
         '누구에게',
         ['', '누구에게: 기본']
       ) +
-      sel('dur', F.durs, '지속', ['', '지속: 기본']) +
-      '</span><code class="fxb-out"></code><button type="button" class="ar-add" data-fxb-add>이 줄 넣기</button></div>'
+      sel('dur', F.durs.concat([['이공격', '이 공격에만(보정 · 명중 피해만)']]), '지속', ['', '지속: 기본']) +
+      '</span>' +
+      part(BLOODIED_ACTS, sel('hpc', BLOODIED, '반죽음 조건', ['', '조건 없이'])) +
+      part(ALWAYS, sel('hpa', BLOODIED.slice(2), '반죽음 조건', ['', '늘'])) +
+      '<code class="fxb-out"></code><button type="button" class="ar-add" data-fxb-add>이 줄 넣기</button></div>'
     );
   }
   function plus(n) {
@@ -551,6 +566,11 @@
       return v('expr') + ' ' + v('dmgTy');
     }
   };
+  /* 「피해+1d6+2」 — 주사위나 능력을 고르고 수를 0 으로 두면 그것만 */
+  function modValue(v, n) {
+    var dice = v('modD');
+    return v('modK') + (dice ? '+' + dice : '') + (n('modN') || !dice ? plus(n('modN')) : '');
+  }
   /* 조합기에 고른 것 → 구문 한 줄 */
   function lineOf(root) {
     var v = function (k) {
@@ -571,7 +591,7 @@
           return (v('ogN') + ' ' + v('ogTy')).trim();
         },
         mod: function () {
-          return [v('modK') + (n('modN') >= 0 ? '+' : '') + n('modN'), v('cnd'), v('has') && '걸림:' + v('has')].filter(Boolean).join(' ');
+          return [modValue(v, n), v('cnd'), v('has') && '걸림:' + v('has')].filter(Boolean).join(' ');
         },
         stat: function () {
           return (v('statK') + (n('statN') >= 0 ? '+' : '') + n('statN') + ' ' + v('statT')).trim();
@@ -614,8 +634,10 @@
         }
       }[act[0]],
       more = BODY_MORE[act[0]],
-      when = ALWAYS.split(' ').indexOf(act[0]) >= 0 ? '상시' : v('when');
-    return [when && when + ':', act[2], body ? body() : more ? String(more(v, n, root)).trim() : '', act[3] && v('to'), act[3] && v('dur')]
+      always = ALWAYS.split(' ').indexOf(act[0]) >= 0,
+      when = always ? '상시' : v('when'),
+      bloodied = always ? v('hpa') : BLOODIED_ACTS.split(' ').indexOf(act[0]) >= 0 ? v('hpc') : '';
+    return [when && when + ':', act[2], body ? body() : more ? String(more(v, n, root)).trim() : '', act[3] && v('to'), act[3] && v('dur'), bloodied]
       .filter(Boolean)
       .join(' ');
   }

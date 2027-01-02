@@ -80,7 +80,25 @@ const PLACES = [
   ['trait', '반죽음 상태인 상대가 공격할 때 모든 방어에 +1 보너스를 받는다.', '상시: 보정 모든방어+1 대상혈흔'],
   ['trait', 'The test wolf gains a +2 bonus to all defenses against bloodied enemies.', '상시: 보정 모든방어+2 대상혈흔'],
   ['on', '반죽음 상태인 상대의 공격에 대해 모든 방어 +2', '상시: 보정 모든방어+2 대상혈흔'],
-  ['gim', '조우 종료시까지 반죽음 상태인 상대의 공격에 대하여 모든 방어에 +1 보너스를 받습니다.', '보정 모든방어+1 대상혈흔 자신 조우']
+  ['gim', '조우 종료시까지 반죽음 상태인 상대의 공격에 대하여 모든 방어에 +1 보너스를 받습니다.', '보정 모든방어+1 대상혈흔 자신 조우'],
+  ['ko', '대상이 반죽음 상태라면 1d6의 추가 피해를 줍니다.', '보정 피해+1d6 이공격 대상혈흔'],
+  ['en', 'If the target is bloodied, the target is also dazed until the end of your next turn.', '효과: 상태 멍함 대상혈흔'],
+  ['trait', 'While bloodied, the test wolf gains regeneration 5.', '상시: 재생 5 자신혈흔']
+];
+/* 01-02 망령 「반죽음류(blooded) 들도 보고」: [구문, 다시 쓴 줄, 맵툴 줄에서 볼 것] — 짝은 Lib:4E bl_ok · pm_mods · ps_all · tr_kill */
+const BLOODIED = [
+  ['상태 멍함 내성 상대반죽음', '상태 멍함 내성 대상혈흔', { k: 'fx', if: 'tb', end: 'save' }],
+  ['임시HP 5 자신 자신안혈흔', '임시HP 5 자신안혈흔', { k: 'thp', to: 's', if: 'nsb' }],
+  ['보정 피해+1d6+건강 이공격 대상혈흔', '보정 피해+1d6+건강 대상혈흔 이공격', { k: 'pma', c: 'tb', dd: '1d6+3' }],
+  ['상시: 재생 5 자신혈흔', '상시: 재생 5 자신혈흔', { k: 'ps', ps: 'regen', cx: 'sb' }],
+  ['적반죽음: 임시HP 5 자신', '적반죽음: 임시HP 5', { w: 'k', k: 'thp', to: 's' }]
+];
+/* 조합 단추: [고를 것, 나와야 할 줄] */
+const BUILD = [
+  [{ act: 'mod', modK: '피해', modN: '0', modD: '1d6', cnd: '대상혈흔', dur: '이공격' }, '보정 피해+1d6 대상혈흔 이공격'],
+  [{ act: 'prone', hpc: '대상혈흔' }, '넘어뜨리기 대상혈흔'],
+  [{ act: 'regen', regN: '5', hpa: '자신혈흔' }, '상시: 재생 5 자신혈흔'],
+  [{ when: '적반죽음', act: 'thp', expr: '5', to: '자신' }, '적반죽음: 임시HP 5 자신']
 ];
 /* 전투 우위 구문 — [구문, 다시 쓴 줄, 맵툴 줄에서 볼 것] */
 const ADV = [
@@ -126,6 +144,32 @@ const ADV = [
   );
   PLACES.forEach((r, i) => {
     if (!places[i].includes(r[2])) bad.push({ 자리: r[0], 글: r[1], 기대: r[2], 나옴: places[i] });
+  });
+  const blood = await p.evaluate(
+    (rows) =>
+      rows.map((r) => {
+        const o = D4EFx.parse(r[0], true);
+        return o.errs.length ? [o.errs[0].msg, {}] : [D4EFx.str(o.ops, true), D4EFx.compile(o.ops, { con: 3 })[0]];
+      }),
+    BLOODIED
+  );
+  BLOODIED.forEach((r, i) => {
+    const row = blood[i][1] || {};
+    if (blood[i][0] !== r[1] || Object.keys(r[2]).some((k) => row[k] !== r[2][k])) bad.push({ 반죽음: r[0], 나옴: blood[i] });
+  });
+  const built = await p.evaluate(
+    (rows) =>
+      rows.map(([pick]) => {
+        const box = document.createElement('div');
+        box.innerHTML = D4EFxBuild.html('t1', 'pas');
+        Object.keys(pick).forEach((k) => (box.querySelector('[data-fb="' + k + '"]').value = pick[k]));
+        const line = D4EFxBuild.lineOf(box.firstChild);
+        return [line, D4EFx.parse(line, false).errs];
+      }),
+    BUILD
+  );
+  BUILD.forEach((r, i) => {
+    if (built[i][0] !== r[1] || built[i][1].length) bad.push({ 조합: r[1], 나옴: built[i] });
   });
   CASES.forEach((c, i) => {
     if (c[1] && JSON.stringify(c[1]) !== JSON.stringify(got[i][0])) bad.push({ 글: c[0], 기대: c[1], 나옴: got[i][0] });
