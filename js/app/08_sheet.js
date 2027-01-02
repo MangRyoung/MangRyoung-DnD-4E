@@ -1,5 +1,21 @@
   /* ── 조각 08_sheet.js — 시트 ── */
   /* ---------- 시트 ---------- */
+  /* 01-03 망령 「터프니스를 뺐는데 안 빠지는 버그」: 고른 것이 아니라 클래스 기능 등에 딸려 온 재주(쌍검 전투 방식 → 강인함)는 어디서 왔는지 적는다 */
+  function featGiver(r, featId) {
+    for (var k in r.owned) {
+      var gives = (r.owned[k].r || []).some(function (rule) {
+        return rule[0] === 'grant' && rule[1].name === featId;
+      });
+      if (gives && !/^(Level|Grants|Internal|Trait Package)$/.test(r.owned[k].t)) return r.owned[k];
+    }
+    return null;
+  }
+  function featGiverHtml(r, featId) {
+    var giver = featGiver(r, featId);
+    return giver
+      ? '<span class="ft-a" title="고른 재주가 아니라 딸려 온 것이라 따로 뺄 수 없어요"><i>「' + esc(nm(giver)) + '」에 딸려 옴</i></span>'
+      : '';
+  }
   /* 고른 칸의 레벨(파워 · 재주가 몇 레벨 칸에서 왔는지). 레벨 칸이 아니면 파워 자체 레벨. */
   function slotLevels(r) {
     var m = {};
@@ -473,7 +489,9 @@
                     '" data-fid="' +
                     esc(e.id) +
                     '" title="빼기">×</button></span>'
-                  : '') +
+                  : x
+                    ? ''
+                    : featGiverHtml(r, e.id)) +
                 '</div>'
               );
             })
